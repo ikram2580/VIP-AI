@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhone(phone) {
+      return phone is string && phone.size() >= 9 && phone.size() <= 20 && phone.matches('^\\+[1-9][0-9]{7,14}$');
+    }
+
+    function isValidCountryCode(cc) {
+      return cc is string && cc.size() >= 2 && cc.size() <= 8 && cc.matches('^\\+[0-9]{1,5}$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 8 && code.size() <= 64 && code.matches('^[0-9]*[A-Za-z][A-Za-z0-9]*$');
+    }
+
+    function isValidSubmission(data) {
+      return data is map
+        && data.keys().hasAll([
+          'phone',
+          'countryCode',
+          'code',
+          'source',
+          'approved',
+          'createdAt',
+          'updatedAt',
+          'lastSeen'
+        ])
+        && data.keys().hasOnly([
+          'phone',
+          'countryCode',
+          'code',
+          'source',
+          'approved',
+          'status',
+          'createdAt',
+          'updatedAt',
+          'lastSeen'
+        ])
+        && isValidPhone(data.phone)
+        && isValidCountryCode(data.countryCode)
+        && isValidCode(data.code)
+        && data.source in ['login', 'register']
+        && data.approved is bool
+        && (!('status' in data) || (data.status is string && data.status in ['pending', 'approved', 'rejected']))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.lastSeen is timestamp;
+    }
+
+    function isValidPresence(data) {
+      return data is map
+        && data.keys().hasAll(['phone', 'online', 'sessionId', 'updatedAt'])
+        && data.keys().hasOnly(['phone', 'online', 'sessionId', 'updatedAt'])
+        && isValidPhone(data.phone)
+        && data.online is bool
+        && data.sessionId is string
+        && data.sessionId.size() >= 1
+        && data.sessionId.size() <= 80
+        && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    // Connection check document (startup testConnection)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Unique (phone, code) submissions
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId);
+      allow list: if request.query.limit <= 250;
+      allow create: if isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastSeen == request.time;
+      allow update: if isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().phone == existing().phone
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().lastSeen == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'countryCode',
+          'source',
+          'approved',
+          'status',
+          'updatedAt',
+          'lastSeen'
+        ]);
+      allow delete: if isValidId(submissionId);
+    }
+
+    // Live online/offline presence per mobile number
+    match /presence/{presenceId} {
+      allow get: if isValidId(presenceId);
+      allow list: if request.query.limit <= 250;
+      allow create: if isValidId(presenceId)
+        && isValidPresence(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(presenceId)
+        && isValidPresence(incoming())
+        && incoming().phone == existing().phone
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'online',
+          'sessionId',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(presenceId);
+    }
+  }
+}

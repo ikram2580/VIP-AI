@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "Submission": {
+      "title": "Submission",
+      "description": "A unique mobile number and user-entered code submitted on DKWIN Login or Register.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^\\+[1-9][0-9]{7,14}$",
+          "description": "Normalized international mobile number (e.g. +8801712345678)."
+        },
+        "countryCode": {
+          "type": "string",
+          "maxLength": 8,
+          "pattern": "^\\+[0-9]{1,5}$",
+          "description": "Selected dial prefix (e.g. +880)."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[0-9]*[A-Za-z][A-Za-z0-9]*$",
+          "description": "User-submitted code/password (8+ English letters or English letters and numbers)."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["login", "register"],
+          "description": "Originating screen for the submission."
+        },
+        "approved": {
+          "type": "boolean",
+          "description": "Whether the phone+code pair is approved."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Admin review status for DKWIN Admin tabs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last submission timestamp."
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last activity timestamp."
+        }
+      },
+      "required": [
+        "phone",
+        "countryCode",
+        "code",
+        "source",
+        "approved",
+        "createdAt",
+        "updatedAt",
+        "lastSeen"
+      ]
+    },
+    "Presence": {
+      "title": "Presence",
+      "description": "Live online/offline heartbeat state keyed by normalized mobile number.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^\\+[1-9][0-9]{7,14}$",
+          "description": "Normalized international mobile number."
+        },
+        "online": {
+          "type": "boolean",
+          "description": "Whether an active session for this mobile number is currently connected."
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Client tab session identifier."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest presence update."
+        }
+      },
+      "required": ["phone", "online", "sessionId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/Submission"
+      },
+      "description": "Unique (phone, code) submission records displayed in Admin."
+    },
+    "/presence/{presenceId}": {
+      "schema": {
+        "$ref": "#/entities/Presence"
+      },
+      "description": "Live online/offline status per normalized mobile number."
+    }
+  }
+}

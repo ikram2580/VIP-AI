@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>DKWIN Admin</title>
+<style>
+:root{--y:#f5cc2c;--y2:#f2ca33;--ink:#1e2433;--mute:#5b6373;--line:#e6e8ec;--bg:#f2f2f1;--ok:#1a9b57;--no:#d64545;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Noto Sans Bengali',sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh}
+button,input{font:inherit}
+button{border:0;cursor:pointer}
+.hide{display:none!important}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#fff;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:28px;width:100%;max-width:400px}
+.card h1{margin:0 0 4px;font-size:24px;letter-spacing:.06em}
+.card p.sub{margin:0 0 20px;color:var(--mute);font-size:14px}
+label{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
+input[type=text],input[type=password],input[type=search]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:15px;outline:0;background:#fff;color:var(--ink)}
+input:focus{border-color:var(--y)}
+.btn{height:46px;border-radius:999px;background:linear-gradient(90deg,var(--y),var(--y2));color:#fff;font-weight:700;font-size:16px;width:100%;margin-top:20px}
+.btn:disabled{opacity:.6;cursor:default}
+.btn-google{height:44px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:14px;width:100%;margin-top:12px}
+.err{color:var(--no);font-size:13.5px;margin-top:12px;min-height:18px}
+header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:12px 16px;gap:12px}
+header b{letter-spacing:.06em;font-size:18px}
+header .who{font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+.out{background:#f4f5f7;color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:600}
+main{max-width:860px;margin:0 auto;padding:16px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{background:#fff;color:var(--mute);border-radius:999px;padding:9px 16px;font-weight:600;font-size:14px;border:1px solid var(--line)}
+.tab.on{background:var(--y);color:#fff;border-color:var(--y)}
+.tab i{font-style:normal;font-size:12px;margin-left:6px;background:rgba(0,0,0,.08);border-radius:999px;padding:1px 7px}
+.tab.on i{background:rgba(255,255,255,.3)}
+.search{flex:1;min-width:200px}
+.list{display:flex;flex-direction:column;gap:10px}
+.row{background:#fff;border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.info{flex:1;min-width:210px}
+.kv{display:flex;gap:8px;align-items:baseline;margin:2px 0}
+.kv span{font-size:12px;color:var(--mute);width:54px;flex:none}
+.kv b{font-size:17px;font-variant-numeric:tabular-nums;word-break:break-all}
+.kv b.code{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;background:#fff8d9;border-radius:6px;padding:1px 8px}
+.meta{font-size:12px;color:var(--mute);margin-top:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts button{border-radius:10px;padding:10px 16px;font-weight:700;font-size:14px;color:#fff}
+.a{background:var(--ok)}.r{background:var(--no)}.d{background:#eceef2;color:var(--mute)!important}
+.tag{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
+.tag.approved{background:#e3f6ec;color:var(--ok)}.tag.rejected{background:#fde8e8;color:var(--no)}.tag.pending{background:#fff3c4;color:#8a6a00}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<section id="loginView" class="login-wrap">
+  <div class="card">
+    <form id="loginForm" autocomplete="on">
+      <h1>DKWIN Admin</h1>
+      <p class="sub">শুধু অ্যাডমিনের জন্য</p>
+      <label for="em">Email / Mobile</label>
+      <input id="em" type="text" autocomplete="username" required>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <button class="btn" id="loginBtn" type="submit">Log in</button>
+    </form>
+    <button class="btn-google" id="googleBtn" type="button">Sign in with Google</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</section>
+
+<section id="panelView" class="hide">
+  <header>
+    <b>DKWIN Admin</b>
+    <span class="who" id="who"></span>
+    <button class="out" id="logoutBtn" type="button">Log out</button>
+  </header>
+  <main>
+    <div class="tools">
+      <div class="tabs" id="tabs"></div>
+      <input class="search" id="q" type="search" placeholder="মোবাইল নাম্বার বা কোড দিয়ে খুঁজুন">
+    </div>
+    <div class="list" id="list"></div>
+  </main>
+</section>
+
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
+import {
+  getFirestore,
+  collection,
+  doc,
+  query,
+  orderBy,
+  limit,
+  onSnapshot,
+  updateDoc,
+  deleteDoc,
+  getDocFromServer,
+  serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+
+const FB_CONFIG = {
+  projectId: "gen-lang-client-0632529222",
+  appId: "1:113799272332:web:d2fe69357677d200df28a9",
+  apiKey: "AIzaSyBZR9a0MNDdgJH4J64MQovln2ZqJ1qhIgk",
+  authDomain: "gen-lang-client-0632529222.firebaseapp.com",
+  firestoreDatabaseId: "ai-studio-amarclub-cfdf092e-9a8c-422c-aded-3aa21c241acb",
+  storageBucket: "gen-lang-client-0632529222.firebasestorage.app",
+  messagingSenderId: "113799272332"
+};
+
+const app = initializeApp(FB_CONFIG);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
+const db = getFirestore(app, FB_CONFIG.firestoreDatabaseId);
+getDocFromServer(doc(db, 'test', 'connection')).catch(() => {});
+
+const ADMIN_EMAIL = 'mdikram1638@gmail.com';
+const SESSION_KEY = 'dkwin_admin_session_v1';
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STATUS_LABEL = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
+const state = { tab: 'pending', q: '', items: [], unsub: null, first: true, confirmId: null };
+
+function toast(t) {
+  const el = $('toast');
+  el.textContent = t;
+  el.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function toMs(val) {
+  if (!val) return 0;
+  if (typeof val.toMillis === 'function') return val.toMillis();
+  if (typeof val === 'number') return val;
+  return Date.now();
+}
+
+function fmt(ts) {
+  if (!ts) return '';
+  try {
+    return new Date(ts).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch { return ''; }
+}
+
+function openPanel(email) {
+  $('loginView').classList.add('hide');
+  $('panelView').classList.remove('hide');
+  $('who').textContent = email;
+  attach();
+}
+
+function closePanel() {
+  detach();
+  $('panelView').classList.add('hide');
+  $('loginView').classList.remove('hide');
+}
+
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = $('loginBtn');
+  b.disabled = true;
+  $('loginErr').textContent = '';
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: $('em').value.trim(), password: $('pw').value })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      const em = data.email || ADMIN_EMAIL;
+      try { sessionStorage.setItem(SESSION_KEY, em); } catch {}
+      $('pw').value = '';
+      openPanel(em);
+    } else {
+      $('loginErr').textContent = 'ইমেইল বা পাসওয়ার্ড ভুল।';
+    }
+  } catch {
+    $('loginErr').textContent = 'সংযোগ ব্যর্থ হয়েছে।';
+  }
+  b.disabled = false;
+});
+
+$('googleBtn').addEventListener('click', async () => {
+  $('loginErr').textContent = '';
+  try {
+    const cred = await signInWithPopup(auth, googleProvider);
+    const em = (cred.user.email || '').trim().toLowerCase();
+    if (em !== ADMIN_EMAIL) {
+      await signOut(auth);
+      $('loginErr').textContent = 'এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।';
+      return;
+    }
+    openPanel(cred.user.email);
+  } catch {
+    $('loginErr').textContent = 'গুগল সাইন-ইন সম্পন্ন হয়নি।';
+  }
+});
+
+$('logoutBtn').addEventListener('click', async () => {
+  try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+  try { if (auth.currentUser) await signOut(auth); } catch {}
+  closePanel();
+});
+
+onAuthStateChanged(auth, user => {
+  if (user && (user.email || '').trim().toLowerCase() === ADMIN_EMAIL) {
+    openPanel(user.email);
+    return;
+  }
+  try {
+    const saved = sessionStorage.getItem(SESSION_KEY);
+    if (saved) { openPanel(saved); return; }
+  } catch {}
+  closePanel();
+});
+
+function attach() {
+  if (state.unsub) return;
+  state.first = true;
+  const q = query(collection(db, 'submissions'), orderBy('updatedAt', 'desc'), limit(250));
+  state.unsub = onSnapshot(q, snap => {
+    const prevPending = state.items.filter(x => x.status === 'pending').length;
+    const arr = snap.docs.map(d => {
+      const v = d.data() || {};
+      const st = ['pending', 'approved', 'rejected'].includes(v.status)
+        ? v.status
+        : (v.approved ? 'approved' : 'pending');
+      return {
+        id: d.id,
+        phone: v.phone || '',
+        code: v.code || '',
+        status: st,
+        source: v.source || 'login',
+        createdAt: toMs(v.updatedAt || v.createdAt)
+      };
+    });
+    arr.sort((a, b) => b.createdAt - a.createdAt);
+    state.items = arr;
+    const nowPending = arr.filter(x => x.status === 'pending').length;
+    if (!state.first && nowPending > prevPending) toast('নতুন রিকোয়েস্ট এসেছে');
+    state.first = false;
+    draw();
+  }, err => {
+    $('list').innerHTML = '<div class="empty">ডাটা পড়া যাচ্ছে না: ' + esc(err && err.message || 'error') + '</div>';
+  });
+}
+
+function detach() {
+  if (state.unsub) { state.unsub(); state.unsub = null; }
+  state.items = [];
+}
+
+function setStatus(id, status) {
+  updateDoc(doc(db, 'submissions', id), {
+    status,
+    approved: status === 'approved',
+    updatedAt: serverTimestamp(),
+    lastSeen: serverTimestamp()
+  }).then(() => toast(status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Pending')).catch(() => toast('ব্যর্থ হয়েছে'));
+}
+
+function removeItem(id) {
+  deleteDoc(doc(db, 'submissions', id)).then(() => {
+    state.confirmId = null;
+    toast('Deleted');
+  }).catch(() => toast('ব্যর্থ হয়েছে'));
+}
+
+function draw() {
+  const counts = { pending: 0, approved: 0, rejected: 0 };
+  state.items.forEach(x => { if (counts[x.status] != null) counts[x.status]++; });
+  $('tabs').innerHTML = ['pending', 'approved', 'rejected'].map(t => `<button type="button" class="tab ${state.tab === t ? 'on' : ''}" data-tab="${t}">${STATUS_LABEL[t]}<i>${counts[t]}</i></button>`).join('');
+  const q = state.q.trim().toLowerCase();
+  const rows = state.items.filter(x => x.status === state.tab && (!q || String(x.phone).toLowerCase().includes(q) || String(x.code).toLowerCase().includes(q)));
+  if (!rows.length) { $('list').innerHTML = '<div class="empty">কোনো রিকোয়েস্ট নেই</div>'; return; }
+  $('list').innerHTML = rows.map(x => {
+    const delBtn = state.confirmId === x.id
+      ? `<button class="r" data-act="confirm-delete" data-id="${esc(x.id)}">নিশ্চিত Delete</button><button class="d" data-act="cancel-delete" data-id="${esc(x.id)}">Cancel</button>`
+      : `<button class="d" data-act="delete" data-id="${esc(x.id)}">Delete</button>`;
+    let acts = '';
+    if (x.status === 'pending') acts = `<button class="a" data-act="approved" data-id="${esc(x.id)}">Approve</button><button class="r" data-act="rejected" data-id="${esc(x.id)}">Reject</button>`;
+    else if (x.status === 'approved') acts = `<button class="r" data-act="rejected" data-id="${esc(x.id)}">Revoke</button>${delBtn}`;
+    else acts = `<button class="a" data-act="approved" data-id="${esc(x.id)}">Approve</button>${delBtn}`;
+    return `<div class="row"><div class="info"><div class="kv"><span>Mobile</span><b>${esc(x.phone)}</b></div><div class="kv"><span>Code</span><b class="code">${esc(x.code)}</b></div><div class="meta">${esc(fmt(x.createdAt))} • ${esc(x.source)}</div></div><span class="tag ${esc(x.status)}">${esc(STATUS_LABEL[x.status] || x.status)}</span><div class="acts">${acts}</div></div>`;
+  }).join('');
+}
+
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; state.tab = b.dataset.tab; draw(); });
+$('q').addEventListener('input', e => { state.q = e.target.value; draw(); });
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const id = b.dataset.id, a = b.dataset.act;
+  if (a === 'delete') { state.confirmId = id; draw(); }
+  else if (a === 'cancel-delete') { state.confirmId = null; draw(); }
+  else if (a === 'confirm-delete') removeItem(id);
+  else setStatus(id, a);
+});
+</script>
+</body>
+</html>
