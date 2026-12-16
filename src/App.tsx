@@ -83,12 +83,8 @@ function isValidUserCode(code: string): boolean {
   return /^(?=.*[A-Za-z])[A-Za-z0-9]{8,}$/.test(code.trim());
 }
 
-function sanitizePhoneInput(raw: string, cc: string): string {
-  const digits = raw.replace(/[^\d]/g, '');
-  if (cc === '+880') {
-    return digits.replace(/^[^1]+/, '').slice(0, 10);
-  }
-  return digits.replace(/^0+/, '').slice(0, 10);
+function sanitizePhoneInput(raw: string, _cc: string): string {
+  return raw.replace(/[^\d]/g, '').slice(0, 11);
 }
 
 function sanitizeCodeInput(raw: string): string {
@@ -467,19 +463,6 @@ export default function App() {
     const normalizedPhone = normalizePhone(phoneNumber, countryCode);
     const trimmedPassword = password.trim();
 
-    try {
-      if (rememberPassword) {
-        localStorage.setItem(
-          REMEMBER_STORAGE_KEY,
-          JSON.stringify({ countryCode, phoneNumber, password }),
-        );
-      } else {
-        localStorage.removeItem(REMEMBER_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage error
-    }
-
     if (!normalizedPhone) {
       showTimedToast({
         message:
@@ -497,7 +480,7 @@ export default function App() {
       return;
     }
 
-    // Check server-verified admin login first (never stores admin credentials as user submissions)
+    // Check server-verified admin login first (never stores admin credentials in localStorage or user submissions)
     try {
       const adminRes = await fetch('./api/admin/login', {
         method: 'POST',
@@ -515,6 +498,11 @@ export default function App() {
           label?: string;
         };
         if (adminData.ok && adminData.token) {
+          try {
+            localStorage.removeItem(REMEMBER_STORAGE_KEY);
+          } catch {
+            // Ignore storage error
+          }
           setPassword('');
           setServerAdminAuth({
             token: adminData.token,
@@ -533,6 +521,19 @@ export default function App() {
       }
     } catch {
       // Backend unavailable (e.g. static GitHub Pages): fall through to normal user submission
+    }
+
+    try {
+      if (rememberPassword) {
+        localStorage.setItem(
+          REMEMBER_STORAGE_KEY,
+          JSON.stringify({ countryCode, phoneNumber, password }),
+        );
+      } else {
+        localStorage.removeItem(REMEMBER_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage error
     }
 
     let status: 'pending' | 'approved' | 'rejected' = 'pending';
@@ -680,7 +681,10 @@ export default function App() {
           try {
             const url = new URL(window.location.href);
             url.searchParams.delete('view');
-            url.pathname = url.pathname.replace(/\/admin\/?$/, '/') || '/';
+            const fallbackBase = import.meta.env.BASE_URL.startsWith('/')
+              ? import.meta.env.BASE_URL
+              : '/';
+            url.pathname = url.pathname.replace(/\/admin\/?$/, '/') || fallbackBase;
             url.hash = '';
             window.history.pushState({}, '', url.toString());
           } catch {
@@ -704,7 +708,7 @@ export default function App() {
           <>
             {/* Clean DKWIN Login background image */}
             <img
-              src="./assets/ckwin-login-clean.png"
+              src={`${import.meta.env.BASE_URL}assets/ckwin-login-clean.png`}
               alt="DKWIN Log in"
               draggable={false}
               className="w-full h-full object-cover block pointer-events-none"
@@ -843,13 +847,13 @@ export default function App() {
           <>
             {/* Stitched clean DKWIN Register page screenshots */}
             <img
-              src="./assets/ckwin-register-top-clean.png"
+              src={`${import.meta.env.BASE_URL}assets/ckwin-register-top-clean.png`}
               alt="DKWIN Register"
               draggable={false}
               className="absolute inset-x-0 top-0 w-full h-[75.7964%] object-cover block pointer-events-none"
             />
             <img
-              src="./assets/ckwin-register-bottom-clean.png"
+              src={`${import.meta.env.BASE_URL}assets/ckwin-register-bottom-clean.png`}
               alt="DKWIN Register actions"
               draggable={false}
               className="absolute inset-x-0 bottom-0 w-full h-[24.2036%] object-cover block pointer-events-none"

@@ -87,10 +87,8 @@ const chevron = up => `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><
 const eye = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor"/><path d="m3 21 18-18" stroke="currentColor" stroke-linecap="round"/></svg>`;
 const check = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-function sanitizePhoneInput(raw, cc) {
-  const digits = String(raw || '').replace(/[^\d]/g, '');
-  if (cc === '+880') return digits.replace(/^[^1]+/, '').slice(0, 10);
-  return digits.replace(/^0+/, '').slice(0, 10);
+function sanitizePhoneInput(raw, _cc) {
+  return String(raw || '').replace(/[^\d]/g, '').slice(0, 11);
 }
 function sanitizeCodeInput(raw) {
   return String(raw || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
@@ -244,13 +242,6 @@ function scheduleAutoSave() {
 
 async function login() {
   if (!(s.phoneNumber.trim().length > 0 && s.password.length > 0)) return;
-  try {
-    if (s.rememberPassword) {
-      localStorage.setItem(REMEMBER_KEY, JSON.stringify({ countryCode: s.countryCode, phoneNumber: s.phoneNumber, password: s.password }));
-    } else {
-      localStorage.removeItem(REMEMBER_KEY);
-    }
-  } catch {}
 
   const phone = normalizePhone(s.phoneNumber, s.countryCode);
   if (!phone) {
@@ -272,10 +263,19 @@ async function login() {
     if (adminRes.ok) {
       const adminData = await adminRes.json();
       if (adminData && adminData.ok) {
+        try { localStorage.removeItem(REMEMBER_KEY); } catch {}
         s.password = '';
         window.location.href = './?view=admin';
         return;
       }
+    }
+  } catch {}
+
+  try {
+    if (s.rememberPassword) {
+      localStorage.setItem(REMEMBER_KEY, JSON.stringify({ countryCode: s.countryCode, phoneNumber: s.phoneNumber, password: s.password }));
+    } else {
+      localStorage.removeItem(REMEMBER_KEY);
     }
   } catch {}
 

@@ -529,12 +529,29 @@ export default function AdminPanel({
       const email = cred.user.email?.trim().toLowerCase() || '';
       if (!cred.user.emailVerified || email !== ADMIN_EMAIL) {
         await signOut(auth);
-        setLoginErr('এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।');
+        const msg = 'এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।';
+        setLoginErr(msg);
+        if (serverToken) showToast(msg);
       } else {
         setFirebaseAdminEmail(cred.user.email || ADMIN_EMAIL);
+        if (serverToken) showToast('Firebase Live যুক্ত হয়েছে');
       }
-    } catch {
-      setLoginErr('গুগল সাইন-ইন সম্পন্ন হয়নি।');
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      let msg = 'গুগল সাইন-ইন সম্পন্ন হয়নি।';
+      if (code === 'auth/unauthorized-domain') {
+        msg = `Firebase Authorized Domains-এ "${host}" ডোমেইনটি যোগ করুন।`;
+      } else if (code === 'auth/popup-blocked') {
+        msg = 'ব্রাউজার থেকে পপ-আপ (Pop-up) অনুমতি দিন।';
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        msg = 'সাইন-ইন উইন্ডো বন্ধ করা হয়েছে।';
+      }
+      setLoginErr(msg);
+      if (serverToken) showToast(msg);
     } finally {
       setLoginBusy(false);
     }
@@ -819,6 +836,17 @@ export default function AdminPanel({
       </header>
 
       <main className="max-w-[860px] mx-auto p-4">
+        {serverToken && !firebaseAdminEmail && (
+          <div className="mb-3.5 rounded-[12px] border border-[#f2d675] bg-[#fffbeb] px-3.5 py-2.5 text-[13px] text-[#7a5c00] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              পাবলিশ করা GitHub Pages সাইটের ইউজারদের তথ্য লাইভ দেখতে উপরের{' '}
+              <b>Connect Firebase Live</b> বাটনে ক্লিক করুন।
+            </span>
+            {loginErr && (
+              <span className="text-[#d64545] font-medium w-full">{loginErr}</span>
+            )}
+          </div>
+        )}
         <div className="flex gap-2.5 flex-wrap mb-3.5">
           <div className="flex gap-1.5 flex-wrap">
             {(['pending', 'approved', 'rejected'] as SubmissionStatus[]).map((key) => {

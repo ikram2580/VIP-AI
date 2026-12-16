@@ -229,6 +229,13 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction): void
 
 function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
   const now = Date.now();
+  if (rateBuckets.size > 5000) {
+    for (const [k, bucket] of rateBuckets.entries()) {
+      if (bucket.resetAt <= now) {
+        rateBuckets.delete(k);
+      }
+    }
+  }
   const existing = rateBuckets.get(key);
   if (!existing || existing.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
@@ -441,7 +448,14 @@ async function startServer(): Promise<void> {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
     next();
+  });
+
+  // Never serve uploaded reference backups or screenshots
+  app.use('/assets/aistudio', (_req: Request, res: Response) => {
+    res.status(404).end();
   });
 
   app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
@@ -527,7 +541,7 @@ async function startServer(): Promise<void> {
   // Server-verified Admin login (supports process.env override or claimed scrypt hash)
   app.post('/api/admin/login', (req: Request, res: Response) => {
     const ip = getClientIp(req);
-    if (!checkRateLimit(`login:${ip}`, 12, 5 * 60 * 1000)) {
+    if (!checkRateLimit(`login:${ip}`, 8, 5 * 60 * 1000)) {
       res.status(429).json({ ok: false, error: 'TOO_MANY_REQUESTS' });
       return;
     }
@@ -714,11 +728,26 @@ async function startServer(): Promise<void> {
   }
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 
   wss.on('connection', (rawWs: WebSocket, req) => {
     const ws = rawWs as AliveSocket;
     ws.isAlive = true;
+
+    const originHeader = req.headers.origin;
+    const expectedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    if (originHeader && expectedHost) {
+      try {
+        const parsedOrigin = new URL(originHeader);
+        if (parsedOrigin.host !== expectedHost) {
+          ws.close(1008, 'Forbidden origin');
+          return;
+        }
+      } catch {
+        ws.close(1008, 'Invalid origin');
+        return;
+      }
+    }
 
     const url = new URL(req.url || '/ws', `http://${req.headers.host || 'localhost'}`);
     const role = url.searchParams.get('role') === 'admin' ? 'admin' : 'user';

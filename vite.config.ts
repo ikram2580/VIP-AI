@@ -5,12 +5,13 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const basePath = process.env.VITE_BASE_PATH || './';
   return {
-    base: './',
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ and creates 404.html SPA fallback for GitHub Pages.
+      // Copies src/assets into dist/, strips reference backups, and creates 404.html SPA fallback for GitHub Pages.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -23,6 +24,10 @@ export default defineConfig(() => {
           const dist404 = path.resolve(distDir, '404.html');
           if (fs.existsSync(distIndex)) {
             fs.copyFileSync(distIndex, dist404);
+          }
+          const aistudioBackups = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(aistudioBackups)) {
+            fs.rmSync(aistudioBackups, {recursive: true, force: true});
           }
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
