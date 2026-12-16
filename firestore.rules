@@ -14,6 +14,18 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'mdikram1638@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -83,14 +95,18 @@ service cloud.firestore {
     }
 
     // Unique (phone, code) submissions
+    // Only verified Admin can list or delete; public create cannot self-approve;
+    // public update cannot escalate status or approved fields.
     match /submissions/{submissionId} {
-      allow get: if isValidId(submissionId);
-      allow list: if request.query.limit <= 250;
+      allow get: if isAdmin() || isValidId(submissionId);
+      allow list: if isAdmin() && request.query.limit <= 250;
       allow create: if isValidId(submissionId)
         && isValidSubmission(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && incoming().lastSeen == request.time;
+        && incoming().lastSeen == request.time
+        && incoming().approved == false
+        && (!('status' in incoming()) || incoming().status == 'pending');
       allow update: if isValidId(submissionId)
         && isValidSubmission(incoming())
         && incoming().phone == existing().phone
@@ -98,21 +114,41 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().lastSeen == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'countryCode',
-          'source',
-          'approved',
-          'status',
-          'updatedAt',
-          'lastSeen'
-        ]);
-      allow delete: if isValidId(submissionId);
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'countryCode',
+              'source',
+              'approved',
+              'status',
+              'updatedAt',
+              'lastSeen'
+            ])
+          )
+          || (
+            incoming().approved == existing().approved
+            && (
+              ('status' in existing() && 'status' in incoming() && incoming().status == existing().status)
+              || (!('status' in existing()) && (!('status' in incoming()) || incoming().status == (existing().approved ? 'approved' : 'pending')))
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'countryCode',
+              'source',
+              'status',
+              'updatedAt',
+              'lastSeen'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(submissionId);
     }
 
     // Live online/offline presence per mobile number
+    // Only verified Admin can read, list, or delete presence documents.
     match /presence/{presenceId} {
-      allow get: if isValidId(presenceId);
-      allow list: if request.query.limit <= 250;
+      allow get: if isAdmin() && isValidId(presenceId);
+      allow list: if isAdmin() && request.query.limit <= 250;
       allow create: if isValidId(presenceId)
         && isValidPresence(incoming())
         && incoming().updatedAt == request.time;
@@ -125,7 +161,7 @@ service cloud.firestore {
           'sessionId',
           'updatedAt'
         ]);
-      allow delete: if isValidId(presenceId);
+      allow delete: if isAdmin() && isValidId(presenceId);
     }
   }
 }

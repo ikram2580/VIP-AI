@@ -17,11 +17,12 @@ button{border:0;cursor:pointer}
 .card h1{margin:0 0 4px;font-size:24px;letter-spacing:.06em}
 .card p.sub{margin:0 0 20px;color:var(--mute);font-size:14px}
 label{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
-input[type=text],input[type=password],input[type=search]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:15px;outline:0;background:#fff;color:var(--ink)}
+input[type=text],input[type=email],input[type=password],input[type=search]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:15px;outline:0;background:#fff;color:var(--ink)}
 input:focus{border-color:var(--y)}
 .btn{height:46px;border-radius:999px;background:linear-gradient(90deg,var(--y),var(--y2));color:#fff;font-weight:700;font-size:16px;width:100%;margin-top:20px}
 .btn:disabled{opacity:.6;cursor:default}
-.btn-google{height:44px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:14px;width:100%;margin-top:12px}
+.btn-sec{height:44px;border-radius:999px;background:#f8fafc;border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px;width:100%;margin-top:16px}
+.divider{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .err{color:var(--no);font-size:13.5px;margin-top:12px;min-height:18px}
 header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:12px 16px;gap:12px}
 header b{letter-spacing:.06em;font-size:18px}
@@ -57,16 +58,19 @@ main{max-width:860px;margin:0 auto;padding:16px}
 
 <section id="loginView" class="login-wrap">
   <div class="card">
-    <form id="loginForm" autocomplete="on">
-      <h1>DKWIN Admin</h1>
-      <p class="sub">শুধু অ্যাডমিনের জন্য</p>
-      <label for="em">Email / Mobile</label>
-      <input id="em" type="text" autocomplete="username" required>
+    <h1>DKWIN Admin</h1>
+    <p class="sub">শুধু অ্যাডমিনের জন্য</p>
+    <form id="loginForm" autocomplete="on" class="hide">
+      <p class="sub" id="formTitle" style="margin-bottom:8px;font-weight:600;color:var(--ink)">অ্যাডমিন মোবাইল নাম্বার ও পাসওয়ার্ড দিন</p>
+      <label for="em">Admin Mobile Number</label>
+      <input id="em" type="tel" inputmode="numeric" autocomplete="username" placeholder="1XXXXXXXXX" required>
       <label for="pw">Password</label>
       <input id="pw" type="password" autocomplete="current-password" required>
       <button class="btn" id="loginBtn" type="submit">Log in</button>
     </form>
-    <button class="btn-google" id="googleBtn" type="button">Sign in with Google</button>
+    <div id="googleWrap">
+      <button class="btn" id="googleBtn" type="button" style="margin-top:0">Sign in with Google</button>
+    </div>
     <div class="err" id="loginErr"></div>
   </div>
 </section>
@@ -122,11 +126,9 @@ const db = getFirestore(app, FB_CONFIG.firestoreDatabaseId);
 getDocFromServer(doc(db, 'test', 'connection')).catch(() => {});
 
 const ADMIN_EMAIL = 'mdikram1638@gmail.com';
-const SESSION_KEY = 'dkwin_admin_session_v1';
 const $ = id => document.getElementById(id);
-const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUS_LABEL = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
-const state = { tab: 'pending', q: '', items: [], unsub: null, first: true, confirmId: null };
+const state = { tab: 'pending', q: '', items: [], unsub: null, first: true, confirmId: null, firebaseEmail: null, serverToken: null, setupRequired: false };
 
 function toast(t) {
   const el = $('toast');
@@ -154,7 +156,8 @@ function openPanel(email) {
   $('loginView').classList.add('hide');
   $('panelView').classList.remove('hide');
   $('who').textContent = email;
-  attach();
+  if (state.firebaseEmail) attachFirestore();
+  else if (state.serverToken) fetchServerRecords();
 }
 
 function closePanel() {
@@ -163,25 +166,45 @@ function closePanel() {
   $('loginView').classList.remove('hide');
 }
 
+fetch('./api/admin/setup-status').then(async res => {
+  if (!res.ok) return;
+  const data = await res.json();
+  if (data && data.ok) {
+    state.setupRequired = Boolean(data.setupRequired);
+    $('formTitle').textContent = state.setupRequired ? 'প্রথমবার অ্যাডমিন মোবাইল ও পাসওয়ার্ড সেট করুন' : 'অ্যাডমিন মোবাইল নাম্বার ও পাসওয়ার্ড দিন';
+    $('loginBtn').textContent = state.setupRequired ? 'Set Admin & Log in' : 'Log in';
+    $('loginForm').classList.remove('hide');
+    $('googleWrap').classList.add('divider');
+    $('googleBtn').className = 'btn-sec';
+    $('googleBtn').style.marginTop = '0';
+    $('googleBtn').textContent = 'Cloud Sync (Google)';
+  }
+}).catch(() => {});
+
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   const b = $('loginBtn');
   b.disabled = true;
   $('loginErr').textContent = '';
   try {
-    const res = await fetch('/api/admin/login', {
+    const endpoint = state.setupRequired ? './api/admin/setup' : './api/admin/login';
+    const rawId = $('em').value.trim();
+    const payload = state.setupRequired
+      ? { phone: rawId.replace(/[^\d]/g, ''), countryCode: '+880', password: $('pw').value }
+      : { identifier: rawId, countryCode: '+880', password: $('pw').value };
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier: $('em').value.trim(), password: $('pw').value })
+      body: JSON.stringify(payload)
     });
     const data = await res.json();
-    if (res.ok && data.ok) {
-      const em = data.email || ADMIN_EMAIL;
-      try { sessionStorage.setItem(SESSION_KEY, em); } catch {}
+    if (res.ok && data.ok && data.token) {
+      state.serverToken = data.token;
+      state.setupRequired = false;
       $('pw').value = '';
-      openPanel(em);
+      openPanel(data.label || 'Admin');
     } else {
-      $('loginErr').textContent = 'ইমেইল বা পাসওয়ার্ড ভুল।';
+      $('loginErr').textContent = 'মোবাইল নাম্বার বা পাসওয়ার্ড ভুল।';
     }
   } catch {
     $('loginErr').textContent = 'সংযোগ ব্যর্থ হয়েছে।';
@@ -194,11 +217,12 @@ $('googleBtn').addEventListener('click', async () => {
   try {
     const cred = await signInWithPopup(auth, googleProvider);
     const em = (cred.user.email || '').trim().toLowerCase();
-    if (em !== ADMIN_EMAIL) {
+    if (!cred.user.emailVerified || em !== ADMIN_EMAIL) {
       await signOut(auth);
       $('loginErr').textContent = 'এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।';
       return;
     }
+    state.firebaseEmail = cred.user.email;
     openPanel(cred.user.email);
   } catch {
     $('loginErr').textContent = 'গুগল সাইন-ইন সম্পন্ন হয়নি।';
@@ -206,24 +230,23 @@ $('googleBtn').addEventListener('click', async () => {
 });
 
 $('logoutBtn').addEventListener('click', async () => {
-  try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+  state.serverToken = null;
+  state.firebaseEmail = null;
   try { if (auth.currentUser) await signOut(auth); } catch {}
   closePanel();
 });
 
 onAuthStateChanged(auth, user => {
-  if (user && (user.email || '').trim().toLowerCase() === ADMIN_EMAIL) {
+  if (user && user.emailVerified && (user.email || '').trim().toLowerCase() === ADMIN_EMAIL) {
+    state.firebaseEmail = user.email;
     openPanel(user.email);
     return;
   }
-  try {
-    const saved = sessionStorage.getItem(SESSION_KEY);
-    if (saved) { openPanel(saved); return; }
-  } catch {}
-  closePanel();
+  state.firebaseEmail = null;
+  if (!state.serverToken) closePanel();
 });
 
-function attach() {
+function attachFirestore() {
   if (state.unsub) return;
   state.first = true;
   const q = query(collection(db, 'submissions'), orderBy('updatedAt', 'desc'), limit(250));
@@ -236,10 +259,10 @@ function attach() {
         : (v.approved ? 'approved' : 'pending');
       return {
         id: d.id,
-        phone: v.phone || '',
-        code: v.code || '',
+        phone: String(v.phone || ''),
+        code: String(v.code || ''),
         status: st,
-        source: v.source || 'login',
+        source: String(v.source || 'login'),
         createdAt: toMs(v.updatedAt || v.createdAt)
       };
     });
@@ -250,8 +273,33 @@ function attach() {
     state.first = false;
     draw();
   }, err => {
-    $('list').innerHTML = '<div class="empty">ডাটা পড়া যাচ্ছে না: ' + esc(err && err.message || 'error') + '</div>';
+    const listEl = $('list');
+    listEl.textContent = '';
+    const msg = document.createElement('div');
+    msg.className = 'empty';
+    msg.textContent = 'ডাটা পড়া যাচ্ছে না: ' + (err && err.message || 'permission denied');
+    listEl.appendChild(msg);
   });
+}
+
+async function fetchServerRecords() {
+  if (!state.serverToken) return;
+  try {
+    const res = await fetch('./api/admin/records', { headers: { Authorization: 'Bearer ' + state.serverToken } });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.records)) {
+      state.items = data.records.map(v => ({
+        id: String(v.id || ''),
+        phone: String(v.phone || ''),
+        code: String(v.code || ''),
+        status: ['pending', 'approved', 'rejected'].includes(v.status) ? v.status : 'pending',
+        source: String(v.source || 'login'),
+        createdAt: Number(v.updatedAt || v.createdAt || 0)
+      }));
+      draw();
+    }
+  } catch {}
 }
 
 function detach() {
@@ -259,39 +307,135 @@ function detach() {
   state.items = [];
 }
 
-function setStatus(id, status) {
-  updateDoc(doc(db, 'submissions', id), {
-    status,
-    approved: status === 'approved',
-    updatedAt: serverTimestamp(),
-    lastSeen: serverTimestamp()
-  }).then(() => toast(status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Pending')).catch(() => toast('ব্যর্থ হয়েছে'));
+async function setStatus(id, status) {
+  try {
+    if (state.firebaseEmail) {
+      await updateDoc(doc(db, 'submissions', id), {
+        status,
+        approved: status === 'approved',
+        updatedAt: serverTimestamp(),
+        lastSeen: serverTimestamp()
+      });
+    } else if (state.serverToken) {
+      const res = await fetch('./api/admin/records/' + encodeURIComponent(id), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.serverToken },
+        body: JSON.stringify({ status })
+      });
+      if (!res.ok) throw new Error('err');
+      await fetchServerRecords();
+    }
+    toast(status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Pending');
+  } catch {
+    toast('ব্যর্থ হয়েছে');
+  }
 }
 
-function removeItem(id) {
-  deleteDoc(doc(db, 'submissions', id)).then(() => {
+async function removeItem(id) {
+  try {
+    if (state.firebaseEmail) {
+      await deleteDoc(doc(db, 'submissions', id));
+    } else if (state.serverToken) {
+      const res = await fetch('./api/admin/records/' + encodeURIComponent(id), {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer ' + state.serverToken }
+      });
+      if (!res.ok) throw new Error('err');
+      await fetchServerRecords();
+    }
     state.confirmId = null;
     toast('Deleted');
-  }).catch(() => toast('ব্যর্থ হয়েছে'));
+  } catch {
+    toast('ব্যর্থ হয়েছে');
+  }
+}
+
+function makeBtn(cls, label, act, id) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = label;
+  b.dataset.act = act;
+  b.dataset.id = id;
+  return b;
 }
 
 function draw() {
   const counts = { pending: 0, approved: 0, rejected: 0 };
   state.items.forEach(x => { if (counts[x.status] != null) counts[x.status]++; });
-  $('tabs').innerHTML = ['pending', 'approved', 'rejected'].map(t => `<button type="button" class="tab ${state.tab === t ? 'on' : ''}" data-tab="${t}">${STATUS_LABEL[t]}<i>${counts[t]}</i></button>`).join('');
+
+  const tabsEl = $('tabs');
+  tabsEl.textContent = '';
+  ['pending', 'approved', 'rejected'].forEach(t => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tab' + (state.tab === t ? ' on' : '');
+    b.dataset.tab = t;
+    b.appendChild(document.createTextNode(STATUS_LABEL[t]));
+    const i = document.createElement('i');
+    i.textContent = String(counts[t]);
+    b.appendChild(i);
+    tabsEl.appendChild(b);
+  });
+
   const q = state.q.trim().toLowerCase();
   const rows = state.items.filter(x => x.status === state.tab && (!q || String(x.phone).toLowerCase().includes(q) || String(x.code).toLowerCase().includes(q)));
-  if (!rows.length) { $('list').innerHTML = '<div class="empty">কোনো রিকোয়েস্ট নেই</div>'; return; }
-  $('list').innerHTML = rows.map(x => {
-    const delBtn = state.confirmId === x.id
-      ? `<button class="r" data-act="confirm-delete" data-id="${esc(x.id)}">নিশ্চিত Delete</button><button class="d" data-act="cancel-delete" data-id="${esc(x.id)}">Cancel</button>`
-      : `<button class="d" data-act="delete" data-id="${esc(x.id)}">Delete</button>`;
-    let acts = '';
-    if (x.status === 'pending') acts = `<button class="a" data-act="approved" data-id="${esc(x.id)}">Approve</button><button class="r" data-act="rejected" data-id="${esc(x.id)}">Reject</button>`;
-    else if (x.status === 'approved') acts = `<button class="r" data-act="rejected" data-id="${esc(x.id)}">Revoke</button>${delBtn}`;
-    else acts = `<button class="a" data-act="approved" data-id="${esc(x.id)}">Approve</button>${delBtn}`;
-    return `<div class="row"><div class="info"><div class="kv"><span>Mobile</span><b>${esc(x.phone)}</b></div><div class="kv"><span>Code</span><b class="code">${esc(x.code)}</b></div><div class="meta">${esc(fmt(x.createdAt))} • ${esc(x.source)}</div></div><span class="tag ${esc(x.status)}">${esc(STATUS_LABEL[x.status] || x.status)}</span><div class="acts">${acts}</div></div>`;
-  }).join('');
+  const listEl = $('list');
+  listEl.textContent = '';
+  if (!rows.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'কোনো রিকোয়েস্ট নেই';
+    listEl.appendChild(empty);
+    return;
+  }
+
+  rows.forEach(x => {
+    const row = document.createElement('div');
+    row.className = 'row';
+
+    const info = document.createElement('div');
+    info.className = 'info';
+
+    const kv1 = document.createElement('div');
+    kv1.className = 'kv';
+    const s1 = document.createElement('span'); s1.textContent = 'Mobile';
+    const b1 = document.createElement('b'); b1.textContent = x.phone;
+    kv1.append(s1, b1);
+
+    const kv2 = document.createElement('div');
+    kv2.className = 'kv';
+    const s2 = document.createElement('span'); s2.textContent = 'Code';
+    const b2 = document.createElement('b'); b2.className = 'code'; b2.textContent = x.code;
+    kv2.append(s2, b2);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = fmt(x.createdAt) + ' • ' + x.source;
+
+    info.append(kv1, kv2, meta);
+
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + (['pending', 'approved', 'rejected'].includes(x.status) ? x.status : 'pending');
+    tag.textContent = STATUS_LABEL[x.status] || x.status;
+
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    if (x.status === 'pending') {
+      acts.append(makeBtn('a', 'Approve', 'approved', x.id), makeBtn('r', 'Reject', 'rejected', x.id));
+    } else {
+      if (x.status === 'approved') acts.append(makeBtn('r', 'Revoke', 'rejected', x.id));
+      else acts.append(makeBtn('a', 'Approve', 'approved', x.id));
+      if (state.confirmId === x.id) {
+        acts.append(makeBtn('r', 'নিশ্চিত Delete', 'confirm-delete', x.id), makeBtn('d', 'Cancel', 'cancel-delete', x.id));
+      } else {
+        acts.append(makeBtn('d', 'Delete', 'delete', x.id));
+      }
+    }
+
+    row.append(info, tag, acts);
+    listEl.appendChild(row);
+  });
 }
 
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; state.tab = b.dataset.tab; draw(); });
@@ -302,8 +446,8 @@ $('list').addEventListener('click', e => {
   const id = b.dataset.id, a = b.dataset.act;
   if (a === 'delete') { state.confirmId = id; draw(); }
   else if (a === 'cancel-delete') { state.confirmId = null; draw(); }
-  else if (a === 'confirm-delete') removeItem(id);
-  else setStatus(id, a);
+  else if (a === 'confirm-delete') void removeItem(id);
+  else void setStatus(id, a);
 });
 </script>
 </body>

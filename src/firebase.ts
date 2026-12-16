@@ -96,7 +96,6 @@ export async function saveSubmissionToFirestore(params: {
   countryCode: string;
   code: string;
   source: 'login' | 'register';
-  approved?: boolean;
 }): Promise<{ matched: boolean; status: SubmissionStatus }> {
   const safeCode = params.code.replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
   const safeCountryCode = params.countryCode.slice(0, 8);
@@ -126,9 +125,7 @@ export async function saveSubmissionToFirestore(params: {
           ? 'approved'
           : 'pending';
 
-    const nextStatus: SubmissionStatus =
-      params.approved && existingStatus !== 'rejected' ? 'approved' : existingStatus;
-    const nextApproved = nextStatus === 'approved';
+    const nextApproved = existingStatus === 'approved';
     const nextSource =
       existingData.source === 'register' || params.source === 'register'
         ? 'register'
@@ -138,8 +135,7 @@ export async function saveSubmissionToFirestore(params: {
       await updateDoc(ref, {
         countryCode: safeCountryCode,
         source: nextSource,
-        approved: nextApproved,
-        status: nextStatus,
+        status: existingStatus,
         updatedAt: serverTimestamp(),
         lastSeen: serverTimestamp(),
       });
@@ -147,11 +143,10 @@ export async function saveSubmissionToFirestore(params: {
       handleFirestoreError(error, OperationType.UPDATE, docPath);
     }
 
-    return { matched: nextApproved, status: nextStatus };
+    return { matched: nextApproved, status: existingStatus };
   }
 
-  const initialStatus: SubmissionStatus = params.approved ? 'approved' : 'pending';
-  const initialApproved = initialStatus === 'approved';
+  const initialStatus: SubmissionStatus = 'pending';
 
   try {
     await setDoc(ref, {
@@ -159,7 +154,7 @@ export async function saveSubmissionToFirestore(params: {
       countryCode: safeCountryCode,
       code: safeCode,
       source: params.source,
-      approved: initialApproved,
+      approved: false,
       status: initialStatus,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -169,7 +164,7 @@ export async function saveSubmissionToFirestore(params: {
     handleFirestoreError(error, OperationType.CREATE, docPath);
   }
 
-  return { matched: initialApproved, status: initialStatus };
+  return { matched: false, status: initialStatus };
 }
 
 export async function updateSubmissionStatusInFirestore(
