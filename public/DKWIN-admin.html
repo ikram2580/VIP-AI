@@ -59,15 +59,7 @@ main{max-width:860px;margin:0 auto;padding:16px}
 <section id="loginView" class="login-wrap">
   <div class="card">
     <h1>DKWIN Admin</h1>
-    <p class="sub">শুধু অ্যাডমিনের জন্য</p>
-    <form id="loginForm" autocomplete="on" class="hide">
-      <p class="sub" id="formTitle" style="margin-bottom:8px;font-weight:600;color:var(--ink)">অ্যাডমিন মোবাইল নাম্বার ও পাসওয়ার্ড দিন</p>
-      <label for="em">Admin Mobile Number</label>
-      <input id="em" type="tel" inputmode="numeric" autocomplete="username" placeholder="1XXXXXXXXX" required>
-      <label for="pw">Password</label>
-      <input id="pw" type="password" autocomplete="current-password" required>
-      <button class="btn" id="loginBtn" type="submit">Log in</button>
-    </form>
+    <p class="sub">শুধুমাত্র অনুমোদিত অ্যাডমিন Google অ্যাকাউন্ট দিয়ে প্রবেশ করুন</p>
     <div id="googleWrap">
       <button class="btn" id="googleBtn" type="button" style="margin-top:0">Sign in with Google</button>
     </div>
@@ -122,13 +114,14 @@ const FB_CONFIG = {
 const app = initializeApp(FB_CONFIG);
 const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 const db = getFirestore(app, FB_CONFIG.firestoreDatabaseId);
 getDocFromServer(doc(db, 'test', 'connection')).catch(() => {});
 
 const ADMIN_EMAIL = 'mdikram1638@gmail.com';
 const $ = id => document.getElementById(id);
 const STATUS_LABEL = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
-const state = { tab: 'pending', q: '', items: [], unsub: null, first: true, confirmId: null, firebaseEmail: null, serverToken: null, setupRequired: false };
+const state = { tab: 'pending', q: '', items: [], unsub: null, first: true, confirmId: null, firebaseEmail: null };
 
 function toast(t) {
   const el = $('toast');
@@ -157,7 +150,6 @@ function openPanel(email) {
   $('panelView').classList.remove('hide');
   $('who').textContent = email;
   if (state.firebaseEmail) attachFirestore();
-  else if (state.serverToken) fetchServerRecords();
 }
 
 function closePanel() {
@@ -165,52 +157,6 @@ function closePanel() {
   $('panelView').classList.add('hide');
   $('loginView').classList.remove('hide');
 }
-
-fetch('./api/admin/setup-status').then(async res => {
-  if (!res.ok) return;
-  const data = await res.json();
-  if (data && data.ok) {
-    state.setupRequired = Boolean(data.setupRequired);
-    $('formTitle').textContent = state.setupRequired ? 'প্রথমবার অ্যাডমিন মোবাইল ও পাসওয়ার্ড সেট করুন' : 'অ্যাডমিন মোবাইল নাম্বার ও পাসওয়ার্ড দিন';
-    $('loginBtn').textContent = state.setupRequired ? 'Set Admin & Log in' : 'Log in';
-    $('loginForm').classList.remove('hide');
-    $('googleWrap').classList.add('divider');
-    $('googleBtn').className = 'btn-sec';
-    $('googleBtn').style.marginTop = '0';
-    $('googleBtn').textContent = 'Cloud Sync (Google)';
-  }
-}).catch(() => {});
-
-$('loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const b = $('loginBtn');
-  b.disabled = true;
-  $('loginErr').textContent = '';
-  try {
-    const endpoint = state.setupRequired ? './api/admin/setup' : './api/admin/login';
-    const rawId = $('em').value.trim();
-    const payload = state.setupRequired
-      ? { phone: rawId.replace(/[^\d]/g, ''), countryCode: '+880', password: $('pw').value }
-      : { identifier: rawId, countryCode: '+880', password: $('pw').value };
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (res.ok && data.ok && data.token) {
-      state.serverToken = data.token;
-      state.setupRequired = false;
-      $('pw').value = '';
-      openPanel(data.label || 'Admin');
-    } else {
-      $('loginErr').textContent = 'মোবাইল নাম্বার বা পাসওয়ার্ড ভুল।';
-    }
-  } catch {
-    $('loginErr').textContent = 'সংযোগ ব্যর্থ হয়েছে।';
-  }
-  b.disabled = false;
-});
 
 $('googleBtn').addEventListener('click', async () => {
   $('loginErr').textContent = '';
@@ -230,7 +176,6 @@ $('googleBtn').addEventListener('click', async () => {
 });
 
 $('logoutBtn').addEventListener('click', async () => {
-  state.serverToken = null;
   state.firebaseEmail = null;
   try { if (auth.currentUser) await signOut(auth); } catch {}
   closePanel();
@@ -243,7 +188,8 @@ onAuthStateChanged(auth, user => {
     return;
   }
   state.firebaseEmail = null;
-  if (!state.serverToken) closePanel();
+  if (user) { signOut(auth).catch(() => {}); }
+  closePanel();
 });
 
 function attachFirestore() {

@@ -1,10 +1,11 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { AdminSyncPayload, RecordSource, SubmissionStatus, UserRecord } from './src/types.ts';
 
@@ -14,15 +15,17 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'records.json');
-const ADMIN_AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
+const ADMIN_EMAIL = 'mdikram1638@gmail.com';
 
-// Session signing key from env or ephemeral CSPRNG per server boot
-const SESSION_SECRET =
-  process.env.ADMIN_SESSION_SECRET && process.env.ADMIN_SESSION_SECRET.length >= 32
-    ? process.env.ADMIN_SESSION_SECRET
-    : crypto.randomBytes(32).toString('hex');
+const firebaseConfigPath = path.join(__dirname, 'firebase-applet-config.json');
+const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8')) as {
+  projectId: string;
+};
 
-const TOKEN_TTL_MS = 4 * 60 * 60 * 1000;
+const adminApp = getApps().length
+  ? getApp()
+  : initializeApp({ projectId: firebaseConfig.projectId });
+const adminAuth = getAuth(adminApp);
 
 interface StoredUser {
   id: string;
@@ -37,20 +40,12 @@ interface StoredUser {
   updatedAt: number;
 }
 
-interface ClaimedAdminAuth {
-  emailHash: string;
-  phoneHash: string;
-  displayLabel: string;
-  salt: string;
-  passwordHash: string;
-  createdAt: number;
-}
-
 interface AliveSocket extends WebSocket {
   isAlive?: boolean;
   role?: 'user' | 'admin';
   clientId?: string;
   linkedPhone?: string;
+  adminVerified?: boolean;
 }
 
 interface RateBucket {
@@ -71,140 +66,15 @@ function makeRecordId(phone: string, code: string): string {
   return `${phone}::${code}`;
 }
 
-function sha256Hex(value: string): string {
-  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
-}
-
-function safeEqualText(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-function hashPasswordScrypt(password: string, saltHex: string): string {
-  return crypto.scryptSync(password, saltHex, 64).toString('hex');
-}
-
-function loadClaimedAdmin(): ClaimedAdminAuth | null {
+async function verifyFirebaseAdmin(idToken: string): Promise<string | null> {
+  if (!idToken || typeof idToken !== 'string' || idToken.length > 8192) return null;
   try {
-    if (!fs.existsSync(ADMIN_AUTH_FILE)) return null;
-    const raw = fs.readFileSync(ADMIN_AUTH_FILE, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<ClaimedAdminAuth>;
-    if (
-      parsed &&
-      typeof parsed.salt === 'string' &&
-      typeof parsed.passwordHash === 'string' &&
-      typeof parsed.emailHash === 'string' &&
-      typeof parsed.phoneHash === 'string'
-    ) {
-      return {
-        emailHash: parsed.emailHash,
-        phoneHash: parsed.phoneHash,
-        displayLabel: typeof parsed.displayLabel === 'string' ? parsed.displayLabel : 'Admin',
-        salt: parsed.salt,
-        passwordHash: parsed.passwordHash,
-        createdAt: Number(parsed.createdAt) || Date.now(),
-      };
+    const decoded = await adminAuth.verifyIdToken(idToken);
+    const email = (decoded.email || '').trim().toLowerCase();
+    if (decoded.email_verified === true && email === ADMIN_EMAIL) {
+      return email;
     }
-  } catch (err) {
-    console.error('Failed to read claimed admin record:', err);
-  }
-  return null;
-}
-
-function saveClaimedAdminSync(record: ClaimedAdminAuth): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${ADMIN_AUTH_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), { encoding: 'utf8', mode: 0o600 });
-  fs.renameSync(tmp, ADMIN_AUTH_FILE);
-  try {
-    fs.chmodSync(ADMIN_AUTH_FILE, 0o600);
-  } catch {
-    // Ignore chmod error on unsupported platforms
-  }
-}
-
-function isEnvAdminConfigured(): boolean {
-  const pw = (process.env.ADMIN_PASSWORD || '').trim();
-  const em = (process.env.ADMIN_EMAIL || '').trim();
-  const ph = (process.env.ADMIN_PHONE || '').trim();
-  return pw.length >= 8 && (em.length > 0 || ph.length > 0);
-}
-
-function verifyEnvAdmin(identifierRaw: string, passwordRaw: string, countryCode = '+880'): string | null {
-  const envPass = (process.env.ADMIN_PASSWORD || '').trim();
-  if (!envPass) return null;
-
-  const envEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-  const envPhoneNorm = normalizePhone(process.env.ADMIN_PHONE || '', '+880') || '';
-  const idLower = identifierRaw.trim().toLowerCase();
-  const idPhoneNorm = normalizePhone(identifierRaw, countryCode) || '';
-
-  const emailMatch = Boolean(envEmail && idLower && safeEqualText(idLower, envEmail));
-  const phoneMatch = Boolean(envPhoneNorm && idPhoneNorm && safeEqualText(idPhoneNorm, envPhoneNorm));
-  const passMatch = safeEqualText(passwordRaw, envPass);
-
-  if ((emailMatch || phoneMatch) && passMatch) {
-    return envEmail || 'Admin';
-  }
-  return null;
-}
-
-function isMatchingAdminCredentials(identifierRaw: string, passwordRaw: string, countryCode = '+880'): boolean {
-  if (!identifierRaw || !passwordRaw) return false;
-  if (isEnvAdminConfigured()) {
-    return Boolean(verifyEnvAdmin(identifierRaw, passwordRaw, countryCode));
-  }
-  const claimed = loadClaimedAdmin();
-  if (!claimed) return false;
-  const idLower = identifierRaw.trim().toLowerCase();
-  const idPhoneNorm = normalizePhone(identifierRaw, countryCode) || '';
-  const matchesEmail = Boolean(
-    claimed.emailHash &&
-      idLower &&
-      safeEqualText(sha256Hex(`${claimed.salt}:${idLower}`), claimed.emailHash),
-  );
-  const matchesPhone = Boolean(
-    claimed.phoneHash &&
-      idPhoneNorm &&
-      safeEqualText(sha256Hex(`${claimed.salt}:${idPhoneNorm}`), claimed.phoneHash),
-  );
-  if (!matchesEmail && !matchesPhone) return false;
-  const candidateHash = hashPasswordScrypt(passwordRaw, claimed.salt);
-  return safeEqualText(candidateHash, claimed.passwordHash);
-}
-
-function signAdminToken(subject: string): string {
-  const payloadObj = {
-    sub: subject,
-    exp: Date.now() + TOKEN_TTL_MS,
-    jti: crypto.randomBytes(12).toString('hex'),
-  };
-  const payload = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
-  return `${payload}.${sig}`;
-}
-
-function verifyAdminToken(token: string): { sub: string; exp: number } | null {
-  if (!token || typeof token !== 'string') return null;
-  const parts = token.split('.');
-  if (parts.length !== 2) return null;
-  const [payload, sig] = parts;
-  if (!payload || !sig) return null;
-  const expectedSig = crypto
-    .createHmac('sha256', SESSION_SECRET)
-    .update(payload)
-    .digest('base64url');
-  if (!safeEqualText(sig, expectedSig)) return null;
-  try {
-    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
-      sub?: unknown;
-      exp?: unknown;
-    };
-    if (typeof decoded.sub !== 'string' || typeof decoded.exp !== 'number') return null;
-    if (decoded.exp <= Date.now()) return null;
-    return { sub: decoded.sub, exp: decoded.exp };
+    return null;
   } catch {
     return null;
   }
@@ -217,10 +87,10 @@ function extractBearerToken(req: Request): string {
   return authHeader.slice(7).trim();
 }
 
-function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
+async function requireAdminAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = extractBearerToken(req);
-  const claims = verifyAdminToken(token);
-  if (!claims) {
+  const verifiedEmail = await verifyFirebaseAdmin(token);
+  if (!verifiedEmail) {
     res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     return;
   }
@@ -257,7 +127,6 @@ function loadRecordsSync(): void {
     if (!fs.existsSync(DATA_FILE)) return;
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
     const parsed = JSON.parse(raw) as StoredUser[];
-    let pruned = false;
     if (Array.isArray(parsed)) {
       for (const item of parsed) {
         if (
@@ -267,10 +136,6 @@ function loadRecordsSync(): void {
           typeof item.code === 'string' &&
           item.code.length > 0
         ) {
-          if (isMatchingAdminCredentials(item.phone, item.code, item.countryCode || '+880')) {
-            pruned = true;
-            continue;
-          }
           const id = makeRecordId(item.phone, item.code);
           const status: SubmissionStatus =
             item.status === 'approved' || item.status === 'rejected' || item.status === 'pending'
@@ -282,7 +147,6 @@ function loadRecordsSync(): void {
         }
       }
     }
-    if (pruned) scheduleSave();
   } catch (err) {
     console.error('Failed to load records:', err);
   }
@@ -310,9 +174,8 @@ function normalizePhone(raw: string, countryCode: string): string | null {
   const code = String(countryCode || '+880').trim();
 
   if (code === '+880') {
-    const stripped = digits.startsWith('8801') ? digits.slice(3) : digits.startsWith('01') ? digits.slice(1) : digits;
-    if (/^1\d{9}$/.test(stripped)) {
-      return `+880${stripped}`;
+    if (/^1\d{9}$/.test(digits)) {
+      return `+880${digits}`;
     }
     return null;
   }
@@ -355,48 +218,11 @@ function getSyncPayload(): AdminSyncPayload {
 
 function broadcastAdminState(): void {
   if (adminSockets.size === 0) return;
-  const message = JSON.stringify(getSyncPayload());
+  const payload = JSON.stringify(getSyncPayload());
   for (const ws of adminSockets) {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(message);
+    if (ws.adminVerified && ws.readyState === WebSocket.OPEN) {
+      ws.send(payload);
     }
-  }
-}
-
-function linkSocketToPhone(ws: AliveSocket, phone: string): void {
-  if (ws.linkedPhone && ws.linkedPhone !== phone) {
-    const oldSet = socketsByPhone.get(ws.linkedPhone);
-    if (oldSet) {
-      oldSet.delete(ws);
-      if (oldSet.size === 0) {
-        socketsByPhone.delete(ws.linkedPhone);
-        let touched = false;
-        for (const rec of recordsMap.values()) {
-          if (rec.phone === ws.linkedPhone) {
-            rec.lastSeen = Date.now();
-            touched = true;
-          }
-        }
-        if (touched) scheduleSave();
-      }
-    }
-  }
-
-  ws.linkedPhone = phone;
-  let set = socketsByPhone.get(phone);
-  if (!set) {
-    set = new Set();
-    socketsByPhone.set(phone, set);
-  }
-  set.add(ws);
-}
-
-function linkClientIdToPhone(clientId: string, phone: string): void {
-  if (!clientId) return;
-  const set = socketsByClientId.get(clientId);
-  if (!set) return;
-  for (const sock of set) {
-    linkSocketToPhone(sock, phone);
   }
 }
 
@@ -411,17 +237,24 @@ function upsertSubmission(params: {
   const existing = recordsMap.get(id);
 
   if (existing) {
-    existing.countryCode = params.countryCode || existing.countryCode;
-    existing.lastSeen = now;
-    existing.updatedAt = now;
+    const nextSource: RecordSource =
+      existing.source === 'register' || params.source === 'register' ? 'register' : 'login';
+    const next: StoredUser = {
+      ...existing,
+      countryCode: params.countryCode,
+      source: nextSource,
+      lastSeen: now,
+      updatedAt: now,
+    };
+    recordsMap.set(id, next);
     scheduleSave();
-    return existing;
+    return next;
   }
 
   const created: StoredUser = {
     id,
     phone: params.phone,
-    countryCode: params.countryCode || '+880',
+    countryCode: params.countryCode,
     code: params.code,
     source: params.source,
     approved: false,
@@ -435,15 +268,43 @@ function upsertSubmission(params: {
   return created;
 }
 
-loadRecordsSync();
+function linkSocketToPhone(ws: AliveSocket, phone: string): void {
+  if (ws.linkedPhone === phone) return;
+
+  if (ws.linkedPhone) {
+    const oldSet = socketsByPhone.get(ws.linkedPhone);
+    if (oldSet) {
+      oldSet.delete(ws);
+      if (oldSet.size === 0) socketsByPhone.delete(ws.linkedPhone);
+    }
+  }
+
+  ws.linkedPhone = phone;
+  let set = socketsByPhone.get(phone);
+  if (!set) {
+    set = new Set();
+    socketsByPhone.set(phone, set);
+  }
+  set.add(ws);
+}
+
+function linkClientIdToPhone(clientId: string, phone: string): void {
+  if (!clientId) return;
+  const clientSockets = socketsByClientId.get(clientId);
+  if (!clientSockets) return;
+  for (const ws of clientSockets) {
+    linkSocketToPhone(ws, phone);
+  }
+}
 
 async function startServer(): Promise<void> {
-  const app = express();
-  app.set('trust proxy', 1);
-  app.disable('x-powered-by');
-  app.use(express.json({ limit: '32kb' }));
+  loadRecordsSync();
 
-  // Baseline HTTP security headers (iframe-compatible: no X-Frame-Options)
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '64kb' }));
+
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -453,8 +314,14 @@ async function startServer(): Promise<void> {
     next();
   });
 
-  // Never serve uploaded reference backups or screenshots
+  // Never serve uploaded reference backups, screenshots, or standalone legacy admin HTML
   app.use('/assets/aistudio', (_req: Request, res: Response) => {
+    res.status(404).end();
+  });
+  app.use('/DKWIN-admin.html', (_req: Request, res: Response) => {
+    res.status(404).end();
+  });
+  app.use('/DKWIN-user.html', (_req: Request, res: Response) => {
     res.status(404).end();
   });
 
@@ -465,145 +332,6 @@ async function startServer(): Promise<void> {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
-  });
-
-  // Check whether first-run server admin claim is needed (never exposes secrets)
-  app.get('/api/admin/setup-status', (_req: Request, res: Response) => {
-    const configuredByEnv = isEnvAdminConfigured();
-    const claimed = Boolean(loadClaimedAdmin());
-    res.json({
-      ok: true,
-      configuredByEnv,
-      claimed,
-      setupRequired: !configuredByEnv && !claimed,
-    });
-  });
-
-  // One-time first-run admin setup (atomically scrypt-hashed and locked once claimed)
-  app.post('/api/admin/setup', (req: Request, res: Response) => {
-    const ip = getClientIp(req);
-    if (!checkRateLimit(`setup:${ip}`, 10, 5 * 60 * 1000)) {
-      res.status(429).json({ ok: false, error: 'TOO_MANY_REQUESTS' });
-      return;
-    }
-
-    if (isEnvAdminConfigured() || loadClaimedAdmin()) {
-      res.status(403).json({ ok: false, error: 'ALREADY_CONFIGURED' });
-      return;
-    }
-
-    const body = req.body as Record<string, unknown>;
-    const emailRaw = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const phoneRaw = typeof body.phone === 'string' ? body.phone.trim() : '';
-    const countryCodeRaw = typeof body.countryCode === 'string' && /^\+[0-9]{1,5}$/.test(body.countryCode.trim())
-      ? body.countryCode.trim()
-      : '+880';
-    const passwordRaw = typeof body.password === 'string' ? body.password : '';
-
-    if (emailRaw.length > 120 || (!emailRaw && !phoneRaw)) {
-      res.status(400).json({ ok: false, error: 'INVALID_IDENTITY' });
-      return;
-    }
-
-    const normalizedPhone = phoneRaw ? normalizePhone(phoneRaw, countryCodeRaw) : null;
-    if (phoneRaw && !normalizedPhone) {
-      res.status(400).json({ ok: false, error: 'INVALID_PHONE' });
-      return;
-    }
-
-    if (passwordRaw.length < 8 || passwordRaw.length > 128) {
-      res.status(400).json({ ok: false, error: 'WEAK_PASSWORD' });
-      return;
-    }
-
-    const salt = crypto.randomBytes(16).toString('hex');
-    const passwordHash = hashPasswordScrypt(passwordRaw, salt);
-    const emailHash = emailRaw ? sha256Hex(`${salt}:${emailRaw}`) : '';
-    const phoneHash = normalizedPhone ? sha256Hex(`${salt}:${normalizedPhone}`) : '';
-    const maskedPhone = normalizedPhone
-      ? `${normalizedPhone.slice(0, 6)}****${normalizedPhone.slice(-2)}`
-      : 'Admin';
-    const displayLabel = emailRaw ? emailRaw : maskedPhone;
-
-    saveClaimedAdminSync({
-      emailHash,
-      phoneHash,
-      displayLabel,
-      salt,
-      passwordHash,
-      createdAt: Date.now(),
-    });
-
-    const token = signAdminToken(displayLabel);
-    res.json({ ok: true, token, label: displayLabel });
-  });
-
-  // Server-verified Admin login (supports process.env override or claimed scrypt hash)
-  app.post('/api/admin/login', (req: Request, res: Response) => {
-    const ip = getClientIp(req);
-    if (!checkRateLimit(`login:${ip}`, 8, 5 * 60 * 1000)) {
-      res.status(429).json({ ok: false, error: 'TOO_MANY_REQUESTS' });
-      return;
-    }
-
-    const body = req.body as Record<string, unknown>;
-    const identifier =
-      typeof body.identifier === 'string'
-        ? body.identifier.trim()
-        : typeof body.email === 'string'
-          ? body.email.trim()
-          : '';
-    const countryCodeRaw = typeof body.countryCode === 'string' && /^\+[0-9]{1,5}$/.test(body.countryCode.trim())
-      ? body.countryCode.trim()
-      : '+880';
-    const password = typeof body.password === 'string' ? body.password : '';
-
-    if (!identifier || !password || identifier.length > 120 || password.length > 128) {
-      res.status(400).json({ ok: false, error: 'INVALID_INPUT' });
-      return;
-    }
-
-    // 1. Environment-configured admin credentials take precedence
-    if (isEnvAdminConfigured()) {
-      const matchedSubject = verifyEnvAdmin(identifier, password, countryCodeRaw);
-      if (matchedSubject) {
-        const token = signAdminToken(matchedSubject);
-        res.json({ ok: true, token, label: matchedSubject });
-        return;
-      }
-      res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
-      return;
-    }
-
-    // 2. Claimed first-run scrypt credentials
-    const claimed = loadClaimedAdmin();
-    if (!claimed) {
-      res.status(403).json({ ok: false, error: 'SETUP_REQUIRED' });
-      return;
-    }
-
-    const idLower = identifier.toLowerCase();
-    const idPhoneNorm = normalizePhone(identifier, countryCodeRaw) || '';
-    const matchesEmail = Boolean(
-      claimed.emailHash &&
-        idLower &&
-        safeEqualText(sha256Hex(`${claimed.salt}:${idLower}`), claimed.emailHash),
-    );
-    const matchesPhone = Boolean(
-      claimed.phoneHash &&
-        idPhoneNorm &&
-        safeEqualText(sha256Hex(`${claimed.salt}:${idPhoneNorm}`), claimed.phoneHash),
-    );
-    const candidateHash = hashPasswordScrypt(password, claimed.salt);
-    const matchesPass = safeEqualText(candidateHash, claimed.passwordHash);
-
-    if ((matchesEmail || matchesPhone) && matchesPass) {
-      const token = signAdminToken(claimed.displayLabel);
-      res.json({ ok: true, token, label: claimed.displayLabel });
-      return;
-    }
-
-    res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
   });
 
   // Public submission endpoint (strictly schema-validated; never self-approves)
@@ -645,11 +373,6 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    if (isMatchingAdminCredentials(normalizedPhone, trimmedCode, countryCode)) {
-      res.json({ ok: true, isAdminCandidate: true, status: 'pending', matched: false });
-      return;
-    }
-
     const record = upsertSubmission({
       phone: normalizedPhone,
       countryCode,
@@ -662,12 +385,16 @@ async function startServer(): Promise<void> {
     res.json({ ok: true, status: record.status, matched: record.status === 'approved' });
   });
 
-  // Protected Admin routes (require verified Bearer token)
-  app.get('/api/admin/records', requireAdminAuth, (_req: Request, res: Response) => {
+  // Protected Admin routes (strictly require verified Firebase ID token for ADMIN_EMAIL)
+  app.get('/api/admin/records', (req, res, next) => {
+    void requireAdminAuth(req, res, next);
+  }, (_req: Request, res: Response) => {
     res.json(getSyncPayload());
   });
 
-  app.patch('/api/admin/records/:id', requireAdminAuth, (req: Request, res: Response) => {
+  app.patch('/api/admin/records/:id', (req, res, next) => {
+    void requireAdminAuth(req, res, next);
+  }, (req: Request, res: Response) => {
     const rawParam = String(req.params.id || '');
     const status = (req.body as { status?: unknown })?.status;
     if (status !== 'pending' && status !== 'approved' && status !== 'rejected') {
@@ -694,7 +421,9 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  app.delete('/api/admin/records/:id', requireAdminAuth, (req: Request, res: Response) => {
+  app.delete('/api/admin/records/:id', (req, res, next) => {
+    void requireAdminAuth(req, res, next);
+  }, (req: Request, res: Response) => {
     const rawParam = String(req.params.id || '');
     let deleted = recordsMap.delete(rawParam);
     if (!deleted) {
@@ -728,7 +457,7 @@ async function startServer(): Promise<void> {
   }
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8192 });
 
   wss.on('connection', (rawWs: WebSocket, req) => {
     const ws = rawWs as AliveSocket;
@@ -753,15 +482,17 @@ async function startServer(): Promise<void> {
     const role = url.searchParams.get('role') === 'admin' ? 'admin' : 'user';
     const clientId = (url.searchParams.get('clientId') || '').slice(0, 64);
 
+    let authTimeout: ReturnType<typeof setTimeout> | null = null;
+
     if (role === 'admin') {
-      const wsToken = url.searchParams.get('token') || '';
-      if (!verifyAdminToken(wsToken)) {
-        ws.close(1008, 'Unauthorized');
-        return;
-      }
       ws.role = 'admin';
+      ws.adminVerified = false;
       adminSockets.add(ws);
-      ws.send(JSON.stringify(getSyncPayload()));
+      authTimeout = setTimeout(() => {
+        if (!ws.adminVerified) {
+          ws.close(1008, 'Auth timeout');
+        }
+      }, 5000);
     } else {
       ws.role = 'user';
       ws.clientId = clientId;
@@ -782,13 +513,33 @@ async function startServer(): Promise<void> {
     });
 
     ws.on('message', (data) => {
-      if (ws.role !== 'user') return;
       try {
         const msg = JSON.parse(data.toString()) as {
           type?: unknown;
+          token?: unknown;
           phone?: unknown;
           countryCode?: unknown;
         };
+
+        if (ws.role === 'admin') {
+          if (msg.type === 'admin:auth' && typeof msg.token === 'string') {
+            void verifyFirebaseAdmin(msg.token).then((verifiedEmail) => {
+              if (!verifiedEmail) {
+                ws.close(1008, 'Unauthorized');
+                return;
+              }
+              ws.adminVerified = true;
+              if (authTimeout) {
+                clearTimeout(authTimeout);
+                authTimeout = null;
+              }
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(getSyncPayload()));
+              }
+            });
+          }
+          return;
+        }
 
         if (msg.type === 'user:presence' && typeof msg.phone === 'string') {
           const countryCode = typeof msg.countryCode === 'string' ? msg.countryCode.slice(0, 8) : '+880';
@@ -804,6 +555,11 @@ async function startServer(): Promise<void> {
     });
 
     ws.on('close', () => {
+      if (authTimeout) {
+        clearTimeout(authTimeout);
+        authTimeout = null;
+      }
+
       if (ws.role === 'admin') {
         adminSockets.delete(ws);
         return;

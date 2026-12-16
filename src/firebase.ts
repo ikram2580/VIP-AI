@@ -2,7 +2,6 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
   doc,
-  getDoc,
   getDocFromServer,
   getFirestore,
   serverTimestamp,
@@ -16,6 +15,7 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',
@@ -102,50 +102,6 @@ export async function saveSubmissionToFirestore(params: {
   const id = makeSubmissionId(params.phone, safeCode);
   const docPath = `submissions/${id}`;
   const ref = doc(db, 'submissions', id);
-
-  let existingSnap;
-  try {
-    existingSnap = await getDoc(ref);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, docPath);
-  }
-
-  if (existingSnap.exists()) {
-    const existingData = existingSnap.data() as {
-      source?: 'login' | 'register';
-      approved?: boolean;
-      status?: SubmissionStatus;
-    };
-    const existingStatus: SubmissionStatus =
-      existingData.status === 'approved' ||
-      existingData.status === 'rejected' ||
-      existingData.status === 'pending'
-        ? existingData.status
-        : existingData.approved
-          ? 'approved'
-          : 'pending';
-
-    const nextApproved = existingStatus === 'approved';
-    const nextSource =
-      existingData.source === 'register' || params.source === 'register'
-        ? 'register'
-        : 'login';
-
-    try {
-      await updateDoc(ref, {
-        countryCode: safeCountryCode,
-        source: nextSource,
-        status: existingStatus,
-        updatedAt: serverTimestamp(),
-        lastSeen: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, docPath);
-    }
-
-    return { matched: nextApproved, status: existingStatus };
-  }
-
   const initialStatus: SubmissionStatus = 'pending';
 
   try {
@@ -160,11 +116,21 @@ export async function saveSubmissionToFirestore(params: {
       updatedAt: serverTimestamp(),
       lastSeen: serverTimestamp(),
     });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, docPath);
+    return { matched: false, status: initialStatus };
+  } catch (createError) {
+    // If document already exists, update its timestamp & source without needing public read access
+    try {
+      await updateDoc(ref, {
+        countryCode: safeCountryCode,
+        source: params.source,
+        updatedAt: serverTimestamp(),
+        lastSeen: serverTimestamp(),
+      });
+      return { matched: false, status: initialStatus };
+    } catch (updateError) {
+      handleFirestoreError(updateError ?? createError, OperationType.WRITE, docPath);
+    }
   }
-
-  return { matched: false, status: initialStatus };
 }
 
 export async function updateSubmissionStatusInFirestore(

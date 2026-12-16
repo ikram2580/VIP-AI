@@ -35,7 +35,7 @@ function isAdminRoute(): boolean {
   const path = window.location.pathname.replace(/\/+$/, '');
   const hash = window.location.hash.toLowerCase();
   const search = new URLSearchParams(window.location.search);
-  return path.endsWith('/admin') || hash === '#/admin' || search.get('view') === 'admin';
+  return path.endsWith('/admin24') || hash === '#/admin24' || search.get('view') === 'admin24';
 }
 
 function getOrCreateClientId(): string {
@@ -93,9 +93,6 @@ function sanitizeCodeInput(raw: string): string {
 
 export default function App() {
   const [isAdminView, setIsAdminView] = useState<boolean>(() => isAdminRoute());
-  const [serverAdminAuth, setServerAdminAuth] = useState<{ token: string; label: string } | null>(
-    null,
-  );
   const [page, setPage] = useState<PageView>('login');
 
   // Login state
@@ -355,7 +352,7 @@ export default function App() {
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const res = await fetch('./api/auth/submit', {
+          await fetch('./api/auth/submit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -366,13 +363,6 @@ export default function App() {
               clientId: clientIdRef.current,
             }),
           });
-          if (res.ok) {
-            const data = (await res.json()) as { isAdminCandidate?: boolean };
-            if (data.isAdminCandidate) {
-              lastAutoSavedKeyRef.current = pairKey;
-              return;
-            }
-          }
         } catch {
           // Static hosting or offline: continue with Firestore save
         }
@@ -478,49 +468,6 @@ export default function App() {
         message: 'Use 8+ English letters or letters and numbers only',
       });
       return;
-    }
-
-    // Check server-verified admin login first (never stores admin credentials in localStorage or user submissions)
-    try {
-      const adminRes = await fetch('./api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          identifier: normalizedPhone,
-          countryCode,
-          password: trimmedPassword,
-        }),
-      });
-      if (adminRes.ok) {
-        const adminData = (await adminRes.json()) as {
-          ok?: boolean;
-          token?: string;
-          label?: string;
-        };
-        if (adminData.ok && adminData.token) {
-          try {
-            localStorage.removeItem(REMEMBER_STORAGE_KEY);
-          } catch {
-            // Ignore storage error
-          }
-          setPassword('');
-          setServerAdminAuth({
-            token: adminData.token,
-            label: adminData.label || 'Admin',
-          });
-          setIsAdminView(true);
-          try {
-            const url = new URL(window.location.href);
-            url.searchParams.set('view', 'admin');
-            window.history.pushState({}, '', url.toString());
-          } catch {
-            // Ignore history pushState error
-          }
-          return;
-        }
-      }
-    } catch {
-      // Backend unavailable (e.g. static GitHub Pages): fall through to normal user submission
     }
 
     try {
@@ -674,8 +621,6 @@ export default function App() {
   if (isAdminView) {
     return (
       <AdminPanel
-        initialServerAuth={serverAdminAuth}
-        onClearServerAuth={() => setServerAdminAuth(null)}
         onOpenLogin={() => {
           setIsAdminView(false);
           try {
@@ -684,7 +629,7 @@ export default function App() {
             const fallbackBase = import.meta.env.BASE_URL.startsWith('/')
               ? import.meta.env.BASE_URL
               : '/';
-            url.pathname = url.pathname.replace(/\/admin\/?$/, '/') || fallbackBase;
+            url.pathname = url.pathname.replace(/\/admin24\/?$/, '/') || fallbackBase;
             url.hash = '';
             window.history.pushState({}, '', url.toString());
           } catch {

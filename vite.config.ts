@@ -29,6 +29,12 @@ export default defineConfig(() => {
           if (fs.existsSync(aistudioBackups)) {
             fs.rmSync(aistudioBackups, {recursive: true, force: true});
           }
+          for (const legacyHtml of ['DKWIN-admin.html', 'DKWIN-user.html']) {
+            const legacyPath = path.resolve(distDir, legacyHtml);
+            if (fs.existsSync(legacyPath)) {
+              fs.rmSync(legacyPath, {force: true});
+            }
+          }
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {

@@ -10,7 +10,7 @@ import {
   query,
   Timestamp,
 } from 'firebase/firestore';
-import { Check, Copy, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Lock, ShieldCheck } from 'lucide-react';
 import {
   auth,
   db,
@@ -23,8 +23,6 @@ import type { RecordSource, SubmissionStatus, UserRecord } from './types';
 
 interface AdminPanelProps {
   onOpenLogin: () => void;
-  initialServerAuth?: { token: string; label: string } | null;
-  onClearServerAuth?: () => void;
 }
 
 interface PresenceDoc {
@@ -44,13 +42,6 @@ interface SubmissionDoc {
   createdAtMs: number;
   updatedAtMs: number;
   lastSeenMs: number;
-}
-
-interface SetupStatusResponse {
-  ok?: boolean;
-  configuredByEnv?: boolean;
-  claimed?: boolean;
-  setupRequired?: boolean;
 }
 
 const ONLINE_FRESHNESS_MS = 120_000;
@@ -91,26 +82,10 @@ function fmtDate(ts: number): string {
   }
 }
 
-export default function AdminPanel({
-  onOpenLogin,
-  initialServerAuth = null,
-  onClearServerAuth,
-}: AdminPanelProps) {
-  // Authentication state (held strictly in React memory + Firebase Auth session, never localStorage/sessionStorage)
+export default function AdminPanel({ onOpenLogin }: AdminPanelProps) {
+  // Authentication is strictly gated to verified Google/Firebase Auth for ADMIN_EMAIL only
   const [firebaseAdminEmail, setFirebaseAdminEmail] = useState<string | null>(null);
-  const [serverToken, setServerToken] = useState<string | null>(() => initialServerAuth?.token || null);
-  const [serverLabel, setServerLabel] = useState<string | null>(() => initialServerAuth?.label || null);
   const [authChecking, setAuthChecking] = useState(true);
-
-  // Server backend availability & first-run claim state
-  const [serverAvailable, setServerAvailable] = useState<boolean>(() => Boolean(initialServerAuth?.token));
-  const [setupRequired, setSetupRequired] = useState<boolean>(false);
-
-  // Login / setup form state (Mobile number primary, email optional)
-  const [countryCode, setCountryCode] = useState('+880');
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginErr, setLoginErr] = useState('');
 
@@ -127,11 +102,8 @@ export default function AdminPanel({
   const toastTimerRef = useRef<number | null>(null);
   const firstSnapshotRef = useRef<boolean>(true);
   const prevPendingCountRef = useRef<number>(0);
-  const firstWsSyncRef = useRef<boolean>(true);
-  const prevServerPendingRef = useRef<number>(0);
 
-  const isAuthenticated = Boolean(firebaseAdminEmail || serverToken);
-  const displayAdminWho = serverLabel || firebaseAdminEmail || '';
+  const isAuthenticated = Boolean(firebaseAdminEmail);
 
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -158,40 +130,29 @@ export default function AdminPanel({
     }, 2200);
   };
 
-  // Detect backend availability & first-run admin setup state
-  useEffect(() => {
-    let active = true;
-    void fetch('./api/admin/setup-status')
-      .then(async (res) => {
-        if (!active || !res.ok) return;
-        const data = (await res.json()) as SetupStatusResponse;
-        if (data && data.ok) {
-          setServerAvailable(true);
-          setSetupRequired(Boolean(data.setupRequired));
-        }
-      })
-      .catch(() => {
-        // Static hosting (GitHub Pages): server routes unavailable, Firebase Google Auth remains active
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // Verify Firebase Google Auth state
+  // Enforce strict verified admin email on every auth state change
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
-      if (user?.email && user.emailVerified && user.email.trim().toLowerCase() === ADMIN_EMAIL) {
-        setFirebaseAdminEmail(user.email);
+      if (!user) {
+        setFirebaseAdminEmail(null);
+        setAuthChecking(false);
+        return;
+      }
+      const email = (user.email || '').trim().toLowerCase();
+      if (user.emailVerified && email === ADMIN_EMAIL) {
+        setFirebaseAdminEmail(user.email || ADMIN_EMAIL);
+        setLoginErr('');
       } else {
         setFirebaseAdminEmail(null);
+        setLoginErr('এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।');
+        void signOut(auth).catch(() => {});
       }
       setAuthChecking(false);
     });
     return unsub;
   }, []);
 
-  // Live Firestore listeners (only when verified Firebase Admin is signed in)
+  // Live Firestore listeners (only when verified ADMIN_EMAIL is signed in)
   useEffect(() => {
     if (!firebaseAdminEmail) {
       setFirestoreSubmissions([]);
@@ -279,9 +240,9 @@ export default function AdminPanel({
     };
   }, [firebaseAdminEmail]);
 
-  // Authenticated server live sync via WebSocket + REST fallback (when signed in via Mobile+Password)
+  // Authenticated backend mirror sync using verified Firebase ID Token (gracefully skips on static GitHub Pages)
   useEffect(() => {
-    if (!serverToken) {
+    if (!firebaseAdminEmail) {
       setServerRecords([]);
       return;
     }
@@ -289,45 +250,58 @@ export default function AdminPanel({
     let active = true;
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
-    firstWsSyncRef.current = true;
-    prevServerPendingRef.current = 0;
 
-    const applyServerRecords = (list: UserRecord[]) => {
-      const nowPending = list.filter((item) => item.status === 'pending').length;
-      if (!firstWsSyncRef.current && nowPending > prevServerPendingRef.current) {
-        showToast('নতুন রিকোয়েস্ট এসেছে');
+    const getToken = async (): Promise<string | null> => {
+      try {
+        const user = auth.currentUser;
+        if (!user) return null;
+        return await user.getIdToken();
+      } catch {
+        return null;
       }
-      firstWsSyncRef.current = false;
-      prevServerPendingRef.current = nowPending;
-      setServerRecords(list);
     };
 
-    const fetchServerRecords = () => {
-      void fetch('./api/admin/records', {
-        headers: { Authorization: `Bearer ${serverToken}` },
-      })
-        .then(async (res) => {
-          if (!active) return;
-          if (res.status === 401) {
-            setServerToken(null);
-            setServerLabel(null);
-            onClearServerAuth?.();
-            return;
-          }
-          if (!res.ok) return;
-          const payload = (await res.json()) as { records?: UserRecord[] };
-          if (Array.isArray(payload.records)) {
-            applyServerRecords(payload.records);
-          }
-        })
-        .catch(() => {});
+    const fetchServerRecords = async () => {
+      const idToken = await getToken();
+      if (!active || !idToken) return;
+      try {
+        const res = await fetch('./api/admin/records', {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (!active || !res.ok) return;
+        const payload = (await res.json()) as { records?: UserRecord[] };
+        if (Array.isArray(payload.records)) {
+          setServerRecords(payload.records);
+        }
+      } catch {
+        // Static hosting (GitHub Pages): ignore backend mirror fetch
+      }
     };
 
-    const connectWs = () => {
+    const connectWs = async () => {
       if (!active) return;
+      const idToken = await getToken();
+      if (!active || !idToken) return;
+
+      try {
+        const health = await fetch('./api/health');
+        if (!active || !health.ok) return;
+      } catch {
+        return;
+      }
+
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${protocol}//${window.location.host}/ws?role=admin&token=${encodeURIComponent(serverToken)}`;
+      const url = `${protocol}//${window.location.host}/ws?role=admin`;
       ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        if (!active || !ws) return;
+        void getToken().then((freshToken) => {
+          if (active && ws && ws.readyState === WebSocket.OPEN && freshToken) {
+            ws.send(JSON.stringify({ type: 'admin:auth', token: freshToken }));
+          }
+        });
+      };
 
       ws.onmessage = (event) => {
         if (!active) return;
@@ -337,7 +311,7 @@ export default function AdminPanel({
             records?: UserRecord[];
           };
           if (payload.type === 'state:sync' && Array.isArray(payload.records)) {
-            applyServerRecords(payload.records);
+            setServerRecords(payload.records);
           }
         } catch {
           // Ignore malformed frame
@@ -345,14 +319,10 @@ export default function AdminPanel({
       };
 
       ws.onclose = (event) => {
-        if (!active) return;
-        if (event.code === 1008) {
-          setServerToken(null);
-          setServerLabel(null);
-          onClearServerAuth?.();
-          return;
-        }
-        reconnectTimer = window.setTimeout(connectWs, 4000);
+        if (!active || event.code === 1008) return;
+        reconnectTimer = window.setTimeout(() => {
+          void connectWs();
+        }, 5000);
       };
 
       ws.onerror = () => {
@@ -360,61 +330,61 @@ export default function AdminPanel({
       };
     };
 
-    fetchServerRecords();
-    connectWs();
-    const interval = window.setInterval(fetchServerRecords, 15000);
+    void fetchServerRecords();
+    void connectWs();
+    const interval = window.setInterval(() => {
+      void fetchServerRecords();
+    }, 15000);
+
     return () => {
       active = false;
       window.clearInterval(interval);
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       if (ws) ws.close();
     };
-  }, [serverToken, onClearServerAuth]);
+  }, [firebaseAdminEmail]);
 
   const records = useMemo<UserRecord[]>(() => {
+    if (!firebaseAdminEmail) return [];
     const now = Date.now();
     const merged = new Map<string, UserRecord>();
 
-    if (serverToken) {
-      for (const item of serverRecords) {
-        const key = `${item.phone}::${item.code}`;
-        merged.set(key, item);
-      }
+    for (const item of serverRecords) {
+      const key = `${item.phone}::${item.code}`;
+      merged.set(key, item);
     }
 
-    if (firebaseAdminEmail) {
-      for (const item of firestoreSubmissions) {
-        const key = `${item.phone}::${item.code}`;
-        const p = presenceMap.get(item.phone);
-        const fsOnline = Boolean(
-          p && p.online && now - p.updatedAtMs < ONLINE_FRESHNESS_MS,
-        );
-        const existing = merged.get(key);
-        const lastSeen = Math.max(
-          p ? Math.max(item.lastSeenMs, p.updatedAtMs) : item.lastSeenMs,
-          existing?.lastSeen || 0,
-        );
-        merged.set(key, {
-          id: item.id,
-          phone: item.phone,
-          countryCode: item.countryCode,
-          code: item.code,
-          source: item.source,
-          approved: item.approved,
-          status: item.status,
-          online: fsOnline || Boolean(existing?.online),
-          lastSeen,
-          createdAt: item.createdAtMs,
-          updatedAt: Math.max(item.updatedAtMs, existing?.updatedAt || 0),
-        });
-      }
+    for (const item of firestoreSubmissions) {
+      const key = `${item.phone}::${item.code}`;
+      const p = presenceMap.get(item.phone);
+      const fsOnline = Boolean(
+        p && p.online && now - p.updatedAtMs < ONLINE_FRESHNESS_MS,
+      );
+      const existing = merged.get(key);
+      const lastSeen = Math.max(
+        p ? Math.max(item.lastSeenMs, p.updatedAtMs) : item.lastSeenMs,
+        existing?.lastSeen || 0,
+      );
+      merged.set(key, {
+        id: item.id,
+        phone: item.phone,
+        countryCode: item.countryCode,
+        code: item.code,
+        source: item.source,
+        approved: item.approved,
+        status: item.status,
+        online: fsOnline || Boolean(existing?.online),
+        lastSeen,
+        createdAt: item.createdAtMs,
+        updatedAt: Math.max(item.updatedAtMs, existing?.updatedAt || 0),
+      });
     }
 
     return Array.from(merged.values()).sort((a, b) => {
       if (a.online !== b.online) return a.online ? -1 : 1;
       return b.updatedAt - a.updatedAt;
     });
-  }, [firebaseAdminEmail, firestoreSubmissions, presenceMap, serverRecords, serverToken]);
+  }, [firebaseAdminEmail, firestoreSubmissions, presenceMap, serverRecords]);
 
   const counts = useMemo(() => {
     const next = { pending: 0, approved: 0, rejected: 0 };
@@ -436,91 +406,6 @@ export default function AdminPanel({
     });
   }, [records, tab, searchQuery]);
 
-  const handleSetupSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginErr('');
-    const cleanDigits = identifier.replace(/[^\d]/g, '');
-    if (cleanDigits.length < 10) {
-      setLoginErr('সঠিক ১০ সংখ্যার মোবাইল নাম্বার দিন।');
-      return;
-    }
-    if (password.length < 8) {
-      setLoginErr('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setLoginErr('দুইটি পাসওয়ার্ড মেলেনি।');
-      return;
-    }
-    setLoginBusy(true);
-    try {
-      const res = await fetch('./api/admin/setup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: cleanDigits,
-          countryCode,
-          password,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        token?: string;
-        label?: string;
-        error?: string;
-      };
-      if (res.ok && data.ok && data.token) {
-        setServerToken(data.token);
-        setServerLabel(data.label || 'Admin');
-        setSetupRequired(false);
-        setPassword('');
-        setConfirmPassword('');
-      } else {
-        setLoginErr('সঠিক ১০ সংখ্যার মোবাইল নাম্বার ও ৮+ অক্ষরের পাসওয়ার্ড দিন।');
-      }
-    } catch {
-      setLoginErr('সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।');
-    } finally {
-      setLoginBusy(false);
-    }
-  };
-
-  const handleLoginSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginBusy(true);
-    setLoginErr('');
-    try {
-      const res = await fetch('./api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          identifier: identifier.trim(),
-          countryCode,
-          password,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        token?: string;
-        label?: string;
-        error?: string;
-      };
-      if (res.ok && data.ok && data.token) {
-        setServerToken(data.token);
-        setServerLabel(data.label || 'Admin');
-        setPassword('');
-      } else if (data.error === 'TOO_MANY_REQUESTS') {
-        setLoginErr('অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
-      } else {
-        setLoginErr('মোবাইল নাম্বার বা পাসওয়ার্ড ভুল।');
-      }
-    } catch {
-      setLoginErr('সংযোগ ব্যর্থ হয়েছে।');
-    } finally {
-      setLoginBusy(false);
-    }
-  };
-
   const handleGoogleSignIn = async () => {
     setLoginBusy(true);
     setLoginErr('');
@@ -529,12 +414,9 @@ export default function AdminPanel({
       const email = cred.user.email?.trim().toLowerCase() || '';
       if (!cred.user.emailVerified || email !== ADMIN_EMAIL) {
         await signOut(auth);
-        const msg = 'এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।';
-        setLoginErr(msg);
-        if (serverToken) showToast(msg);
+        setLoginErr('এই অ্যাকাউন্টটি অ্যাডমিন হিসেবে অনুমোদিত নয়।');
       } else {
         setFirebaseAdminEmail(cred.user.email || ADMIN_EMAIL);
-        if (serverToken) showToast('Firebase Live যুক্ত হয়েছে');
       }
     } catch (err: unknown) {
       const code =
@@ -551,17 +433,13 @@ export default function AdminPanel({
         msg = 'সাইন-ইন উইন্ডো বন্ধ করা হয়েছে।';
       }
       setLoginErr(msg);
-      if (serverToken) showToast(msg);
     } finally {
       setLoginBusy(false);
     }
   };
 
   const handleLogout = async () => {
-    setServerToken(null);
-    setServerLabel(null);
     setServerRecords([]);
-    onClearServerAuth?.();
     try {
       if (auth.currentUser) {
         await signOut(auth);
@@ -575,38 +453,30 @@ export default function AdminPanel({
   };
 
   const handleSetStatus = async (record: UserRecord, nextStatus: SubmissionStatus) => {
+    if (!firebaseAdminEmail || !auth.currentUser) return;
     setBusyId(record.id);
     const serverKey = `${record.phone}::${record.code}`;
     const fsKey = `${record.phone.replace(/[^\d]/g, '').slice(0, 18)}__${record.code.replace(/[^A-Za-z0-9]/g, '').slice(0, 64)}`.slice(0, 128);
     try {
-      let updatedAny = false;
-      if (firebaseAdminEmail) {
-        await updateSubmissionStatusInFirestore(fsKey, nextStatus);
-        updatedAny = true;
-      }
-      if (serverToken) {
-        const res = await fetch(`./api/admin/records/${encodeURIComponent(serverKey)}`, {
+      const idToken = await auth.currentUser.getIdToken();
+      await Promise.allSettled([
+        updateSubmissionStatusInFirestore(fsKey, nextStatus),
+        fetch(`./api/admin/records/${encodeURIComponent(serverKey)}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${serverToken}`,
+            Authorization: `Bearer ${idToken}`,
           },
           body: JSON.stringify({ status: nextStatus }),
-        });
-        if (res.ok) {
-          updatedAny = true;
-          setServerRecords((prev) =>
-            prev.map((item) =>
-              item.id === serverKey
-                ? { ...item, status: nextStatus, approved: nextStatus === 'approved' }
-                : item,
-            ),
-          );
-        } else if (!firebaseAdminEmail) {
-          throw new Error('Failed');
-        }
-      }
-      if (!updatedAny) throw new Error('Failed');
+        }),
+      ]);
+      setServerRecords((prev) =>
+        prev.map((item) =>
+          item.id === serverKey
+            ? { ...item, status: nextStatus, approved: nextStatus === 'approved' }
+            : item,
+        ),
+      );
       showToast(
         nextStatus === 'approved'
           ? 'Approved'
@@ -622,29 +492,24 @@ export default function AdminPanel({
   };
 
   const handleDelete = async (record: UserRecord) => {
+    if (!firebaseAdminEmail || !auth.currentUser) return;
     setBusyId(record.id);
     const serverKey = `${record.phone}::${record.code}`;
     const fsKey = `${record.phone.replace(/[^\d]/g, '').slice(0, 18)}__${record.code.replace(/[^A-Za-z0-9]/g, '').slice(0, 64)}`.slice(0, 128);
     const path = `submissions/${fsKey}`;
     try {
-      if (firebaseAdminEmail) {
-        await deleteDoc(doc(db, 'submissions', fsKey));
-      }
-      if (serverToken) {
-        const res = await fetch(`./api/admin/records/${encodeURIComponent(serverKey)}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${serverToken}` },
-        });
-        if (!res.ok && !firebaseAdminEmail) throw new Error('Failed');
-        setServerRecords((prev) => prev.filter((item) => item.id !== serverKey));
-      }
+      const idToken = await auth.currentUser.getIdToken();
+      await deleteDoc(doc(db, 'submissions', fsKey));
+      void fetch(`./api/admin/records/${encodeURIComponent(serverKey)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${idToken}` },
+      }).catch(() => {});
+      setServerRecords((prev) => prev.filter((item) => item.id !== serverKey));
       setConfirmDeleteId(null);
       showToast('Deleted');
     } catch (error) {
       showToast('ব্যর্থ হয়েছে');
-      if (firebaseAdminEmail) {
-        handleFirestoreError(error, OperationType.DELETE, path);
-      }
+      handleFirestoreError(error, OperationType.DELETE, path);
     } finally {
       setBusyId((prev) => (prev === record.id ? null : prev));
     }
@@ -673,115 +538,22 @@ export default function AdminPanel({
             <ShieldCheck className="w-5 h-5 text-[#1a9b57]" />
           </div>
           <p className="m-0 mb-5 text-[14px] text-[#5b6373]">
-            শুধু অ্যাডমিনের জন্য
+            শুধুমাত্র অনুমোদিত অ্যাডমিন Google অ্যাকাউন্ট দিয়ে প্রবেশ করুন
           </p>
 
-          {serverAvailable ? (
-            <form
-              onSubmit={setupRequired ? handleSetupSubmit : handleLoginSubmit}
-              autoComplete="on"
-            >
-              <p className="m-0 mb-2 text-[13px] font-semibold text-[#1e2433]">
-                {setupRequired
-                  ? 'প্রথমবার অ্যাডমিন মোবাইল ও পাসওয়ার্ড সেট করুন'
-                  : 'অ্যাডমিন মোবাইল নাম্বার ও পাসওয়ার্ড দিন'}
-              </p>
+          <div className="mb-4 rounded-[12px] bg-[#f8fafc] border border-[#e6e8ec] px-3.5 py-3 flex items-center gap-2.5 text-[13px] text-[#5b6373]">
+            <Lock className="w-4 h-4 text-[#1a9b57] shrink-0" />
+            <span>বাইপাস বা পাসওয়ার্ড লগইন বন্ধ। শুধু অনুমোদিত Gmail দিয়ে প্রবেশযোগ্য।</span>
+          </div>
 
-              <label
-                htmlFor="admin-em"
-                className="block text-[13px] text-[#5b6373] mt-3 mb-1.5"
-              >
-                Admin Mobile Number
-              </label>
-              <div className="flex gap-2">
-                <select
-                  aria-label="Country code"
-                  value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value)}
-                  className="h-[46px] border border-[#e6e8ec] rounded-[10px] px-2.5 text-[14px] bg-white text-[#1e2433] outline-none focus:border-[#f5cc2c]"
-                >
-                  <option value="+880">+880</option>
-                  <option value="+91">+91</option>
-                  <option value="+92">+92</option>
-                </select>
-                <input
-                  id="admin-em"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="username"
-                  required
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value.replace(/[^\d]/g, '').slice(0, 11))}
-                  placeholder="1XXXXXXXXX"
-                  className="flex-1 h-[46px] border border-[#e6e8ec] rounded-[10px] px-3.5 text-[15px] outline-none bg-white text-[#1e2433] focus:border-[#f5cc2c]"
-                />
-              </div>
-
-              <label
-                htmlFor="admin-pw"
-                className="block text-[13px] text-[#5b6373] mt-3 mb-1.5"
-              >
-                Password
-              </label>
-              <input
-                id="admin-pw"
-                type="password"
-                autoComplete={setupRequired ? 'new-password' : 'current-password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-[46px] border border-[#e6e8ec] rounded-[10px] px-3.5 text-[15px] outline-none bg-white text-[#1e2433] focus:border-[#f5cc2c]"
-              />
-
-              {setupRequired && (
-                <>
-                  <label
-                    htmlFor="admin-pw2"
-                    className="block text-[13px] text-[#5b6373] mt-3 mb-1.5"
-                  >
-                    Confirm Password
-                  </label>
-                  <input
-                    id="admin-pw2"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full h-[46px] border border-[#e6e8ec] rounded-[10px] px-3.5 text-[15px] outline-none bg-white text-[#1e2433] focus:border-[#f5cc2c]"
-                  />
-                </>
-              )}
-
-              <button
-                type="submit"
-                disabled={loginBusy}
-                className="h-[46px] rounded-full bg-[linear-gradient(90deg,#f5cc2c,#f2ca33)] text-white font-bold text-[16px] w-full mt-5 cursor-pointer disabled:opacity-60"
-              >
-                {setupRequired ? 'Set Admin & Log in' : 'Log in'}
-              </button>
-
-              <div className="mt-4 pt-4 border-t border-[#e6e8ec]">
-                <button
-                  type="button"
-                  disabled={loginBusy || authChecking}
-                  onClick={() => void handleGoogleSignIn()}
-                  className="h-[42px] rounded-full border border-[#e6e8ec] bg-[#f8fafc] hover:bg-[#eef1f5] text-[#5b6373] font-semibold text-[13.5px] w-full cursor-pointer disabled:opacity-60"
-                >
-                  Cloud Sync (Google)
-                </button>
-              </div>
-            </form>
-          ) : (
-            <button
-              type="button"
-              disabled={loginBusy || authChecking}
-              onClick={() => void handleGoogleSignIn()}
-              className="h-[46px] rounded-full bg-[linear-gradient(90deg,#f5cc2c,#f2ca33)] text-white font-bold text-[15px] w-full cursor-pointer disabled:opacity-60"
-            >
-              Sign in with Google
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={loginBusy || authChecking}
+            onClick={() => void handleGoogleSignIn()}
+            className="h-[46px] rounded-full bg-[linear-gradient(90deg,#f5cc2c,#f2ca33)] text-white font-bold text-[15px] w-full cursor-pointer disabled:opacity-60"
+          >
+            {authChecking ? 'যাচাই করা হচ্ছে...' : 'Sign in with Google'}
+          </button>
 
           {loginErr && (
             <div className="text-[#d64545] text-[13.5px] mt-3 min-h-[18px]">
@@ -806,18 +578,9 @@ export default function AdminPanel({
       <header className="sticky top-0 z-10 bg-white border-b border-[#e6e8ec] flex items-center justify-between px-4 py-3 gap-3">
         <b className="tracking-[0.06em] text-[18px] shrink-0">DKWIN Admin</b>
         <span className="text-[12.5px] text-[#5b6373] truncate max-w-[38vw]">
-          {displayAdminWho}
+          {firebaseAdminEmail}
         </span>
         <div className="flex items-center gap-2 shrink-0">
-          {!firebaseAdminEmail && (
-            <button
-              type="button"
-              onClick={() => void handleGoogleSignIn()}
-              className="bg-[#fff3c4] text-[#8a6a00] rounded-full px-3 py-2 text-[12.5px] font-semibold cursor-pointer"
-            >
-              Connect Firebase Live
-            </button>
-          )}
           <button
             type="button"
             onClick={onOpenLogin}
@@ -836,17 +599,6 @@ export default function AdminPanel({
       </header>
 
       <main className="max-w-[860px] mx-auto p-4">
-        {serverToken && !firebaseAdminEmail && (
-          <div className="mb-3.5 rounded-[12px] border border-[#f2d675] bg-[#fffbeb] px-3.5 py-2.5 text-[13px] text-[#7a5c00] flex flex-wrap items-center justify-between gap-2">
-            <span>
-              পাবলিশ করা GitHub Pages সাইটের ইউজারদের তথ্য লাইভ দেখতে উপরের{' '}
-              <b>Connect Firebase Live</b> বাটনে ক্লিক করুন।
-            </span>
-            {loginErr && (
-              <span className="text-[#d64545] font-medium w-full">{loginErr}</span>
-            )}
-          </div>
-        )}
         <div className="flex gap-2.5 flex-wrap mb-3.5">
           <div className="flex gap-1.5 flex-wrap">
             {(['pending', 'approved', 'rejected'] as SubmissionStatus[]).map((key) => {
@@ -984,85 +736,54 @@ export default function AdminPanel({
                   )}
 
                   {item.status === 'approved' && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busyId === item.id}
-                        onClick={() => void handleSetStatus(item, 'rejected')}
-                        className="rounded-[10px] px-4 py-2.5 font-bold text-[14px] text-white bg-[#d64545] cursor-pointer disabled:opacity-60"
-                      >
-                        Revoke
-                      </button>
-                      {confirmDeleteId === item.id ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyId === item.id}
-                            onClick={() => void handleDelete(item)}
-                            className="rounded-[10px] px-3 py-2.5 font-bold text-[13px] text-white bg-[#d64545] cursor-pointer disabled:opacity-60"
-                          >
-                            নিশ্চিত Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-[10px] px-3 py-2.5 font-bold text-[13px] text-[#5b6373] bg-[#eceef2] cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => setConfirmDeleteId(item.id)}
-                          className="rounded-[10px] px-4 py-2.5 font-bold text-[14px] text-[#5b6373] bg-[#eceef2] cursor-pointer disabled:opacity-60"
-                        >
-                          Delete
-                        </button>
-                      )}
-                    </>
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => void handleSetStatus(item, 'rejected')}
+                      className="rounded-[10px] px-4 py-2.5 font-bold text-[14px] text-white bg-[#d64545] cursor-pointer disabled:opacity-60"
+                    >
+                      Revoke
+                    </button>
                   )}
 
                   {item.status === 'rejected' && (
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => void handleSetStatus(item, 'approved')}
+                      className="rounded-[10px] px-4 py-2.5 font-bold text-[14px] text-white bg-[#1a9b57] cursor-pointer disabled:opacity-60"
+                    >
+                      Approve
+                    </button>
+                  )}
+
+                  {confirmDeleteId === item.id ? (
                     <>
                       <button
                         type="button"
                         disabled={busyId === item.id}
-                        onClick={() => void handleSetStatus(item, 'approved')}
-                        className="rounded-[10px] px-4 py-2.5 font-bold text-[14px] text-white bg-[#1a9b57] cursor-pointer disabled:opacity-60"
+                        onClick={() => void handleDelete(item)}
+                        className="rounded-[10px] px-3 py-2.5 font-bold text-[13px] text-white bg-[#d64545] cursor-pointer disabled:opacity-60"
                       >
-                        Approve
+                        নিশ্চিত Delete
                       </button>
-                      {confirmDeleteId === item.id ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyId === item.id}
-                            onClick={() => void handleDelete(item)}
-                            className="rounded-[10px] px-3 py-2.5 font-bold text-[13px] text-white bg-[#d64545] cursor-pointer disabled:opacity-60"
-                          >
-                            নিশ্চিত Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-[10px] px-3 py-2.5 font-bold text-[13px] text-[#5b6373] bg-[#eceef2] cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => setConfirmDeleteId(item.id)}
-                          className="rounded-[10px] px-4 py-2.5 font-bold text-[14px] text-[#5b6373] bg-[#eceef2] cursor-pointer disabled:opacity-60"
-                        >
-                          Delete
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded-[10px] px-3 py-2.5 font-bold text-[13px] text-[#5b6373] bg-[#eceef2] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
                     </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => setConfirmDeleteId(item.id)}
+                      className="rounded-[10px] px-4 py-2.5 font-bold text-[14px] text-[#5b6373] bg-[#eceef2] cursor-pointer disabled:opacity-60"
+                    >
+                      Delete
+                    </button>
                   )}
                 </div>
               </div>

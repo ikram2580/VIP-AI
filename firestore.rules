@@ -98,7 +98,7 @@ service cloud.firestore {
     // Only verified Admin can list or delete; public create cannot self-approve;
     // public update cannot escalate status or approved fields.
     match /submissions/{submissionId} {
-      allow get: if isAdmin() || isValidId(submissionId);
+      allow get: if isAdmin() && isValidId(submissionId);
       allow list: if isAdmin() && request.query.limit <= 250;
       allow create: if isValidId(submissionId)
         && isValidSubmission(incoming())

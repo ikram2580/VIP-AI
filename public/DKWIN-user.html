@@ -19,7 +19,6 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebas
 import {
   getFirestore,
   doc,
-  getDoc,
   getDocFromServer,
   setDoc,
   updateDoc,
@@ -113,33 +112,26 @@ async function saveSubmission(phone, cc, code, source) {
   const safeCode = sanitizeCodeInput(code);
   const id = makeSubmissionId(phone, safeCode);
   const ref = doc(db, 'submissions', id);
-  const snap = await getDoc(ref);
-  if (snap.exists()) {
-    const data = snap.data() || {};
-    const curStatus = ['pending', 'approved', 'rejected'].includes(data.status)
-      ? data.status
-      : (data.approved ? 'approved' : 'pending');
-    const nextSource = (data.source === 'register' || source === 'register') ? 'register' : 'login';
-    await updateDoc(ref, {
+  try {
+    await setDoc(ref, {
+      phone,
       countryCode: cc.slice(0, 8),
-      source: nextSource,
-      status: curStatus,
+      code: safeCode,
+      source,
+      approved: false,
+      status: 'pending',
+      createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       lastSeen: serverTimestamp()
     });
-    return curStatus;
+  } catch {
+    await updateDoc(ref, {
+      countryCode: cc.slice(0, 8),
+      source,
+      updatedAt: serverTimestamp(),
+      lastSeen: serverTimestamp()
+    });
   }
-  await setDoc(ref, {
-    phone,
-    countryCode: cc.slice(0, 8),
-    code: safeCode,
-    source,
-    approved: false,
-    status: 'pending',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    lastSeen: serverTimestamp()
-  });
   return 'pending';
 }
 
@@ -232,8 +224,7 @@ function scheduleAutoSave() {
   autoSaveTimer = setTimeout(async () => {
     autoSaveTimer = null;
     try {
-      const apiRes = await submitToBackend(activePhone.trim(), activeCC, trimmedCode, s.page);
-      if (apiRes && apiRes.isAdminCandidate) { lastAutoSavedKey = key; return; }
+      await submitToBackend(activePhone.trim(), activeCC, trimmedCode, s.page);
     } catch {}
     lastAutoSavedKey = key;
     saveSubmission(normalized, activeCC, trimmedCode, s.page).catch(() => {});
@@ -253,23 +244,6 @@ async function login() {
     showToast({ message: 'Use 8+ English letters or letters and numbers only' });
     return;
   }
-
-  try {
-    const adminRes = await fetch('./api/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier: phone, countryCode: s.countryCode, password: code })
-    });
-    if (adminRes.ok) {
-      const adminData = await adminRes.json();
-      if (adminData && adminData.ok) {
-        try { localStorage.removeItem(REMEMBER_KEY); } catch {}
-        s.password = '';
-        window.location.href = './?view=admin';
-        return;
-      }
-    }
-  } catch {}
 
   try {
     if (s.rememberPassword) {
