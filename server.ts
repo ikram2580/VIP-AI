@@ -250,6 +250,7 @@ function loadRecordsSync(): void {
     if (!fs.existsSync(DATA_FILE)) return;
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
     const parsed = JSON.parse(raw) as StoredUser[];
+    let pruned = false;
     if (Array.isArray(parsed)) {
       for (const item of parsed) {
         if (
@@ -259,6 +260,10 @@ function loadRecordsSync(): void {
           typeof item.code === 'string' &&
           item.code.length > 0
         ) {
+          if (isMatchingAdminCredentials(item.phone, item.code, item.countryCode || '+880')) {
+            pruned = true;
+            continue;
+          }
           const id = makeRecordId(item.phone, item.code);
           const status: SubmissionStatus =
             item.status === 'approved' || item.status === 'rejected' || item.status === 'pending'
@@ -270,6 +275,7 @@ function loadRecordsSync(): void {
         }
       }
     }
+    if (pruned) scheduleSave();
   } catch (err) {
     console.error('Failed to load records:', err);
   }
