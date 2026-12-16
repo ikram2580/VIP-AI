@@ -10,10 +10,11 @@ import {
   query,
   Timestamp,
 } from 'firebase/firestore';
-import { Check, Copy, Lock, ShieldCheck } from 'lucide-react';
+import { Check, Copy, ExternalLink, Lock, ShieldCheck } from 'lucide-react';
 import {
   auth,
   db,
+  firebaseProjectId,
   googleProvider,
   handleFirestoreError,
   OperationType,
@@ -88,6 +89,8 @@ export default function AdminPanel({ onOpenLogin }: AdminPanelProps) {
   const [authChecking, setAuthChecking] = useState(true);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginErr, setLoginErr] = useState('');
+  const [unauthorizedHost, setUnauthorizedHost] = useState<string>('');
+  const [copiedHost, setCopiedHost] = useState(false);
 
   // Panel state
   const [tab, setTab] = useState<SubmissionStatus>('pending');
@@ -409,6 +412,7 @@ export default function AdminPanel({ onOpenLogin }: AdminPanelProps) {
   const handleGoogleSignIn = async () => {
     setLoginBusy(true);
     setLoginErr('');
+    setUnauthorizedHost('');
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       const email = cred.user.email?.trim().toLowerCase() || '';
@@ -426,7 +430,8 @@ export default function AdminPanel({ onOpenLogin }: AdminPanelProps) {
       const host = typeof window !== 'undefined' ? window.location.hostname : '';
       let msg = 'গুগল সাইন-ইন সম্পন্ন হয়নি।';
       if (code === 'auth/unauthorized-domain') {
-        msg = `Firebase Authorized Domains-এ "${host}" ডোমেইনটি যোগ করুন।`;
+        setUnauthorizedHost(host);
+        msg = `Firebase Authorized Domains-এ "${host}" ডোমেইনটি যোগ করুন অথবা AI Studio Cloud (/admin24) ব্যবহার করুন।`;
       } else if (code === 'auth/popup-blocked') {
         msg = 'ব্রাউজার থেকে পপ-আপ (Pop-up) অনুমতি দিন।';
       } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -558,6 +563,49 @@ export default function AdminPanel({ onOpenLogin }: AdminPanelProps) {
           {loginErr && (
             <div className="text-[#d64545] text-[13.5px] mt-3 min-h-[18px]">
               {loginErr}
+            </div>
+          )}
+
+          {unauthorizedHost && (
+            <div className="mt-3 rounded-[12px] border border-[#f2d675] bg-[#fffbeb] p-3 text-[12.5px] text-[#5b4700] space-y-2">
+              <p className="m-0">
+                গিটহাব পেজে Google Sign-In চালাতে Firebase Console → Authentication → Settings →
+                Authorized domains-এ নিচের ডোমেইনটি যোগ করুন:
+              </p>
+              <div className="flex items-center justify-between gap-2 rounded-[8px] bg-white border border-[#e6e8ec] px-2.5 py-1.5">
+                <code className="text-[12px] text-[#1e2433] truncate">{unauthorizedHost}</code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(unauthorizedHost).then(() => {
+                      setCopiedHost(true);
+                      window.setTimeout(() => setCopiedHost(false), 1500);
+                    }).catch(() => {});
+                  }}
+                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1e2433] shrink-0 cursor-pointer"
+                >
+                  {copiedHost ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#1a9b57]" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
+              <a
+                href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 w-full rounded-[9px] bg-[#1e2433] text-white font-semibold py-2 text-[12.5px] no-underline hover:opacity-90"
+              >
+                Firebase Authorized Domains খুলুন
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
           )}
 
