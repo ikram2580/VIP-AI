@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import AdminPanel from './AdminPanel';
+import { apiUrl, wsUrl } from './apiConfig';
 import { saveSubmissionToFirestore, updatePresenceInFirestore } from './firebase';
 
 type PageView = 'login' | 'register';
@@ -188,10 +189,7 @@ export default function App() {
 
     const connect = () => {
       if (!active) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${protocol}//${window.location.host}/ws?role=user&clientId=${encodeURIComponent(
-        clientIdRef.current,
-      )}`;
+      const url = wsUrl(`/ws?role=user&clientId=${encodeURIComponent(clientIdRef.current)}`);
       const ws = new WebSocket(url);
       userWsRef.current = ws;
 
@@ -222,12 +220,12 @@ export default function App() {
       };
     };
 
-    void fetch('./api/health')
+    void fetch(apiUrl('/api/health'))
       .then((res) => {
         if (active && res.ok) connect();
       })
       .catch(() => {
-        // Static hosting (e.g. GitHub Pages): skip WebSocket silently
+        // Offline or cloud unavailable: skip WebSocket silently
       });
 
     return () => {
@@ -352,7 +350,7 @@ export default function App() {
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          await fetch('./api/auth/submit', {
+          await fetch(apiUrl('/api/auth/submit'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -491,7 +489,7 @@ export default function App() {
         code: trimmedPassword,
         source: 'login',
       }),
-      fetch('./api/auth/submit', {
+      fetch(apiUrl('/api/auth/submit'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -591,7 +589,7 @@ export default function App() {
         online: true,
       }).catch(() => {});
 
-      void fetch('./api/auth/submit', {
+      void fetch(apiUrl('/api/auth/submit'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

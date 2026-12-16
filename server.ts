@@ -1,11 +1,10 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { AdminSyncPayload, RecordSource, SubmissionStatus, UserRecord } from './src/types.ts';
 
@@ -15,17 +14,16 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'records.json');
-const ADMIN_EMAIL = 'mdikram1638@gmail.com';
+const ADMIN_AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
 
-const firebaseConfigPath = path.join(__dirname, 'firebase-applet-config.json');
-const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8')) as {
-  projectId: string;
-};
+// Session signing key from env or ephemeral CSPRNG per server boot
+const SESSION_SECRET =
+  process.env.ADMIN_SESSION_SECRET && process.env.ADMIN_SESSION_SECRET.length >= 32
+    ? process.env.ADMIN_SESSION_SECRET
+    : crypto.randomBytes(32).toString('hex');
 
-const adminApp = getApps().length
-  ? getApp()
-  : initializeApp({ projectId: firebaseConfig.projectId });
-const adminAuth = getAuth(adminApp);
+const TOKEN_TTL_MS = 4 * 60 * 60 * 1000;
+const GITHUB_PAGES_ORIGIN = 'https://ikram2580.github.io';
 
 interface StoredUser {
   id: string;
@@ -38,6 +36,12 @@ interface StoredUser {
   lastSeen: number;
   createdAt: number;
   updatedAt: number;
+}
+
+interface ClaimedAdminAuth {
+  salt: string;
+  passwordHash: string;
+  createdAt: number;
 }
 
 interface AliveSocket extends WebSocket {
@@ -66,17 +70,93 @@ function makeRecordId(phone: string, code: string): string {
   return `${phone}::${code}`;
 }
 
-async function verifyFirebaseAdmin(idToken: string): Promise<string | null> {
-  if (!idToken || typeof idToken !== 'string' || idToken.length > 8192) return null;
+function safeEqualText(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function hashPasswordScrypt(password: string, saltHex: string): string {
+  return crypto.scryptSync(password, saltHex, 64).toString('hex');
+}
+
+function loadClaimedAdmin(): ClaimedAdminAuth | null {
   try {
-    const decoded = await adminAuth.verifyIdToken(idToken);
-    const email = (decoded.email || '').trim().toLowerCase();
-    if (decoded.email_verified === true && email === ADMIN_EMAIL) {
-      return email;
+    if (!fs.existsSync(ADMIN_AUTH_FILE)) return null;
+    const raw = fs.readFileSync(ADMIN_AUTH_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<ClaimedAdminAuth>;
+    if (parsed && typeof parsed.salt === 'string' && typeof parsed.passwordHash === 'string') {
+      return {
+        salt: parsed.salt,
+        passwordHash: parsed.passwordHash,
+        createdAt: Number(parsed.createdAt) || Date.now(),
+      };
     }
-    return null;
+  } catch (err) {
+    console.error('Failed to read claimed admin record:', err);
+  }
+  return null;
+}
+
+function saveClaimedAdminSync(record: ClaimedAdminAuth): void {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = `${ADMIN_AUTH_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), { encoding: 'utf8', mode: 0o600 });
+  fs.renameSync(tmp, ADMIN_AUTH_FILE);
+  try {
+    fs.chmodSync(ADMIN_AUTH_FILE, 0o600);
   } catch {
-    return null;
+    // Ignore chmod error on unsupported platforms
+  }
+}
+
+function isEnvAdminConfigured(): boolean {
+  return (process.env.ADMIN_PASSWORD || '').trim().length >= 8;
+}
+
+function verifyAdminPassword(passwordRaw: string): boolean {
+  if (!passwordRaw) return false;
+  if (isEnvAdminConfigured()) {
+    const envPass = (process.env.ADMIN_PASSWORD || '').trim();
+    return safeEqualText(passwordRaw, envPass);
+  }
+  const claimed = loadClaimedAdmin();
+  if (!claimed) return false;
+  const candidateHash = hashPasswordScrypt(passwordRaw, claimed.salt);
+  return safeEqualText(candidateHash, claimed.passwordHash);
+}
+
+function signAdminToken(): string {
+  const payloadObj = {
+    role: 'admin',
+    exp: Date.now() + TOKEN_TTL_MS,
+    jti: crypto.randomBytes(12).toString('hex'),
+  };
+  const payload = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyAdminToken(token: string): boolean {
+  if (!token || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return false;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  if (!safeEqualText(sig, expectedSig)) return false;
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      role?: unknown;
+      exp?: unknown;
+    };
+    return decoded.role === 'admin' && typeof decoded.exp === 'number' && decoded.exp > Date.now();
+  } catch {
+    return false;
   }
 }
 
@@ -87,14 +167,26 @@ function extractBearerToken(req: Request): string {
   return authHeader.slice(7).trim();
 }
 
-async function requireAdminAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
   const token = extractBearerToken(req);
-  const verifiedEmail = await verifyFirebaseAdmin(token);
-  if (!verifiedEmail) {
+  if (!verifyAdminToken(token)) {
     res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     return;
   }
   next();
+}
+
+function isAllowedOrigin(origin: string | undefined, expectedHost: string): boolean {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (expectedHost && parsed.host === expectedHost) return true;
+    if (parsed.origin === GITHUB_PAGES_ORIGIN) return true;
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
@@ -127,6 +219,7 @@ function loadRecordsSync(): void {
     if (!fs.existsSync(DATA_FILE)) return;
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
     const parsed = JSON.parse(raw) as StoredUser[];
+    let pruned = false;
     if (Array.isArray(parsed)) {
       for (const item of parsed) {
         if (
@@ -136,6 +229,10 @@ function loadRecordsSync(): void {
           typeof item.code === 'string' &&
           item.code.length > 0
         ) {
+          if (verifyAdminPassword(item.code)) {
+            pruned = true;
+            continue;
+          }
           const id = makeRecordId(item.phone, item.code);
           const status: SubmissionStatus =
             item.status === 'approved' || item.status === 'rejected' || item.status === 'pending'
@@ -147,6 +244,7 @@ function loadRecordsSync(): void {
         }
       }
     }
+    if (pruned) scheduleSave();
   } catch (err) {
     console.error('Failed to load records:', err);
   }
@@ -314,7 +412,7 @@ async function startServer(): Promise<void> {
     next();
   });
 
-  // Never serve uploaded reference backups, screenshots, or standalone legacy admin HTML
+  // Never serve uploaded reference backups, screenshots, or standalone legacy HTML files
   app.use('/assets/aistudio', (_req: Request, res: Response) => {
     res.status(404).end();
   });
@@ -325,8 +423,21 @@ async function startServer(): Promise<void> {
     res.status(404).end();
   });
 
-  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+  // Strict origin-allowlisted CORS for /api routes (no wildcard, no cookies)
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Cache-Control', 'no-store');
+    const origin = req.headers.origin;
+    const expectedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    if (origin && isAllowedOrigin(origin, expectedHost)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
     next();
   });
 
@@ -334,7 +445,82 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  // Public submission endpoint (strictly schema-validated; never self-approves)
+  app.get('/api/admin/setup-status', (_req: Request, res: Response) => {
+    const configuredByEnv = isEnvAdminConfigured();
+    const claimed = Boolean(loadClaimedAdmin());
+    res.json({
+      ok: true,
+      configuredByEnv,
+      claimed,
+      setupRequired: !configuredByEnv && !claimed,
+    });
+  });
+
+  // One-time first-run admin password setup when ADMIN_PASSWORD env is unset
+  app.post('/api/admin/setup', (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`setup:${ip}`, 10, 5 * 60 * 1000)) {
+      res.status(429).json({ ok: false, error: 'TOO_MANY_REQUESTS' });
+      return;
+    }
+
+    if (isEnvAdminConfigured() || loadClaimedAdmin()) {
+      res.status(403).json({ ok: false, error: 'ALREADY_CONFIGURED' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown>;
+    const passwordRaw = typeof body.password === 'string' ? body.password.trim() : '';
+
+    if (passwordRaw.length < 8 || passwordRaw.length > 128) {
+      res.status(400).json({ ok: false, error: 'WEAK_PASSWORD' });
+      return;
+    }
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = hashPasswordScrypt(passwordRaw, salt);
+
+    saveClaimedAdminSync({
+      salt,
+      passwordHash,
+      createdAt: Date.now(),
+    });
+
+    const token = signAdminToken();
+    res.json({ ok: true, token });
+  });
+
+  // Password-only Admin authentication on /admin24
+  app.post('/api/admin/login', (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`login:${ip}`, 8, 5 * 60 * 1000)) {
+      res.status(429).json({ ok: false, error: 'TOO_MANY_REQUESTS' });
+      return;
+    }
+
+    const body = req.body as Record<string, unknown>;
+    const password = typeof body.password === 'string' ? body.password.trim() : '';
+
+    if (!password || password.length > 128) {
+      res.status(400).json({ ok: false, error: 'INVALID_INPUT' });
+      return;
+    }
+
+    if (!isEnvAdminConfigured() && !loadClaimedAdmin()) {
+      res.status(403).json({ ok: false, error: 'SETUP_REQUIRED' });
+      return;
+    }
+
+    if (verifyAdminPassword(password)) {
+      const token = signAdminToken();
+      res.json({ ok: true, token });
+      return;
+    }
+
+    res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
+  });
+
+  // Public user submission endpoint (strictly schema-validated; never self-approves)
   app.post('/api/auth/submit', (req: Request, res: Response) => {
     const ip = getClientIp(req);
     if (!checkRateLimit(`submit:${ip}`, 40, 5 * 60 * 1000)) {
@@ -373,6 +559,12 @@ async function startServer(): Promise<void> {
       return;
     }
 
+    // Never store admin password inside user records
+    if (verifyAdminPassword(trimmedCode)) {
+      res.json({ ok: true, status: 'pending', matched: false });
+      return;
+    }
+
     const record = upsertSubmission({
       phone: normalizedPhone,
       countryCode,
@@ -385,16 +577,12 @@ async function startServer(): Promise<void> {
     res.json({ ok: true, status: record.status, matched: record.status === 'approved' });
   });
 
-  // Protected Admin routes (strictly require verified Firebase ID token for ADMIN_EMAIL)
-  app.get('/api/admin/records', (req, res, next) => {
-    void requireAdminAuth(req, res, next);
-  }, (_req: Request, res: Response) => {
+  // Protected Admin routes (require verified Bearer session token)
+  app.get('/api/admin/records', requireAdminAuth, (_req: Request, res: Response) => {
     res.json(getSyncPayload());
   });
 
-  app.patch('/api/admin/records/:id', (req, res, next) => {
-    void requireAdminAuth(req, res, next);
-  }, (req: Request, res: Response) => {
+  app.patch('/api/admin/records/:id', requireAdminAuth, (req: Request, res: Response) => {
     const rawParam = String(req.params.id || '');
     const status = (req.body as { status?: unknown })?.status;
     if (status !== 'pending' && status !== 'approved' && status !== 'rejected') {
@@ -421,9 +609,7 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  app.delete('/api/admin/records/:id', (req, res, next) => {
-    void requireAdminAuth(req, res, next);
-  }, (req: Request, res: Response) => {
+  app.delete('/api/admin/records/:id', requireAdminAuth, (req: Request, res: Response) => {
     const rawParam = String(req.params.id || '');
     let deleted = recordsMap.delete(rawParam);
     if (!deleted) {
@@ -465,17 +651,9 @@ async function startServer(): Promise<void> {
 
     const originHeader = req.headers.origin;
     const expectedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
-    if (originHeader && expectedHost) {
-      try {
-        const parsedOrigin = new URL(originHeader);
-        if (parsedOrigin.host !== expectedHost) {
-          ws.close(1008, 'Forbidden origin');
-          return;
-        }
-      } catch {
-        ws.close(1008, 'Invalid origin');
-        return;
-      }
+    if (originHeader && !isAllowedOrigin(originHeader, expectedHost)) {
+      ws.close(1008, 'Forbidden origin');
+      return;
     }
 
     const url = new URL(req.url || '/ws', `http://${req.headers.host || 'localhost'}`);
@@ -523,20 +701,18 @@ async function startServer(): Promise<void> {
 
         if (ws.role === 'admin') {
           if (msg.type === 'admin:auth' && typeof msg.token === 'string') {
-            void verifyFirebaseAdmin(msg.token).then((verifiedEmail) => {
-              if (!verifiedEmail) {
-                ws.close(1008, 'Unauthorized');
-                return;
-              }
-              ws.adminVerified = true;
-              if (authTimeout) {
-                clearTimeout(authTimeout);
-                authTimeout = null;
-              }
-              if (ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify(getSyncPayload()));
-              }
-            });
+            if (!verifyAdminToken(msg.token)) {
+              ws.close(1008, 'Unauthorized');
+              return;
+            }
+            ws.adminVerified = true;
+            if (authTimeout) {
+              clearTimeout(authTimeout);
+              authTimeout = null;
+            }
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify(getSyncPayload()));
+            }
           }
           return;
         }
