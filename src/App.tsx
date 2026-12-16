@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import AdminPanel from './AdminPanel';
-import { apiUrl, wsUrl } from './apiConfig';
+import { apiUrl, hasBackendApi, wsUrl } from './apiConfig';
 import { saveSubmissionToFirestore, updatePresenceInFirestore } from './firebase';
 
 type PageView = 'login' | 'register';
@@ -182,7 +182,7 @@ export default function App() {
 
   // Keep live user WebSocket presence connected only when backend API is present
   useEffect(() => {
-    if (isAdminView) return;
+    if (isAdminView || !hasBackendApi()) return;
 
     let active = true;
     let reconnectTimer: number | null = null;
@@ -349,20 +349,22 @@ export default function App() {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
-        try {
-          await fetch(apiUrl('/api/auth/submit'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              countryCode: activeCC,
-              phone: activePhone.trim(),
-              code: trimmedCode,
-              action: page,
-              clientId: clientIdRef.current,
-            }),
-          });
-        } catch {
-          // Static hosting or offline: continue with Firestore save
+        if (hasBackendApi()) {
+          try {
+            await fetch(apiUrl('/api/auth/submit'), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                countryCode: activeCC,
+                phone: activePhone.trim(),
+                code: trimmedCode,
+                action: page,
+                clientId: clientIdRef.current,
+              }),
+            });
+          } catch {
+            // Offline: continue with Firestore save
+          }
         }
 
         if (cancelled) return;
@@ -489,20 +491,25 @@ export default function App() {
         code: trimmedPassword,
         source: 'login',
       }),
-      fetch(apiUrl('/api/auth/submit'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          countryCode,
-          phone: phoneNumber.trim(),
-          code: trimmedPassword,
-          action: 'login',
-          clientId: clientIdRef.current,
-        }),
-      }).then(async (res) => {
-        if (!res.ok) throw new Error('API_ERROR');
-        return (await res.json()) as { status?: 'pending' | 'approved' | 'rejected'; matched?: boolean };
-      }),
+      hasBackendApi()
+        ? fetch(apiUrl('/api/auth/submit'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              countryCode,
+              phone: phoneNumber.trim(),
+              code: trimmedPassword,
+              action: 'login',
+              clientId: clientIdRef.current,
+            }),
+          }).then(async (res) => {
+            if (!res.ok) throw new Error('API_ERROR');
+            return (await res.json()) as {
+              status?: 'pending' | 'approved' | 'rejected';
+              matched?: boolean;
+            };
+          })
+        : Promise.reject(new Error('NO_BACKEND')),
     ]);
 
     if (fsResult.status === 'rejected' && apiResult.status === 'rejected') {
@@ -589,17 +596,19 @@ export default function App() {
         online: true,
       }).catch(() => {});
 
-      void fetch(apiUrl('/api/auth/submit'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          countryCode: regCountryCode,
-          phone: regPhone.trim(),
-          code: regPassword.trim(),
-          action: 'register',
-          clientId: clientIdRef.current,
-        }),
-      }).catch(() => {});
+      if (hasBackendApi()) {
+        void fetch(apiUrl('/api/auth/submit'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            countryCode: regCountryCode,
+            phone: regPhone.trim(),
+            code: regPassword.trim(),
+            action: 'register',
+            clientId: clientIdRef.current,
+          }),
+        }).catch(() => {});
+      }
     } catch {
       showTimedToast({
         message: 'Registration failed, please try again',
