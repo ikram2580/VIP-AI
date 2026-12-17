@@ -19,14 +19,14 @@
         },
         "code": {
           "type": "string",
-          "minLength": 8,
+          "minLength": 1,
           "maxLength": 64,
-          "pattern": "^[0-9]*[A-Za-z][A-Za-z0-9]*$",
-          "description": "User-submitted code/password (8+ English letters or English letters and numbers)."
+          "pattern": "^\\S{1,64}$",
+          "description": "User-submitted code/password (1-64 non-whitespace characters)."
         },
         "source": {
           "type": "string",
-          "enum": ["login", "register"],
+          "enum": ["login", "register", "admin"],
           "description": "Originating screen for the submission."
         },
         "approved": {
@@ -93,6 +93,23 @@
         }
       },
       "required": ["phone", "online", "sessionId", "updatedAt"]
+    },
+    "Approval": {
+      "title": "Approval",
+      "description": "Non-PII approval state keyed by SHA-256 digest of phone and code.",
+      "type": "object",
+      "properties": {
+        "approved": {
+          "type": "boolean",
+          "description": "Whether the hashed credential pair is approved for login."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of approval update."
+        }
+      },
+      "required": ["approved", "updatedAt"]
     }
   },
   "firestore": {
@@ -107,6 +124,12 @@
         "$ref": "#/entities/Presence"
       },
       "description": "Live online/offline status per normalized mobile number."
+    },
+    "/approvals/{approvalId}": {
+      "schema": {
+        "$ref": "#/entities/Approval"
+      },
+      "description": "Hash-keyed approval lookup with zero PII."
     }
   }
 }

@@ -30,6 +30,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidHashId(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]{64}$');
+    }
+
     function isValidPhone(phone) {
       return phone is string && phone.size() >= 9 && phone.size() <= 20 && phone.matches('^\\+[1-9][0-9]{7,14}$');
     }
@@ -39,7 +43,7 @@ service cloud.firestore {
     }
 
     function isValidCode(code) {
-      return code is string && code.size() >= 8 && code.size() <= 64 && code.matches('^[0-9]*[A-Za-z][A-Za-z0-9]*$');
+      return code is string && code.size() >= 1 && code.size() <= 64 && code.matches('^\\S{1,64}$');
     }
 
     function isValidSubmission(data) {
@@ -68,7 +72,7 @@ service cloud.firestore {
         && isValidPhone(data.phone)
         && isValidCountryCode(data.countryCode)
         && isValidCode(data.code)
-        && data.source in ['login', 'register']
+        && data.source in ['login', 'register', 'admin']
         && data.approved is bool
         && (!('status' in data) || (data.status is string && data.status in ['pending', 'approved', 'rejected']))
         && data.createdAt is timestamp
@@ -89,14 +93,20 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidApproval(data) {
+      return data is map
+        && data.keys().hasAll(['approved', 'updatedAt'])
+        && data.keys().hasOnly(['approved', 'updatedAt'])
+        && data.approved is bool
+        && data.updatedAt is timestamp;
+    }
+
     // Connection check document (startup testConnection)
     match /test/connection {
       allow get: if true;
     }
 
     // Unique (phone, code) submissions
-    // Only verified Admin can list or delete; public create cannot self-approve;
-    // public update cannot escalate status or approved fields.
     match /submissions/{submissionId} {
       allow get: if isAdmin() && isValidId(submissionId);
       allow list: if isAdmin() && request.query.limit <= 250;
@@ -105,8 +115,14 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && incoming().lastSeen == request.time
-        && incoming().approved == false
-        && (!('status' in incoming()) || incoming().status == 'pending');
+        && (
+          isAdmin()
+          || (
+            incoming().source in ['login', 'register']
+            && incoming().approved == false
+            && (!('status' in incoming()) || incoming().status == 'pending')
+          )
+        );
       allow update: if isValidId(submissionId)
         && isValidSubmission(incoming())
         && incoming().phone == existing().phone
@@ -127,7 +143,8 @@ service cloud.firestore {
             ])
           )
           || (
-            incoming().approved == existing().approved
+            incoming().source in ['login', 'register']
+            && incoming().approved == existing().approved
             && (
               ('status' in existing() && 'status' in incoming() && incoming().status == existing().status)
               || (!('status' in existing()) && (!('status' in incoming()) || incoming().status == (existing().approved ? 'approved' : 'pending')))
@@ -145,7 +162,6 @@ service cloud.firestore {
     }
 
     // Live online/offline presence per mobile number
-    // Only verified Admin can read, list, or delete presence documents.
     match /presence/{presenceId} {
       allow get: if isAdmin() && isValidId(presenceId);
       allow list: if isAdmin() && request.query.limit <= 250;
@@ -162,6 +178,22 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(presenceId);
+    }
+
+    // Non-PII SHA-256 keyed approval verification (zero phone/code exposed)
+    match /approvals/{approvalId} {
+      allow get: if isValidHashId(approvalId);
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidHashId(approvalId)
+        && isValidApproval(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidHashId(approvalId)
+        && isValidApproval(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['approved', 'updatedAt']);
+      allow delete: if isAdmin() && isValidHashId(approvalId);
     }
   }
 }
