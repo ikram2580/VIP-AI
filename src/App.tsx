@@ -36,6 +36,15 @@ interface StoredAccount {
   createdAt: number;
 }
 
+interface DragOrigin {
+  pointerId: number;
+  startClientX: number;
+  startClientY: number;
+  startLeft: number;
+  startTop: number;
+  moved: boolean;
+}
+
 const COUNTRY_OPTIONS: CountryOption[] = [
   { code: '+880', label: 'Bangladesh (বাংলাদেশ)' },
   { code: '+91', label: 'India (भारत)' },
@@ -128,6 +137,12 @@ export default function App() {
   const [inviteCode, setInviteCode] = useState(DEFAULT_INVITE_CODE);
   const [agreedPrivacy, setAgreedPrivacy] = useState(false);
 
+  // Draggable Support icon state (relative to containerRef)
+  const [supportPos, setSupportPos] = useState<{ x: number; y: number } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const supportBtnRef = useRef<HTMLButtonElement>(null);
+  const dragOriginRef = useRef<DragOrigin | null>(null);
+
   // 3-second dark warning toast
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -197,6 +212,7 @@ export default function App() {
   const navigateTo = (target: PageView) => {
     setCountryMenuOpen(false);
     setRegCountryMenuOpen(false);
+    setSupportPos(null);
     setPage(target);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
@@ -307,9 +323,74 @@ export default function App() {
     navigateTo('login');
   };
 
+  // Draggable Support Icon handlers (pointer events work on mouse and mobile touch)
+  const handleSupportPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const btn = supportBtnRef.current;
+    const container = containerRef.current;
+    if (!btn || !container) return;
+
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+
+    const startLeft = supportPos ? supportPos.x : btn.offsetLeft;
+    const startTop = supportPos ? supportPos.y : btn.offsetTop;
+
+    dragOriginRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startLeft,
+      startTop,
+      moved: false,
+    };
+  };
+
+  const handleSupportPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const origin = dragOriginRef.current;
+    const btn = supportBtnRef.current;
+    const container = containerRef.current;
+    if (!origin || origin.pointerId !== e.pointerId || !btn || !container) return;
+
+    const dx = e.clientX - origin.startClientX;
+    const dy = e.clientY - origin.startClientY;
+
+    if (!origin.moved && Math.hypot(dx, dy) >= 5) {
+      origin.moved = true;
+    }
+
+    if (origin.moved) {
+      const padding = 6;
+      const maxX = Math.max(padding, container.clientWidth - btn.offsetWidth - padding);
+      const maxY = Math.max(padding, container.clientHeight - btn.offsetHeight - padding);
+      const nextX = Math.min(maxX, Math.max(padding, origin.startLeft + dx));
+      const nextY = Math.min(maxY, Math.max(padding, origin.startTop + dy));
+      setSupportPos({ x: nextX, y: nextY });
+    }
+  };
+
+  const handleSupportPointerEnd = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const origin = dragOriginRef.current;
+    const btn = supportBtnRef.current;
+    if (!origin || origin.pointerId !== e.pointerId) return;
+
+    if (btn && btn.hasPointerCapture(e.pointerId)) {
+      btn.releasePointerCapture(e.pointerId);
+    }
+
+    const wasClick = !origin.moved;
+    dragOriginRef.current = null;
+
+    if (wasClick) {
+      showTimedToast({
+        message: 'Please contact customer service',
+      });
+    }
+  };
+
   return (
     <div className="min-h-dvh w-full bg-[#F7F8FF] flex justify-center items-start overscroll-y-contain">
       <div
+        ref={containerRef}
         className={`relative w-full max-w-[440px] ${
           page === 'login' ? 'aspect-[1071/2159]' : 'min-h-dvh bg-[#F7F8FF] flex flex-col'
         } select-none overflow-hidden sm:shadow-[0_8px_30px_rgba(0,0,0,0.08)]`}
@@ -471,12 +552,10 @@ export default function App() {
               className="absolute left-[11.11%] top-[74.29%] w-[78.06%] h-[5.33%] rounded-full bg-transparent outline-none ring-0 cursor-pointer z-10"
             />
 
-            {/* Fixed non-draggable Support icon hitbox matching the exact screenshot icon */}
-            <button
-              type="button"
-              onClick={() => showTimedToast({ message: 'Please contact customer service' })}
-              aria-label="Customer support"
-              className="absolute left-[82.0%] top-[82.6%] w-[15.6%] h-[7.6%] rounded-full bg-transparent outline-none ring-0 cursor-pointer z-20"
+            {/* Cover static baked-in support icon so dragging does not leave a duplicate behind */}
+            <div
+              aria-hidden="true"
+              className="absolute left-[82.0%] top-[82.5%] w-[16.2%] h-[8.5%] bg-[#F7F8FF] pointer-events-none z-10"
             />
           </>
         ) : (
@@ -723,25 +802,34 @@ export default function App() {
               </div>
             </div>
 
-            {/* Fixed non-draggable Support icon on Register page */}
-            <button
-              type="button"
-              onClick={() => showTimedToast({ message: 'Please contact customer service' })}
-              aria-label="Customer support"
-              className="fixed right-4 bottom-6 w-[56px] h-[56px] rounded-full bg-white shadow-[0_4px_14px_rgba(15,23,42,0.14)] flex items-center justify-center cursor-pointer z-20 outline-none"
-            >
-              <svg viewBox="0 0 40 40" fill="none" className="w-[42px] h-[42px]" aria-hidden="true">
-                <path
-                  d="M20 4C11.163 4 4 10.67 4 18.9C4 23.08 5.85 26.86 8.84 29.56L7.45 35.15C7.31 35.72 7.89 36.19 8.41 35.91L14.23 32.83C16.05 33.46 17.99 33.8 20 33.8C28.837 33.8 36 27.13 36 18.9C36 10.67 28.837 4 20 4Z"
-                  fill="#F95959"
-                />
-                <circle cx="20" cy="18.9" r="10.2" fill="white" />
-                <rect x="15.2" y="16.4" width="2.5" height="4.8" rx="1.25" fill="#F95959" />
-                <rect x="22.3" y="16.4" width="2.5" height="4.8" rx="1.25" fill="#F95959" />
-              </svg>
-            </button>
           </>
         )}
+
+        {/* Draggable Customer Service / Support Icon (exact original HGNICE graphic) */}
+        <button
+          ref={supportBtnRef}
+          type="button"
+          aria-label="Customer support"
+          onPointerDown={handleSupportPointerDown}
+          onPointerMove={handleSupportPointerMove}
+          onPointerUp={handleSupportPointerEnd}
+          onPointerCancel={handleSupportPointerEnd}
+          style={supportPos ? { left: `${supportPos.x}px`, top: `${supportPos.y}px` } : undefined}
+          className={`absolute ${
+            supportPos
+              ? ''
+              : page === 'login'
+                ? 'left-[82.54%] top-[83.09%]'
+                : 'right-4 bottom-6'
+          } w-[15.03%] min-w-[52px] max-w-[68px] aspect-square rounded-full bg-transparent p-0 flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing z-30 outline-none ring-0`}
+        >
+          <img
+            src={`${import.meta.env.BASE_URL}assets/hgnice-support-icon.png`}
+            alt="Customer support"
+            draggable={false}
+            className="w-full h-full object-contain block pointer-events-none select-none"
+          />
+        </button>
       </div>
 
       {/* 3-Second Dark Translucent Warning Toast */}
