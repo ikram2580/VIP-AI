@@ -8,7 +8,7 @@ export interface UserRecord {
   code: string;
   source: RecordSource;
   approved: boolean;
-  status: SubmissionStatus;
+  status?: SubmissionStatus;
   online: boolean;
   lastSeen: number;
   createdAt: number;
