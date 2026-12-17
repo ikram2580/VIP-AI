@@ -1,4 +1,4 @@
-# AMAR CLUB User App
+# HGNICE User App
 
 Clean standalone mobile web Login & Register portal.
 
