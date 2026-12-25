@@ -6,3 +6,165 @@
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+@keyframes confettiBurst3D {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.32) rotate3d(1, 0.5, 0.2, 0deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(calc(var(--bx, 90px) * 0.48), calc(var(--by, -80px) * 0.48), 0)
+      scale(1.04) rotate3d(1, 1, 0.4, 90deg);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(var(--bx, 120px), var(--by, -110px), 0)
+      scale(1) rotate3d(0.6, 1, 0.8, 260deg);
+  }
+  78% {
+    opacity: 0.72;
+    transform: translate3d(calc(var(--bx, 120px) + var(--drift, 18px)), calc(var(--by, -110px) + var(--fall, 64px) * 0.55), 0)
+      scale(0.92) rotate3d(1, 0.4, 1, 440deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--bx, 120px) + var(--drift, 18px)), calc(var(--by, -110px) + var(--fall, 64px)), 0)
+      scale(0.75) rotate3d(0.8, 1, 0.6, 580deg);
+  }
+}
+
+@keyframes medallionHaloPulse {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.9;
+  }
+}
+
+@keyframes emblemLand {
+  0% {
+    transform: scale(0.55) translateY(16px);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06) translateY(-4px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes popupBounceIn {
+  0% {
+    transform: scale(0.78) translateY(20px);
+    opacity: 0;
+  }
+  62% {
+    transform: scale(1.025) translateY(-3px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes ticketPrintOut {
+  0% {
+    transform: translateY(-92%);
+    opacity: 0.35;
+  }
+  70% {
+    transform: translateY(3%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes sheetSlideUp {
+  0% {
+    transform: translateY(100%);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheetSlideDown {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+.animate-confetti-burst {
+  animation: confettiBurst3D var(--dur, 2.45s) cubic-bezier(0.22, 0.68, 0.36, 1) var(--delay, 0s) forwards;
+  transform-style: preserve-3d;
+}
+
+.animate-medallion-halo {
+  animation: medallionHaloPulse 2.4s ease-in-out infinite;
+}
+
+.animate-emblem-land {
+  animation: emblemLand 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.animate-popup-bounce {
+  animation: popupBounceIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-ticket-print {
+  animation: ticketPrintOut 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-down {
+  animation: sheetSlideDown 0.26s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes countdownTickPop {
+  0% {
+    transform: scale(1.14);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-countdown-tick {
+  animation: countdownTickPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes winnerSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-winner-in {
+  animation: winnerSlideIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+

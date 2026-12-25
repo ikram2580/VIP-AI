@@ -1,102 +1,306 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
-  ChevronDown,
   ChevronLeft,
-  ChevronUp,
   Eye,
   EyeOff,
-  Lock,
-  Smartphone,
-  Tag,
 } from 'lucide-react';
+import { SupportButton } from './components/SupportButton';
+import { WinGoView, type Lang } from './components/WinGoView';
+import { DepositView, type DepositRecord, type PayMethodId } from './components/DepositView';
+import { DepositCashierView } from './components/DepositCashierView';
+import {
+  WithdrawView,
+  maskAccountNumber,
+  type SavedWithdrawMethod,
+  type WithdrawRecord,
+  type WithdrawSubView,
+} from './components/WithdrawView';
+import { SubmitReceiptView } from './components/SubmitReceiptView';
+import { LanguageView } from './components/LanguageView';
+import { GiftsView, type GiftRecord } from './components/GiftsView';
+import {
+  FirstDepositBonusModal,
+  getFirstDepositTierForAmount,
+  type FirstDepositTier,
+} from './components/FirstDepositBonusModal';
+import { SettingsView } from './components/SettingsView';
+import { WalletView } from './components/WalletView';
+import { PromotionView, type ReferralStats } from './components/PromotionView';
+import {
+  NotificationView,
+  type NotificationItem,
+} from './components/NotificationView';
+import { AnnouncementModal } from './components/AnnouncementModal';
+import { HgniceBottomNav, type NavTabId } from './components/HgniceBottomNav';
+import {
+  ExactEarningsChart,
+  ExactWinningInfo,
+  RECENT_WINS_KEY,
+  type UserWinItem,
+} from './components/ExactLiveHomeSections';
 
-type PageView = 'login' | 'register';
+type Screen =
+  | 'login'
+  | 'register'
+  | 'home'
+  | 'account'
+  | 'wingo'
+  | 'deposit'
+  | 'cashier'
+  | 'withdraw'
+  | 'receipt'
+  | 'language'
+  | 'gifts'
+  | 'settings'
+  | 'wallet'
+  | 'promotion'
+  | 'notification';
+type HomeSection = 'lottery' | 'popular';
 
-interface ToastState {
-  title?: string;
-  message: string;
-}
-
-interface CountryOption {
-  code: string;
-  label: string;
-}
-
-interface StoredAccount {
-  phone: string;
+interface StoredUser {
   countryCode: string;
+  phone: string;
   password: string;
   inviteCode?: string;
-  createdAt: number;
+  uid?: string;
+  nickname?: string;
+  vipLevel?: number;
+  turnoverRequired?: number;
+  firstDepositBonusClaimed?: boolean;
+  firstDepositAmount?: number;
 }
 
-interface DragOrigin {
-  pointerId: number;
-  startClientX: number;
-  startClientY: number;
-  startLeft: number;
-  startTop: number;
-  moved: boolean;
+interface ActiveProfile {
+  uid: string;
+  nickname: string;
+  vipLevel: number;
+  turnoverRequired: number;
+  firstDepositBonusClaimed: boolean;
+  firstDepositAmount: number;
 }
 
-const COUNTRY_OPTIONS: CountryOption[] = [
-  { code: '+880', label: 'Bangladesh (বাংলাদেশ)' },
-  { code: '+91', label: 'India (भारत)' },
-  { code: '+92', label: 'Pakistan (پاکستان)' },
+const USERS_KEY = 'hgnice_users_v1';
+const SESSION_KEY = 'hgnice_session_v1';
+const REMEMBER_KEY = 'hgnice_remember_v1';
+const BALANCE_KEY = 'hgnice_balance_v1';
+const DEPOSITS_KEY = 'hgnice_deposits_v3';
+const WITHDRAW_METHODS_KEY = 'hgnice_withdraw_methods_v1';
+const WITHDRAWALS_KEY = 'hgnice_withdrawals_v1';
+const FIRST_DEP_DISMISS_KEY = 'hgnice_first_dep_dismiss_v1';
+const LANG_KEY = 'hgnice_lang_v1';
+const GIFTS_KEY = 'hgnice_gifts_v1';
+const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
+const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
+
+const DEFAULT_BALANCE = 16.92;
+const COUNTRY_CODES = ['+880', '+91', '+92', '+977', '+62', '+63', '+66'];
+
+const BASE = import.meta.env.BASE_URL;
+const LOGIN_IMG = `${BASE}assets/aistudio/Screenshot_____-__-__-__-__-__-____org.telegram.messenger_04cbeb25.png`;
+const HOME_HEADER_IMG = `${BASE}assets/hgnice-home-header.jpg`;
+const HOME_LOTTERY_IMG = `${BASE}assets/hgnice-home-lottery-scroll.jpg`;
+const HOME_POPULAR_IMG = `${BASE}assets/hgnice-home-popular-scroll.jpg`;
+const HOME_BANNERS = [
+  {
+    src: `${BASE}assets/banner-platform.jpg`,
+    alt: 'HGNICE Largest Online Entertainment Platform',
+  },
+  {
+    src: `${BASE}assets/banner-youtube.jpg`,
+    alt: 'HGNICE YouTube Content',
+  },
+  {
+    src: `${BASE}assets/banner-checkin.jpg`,
+    alt: 'HGNICE Daily Check-In Rewards',
+  },
 ];
+const ACCOUNT_SCROLL_IMG = `${BASE}assets/hgnice-account-scroll-clean.jpg`;
+const ACCOUNT_REFRESH_IMG = `${BASE}assets/hgnice-account-refresh.png`;
+const VIP0_BADGE_IMG = `${BASE}assets/vip0-badge-exact.png`;
+const VIP2_BADGE_IMG = `${BASE}assets/vip2-badge-exact.png`;
+const NOTIFICATIONS_KEY = 'hgnice_notifications_v1';
+const CLAIMED_TIERS_KEY = 'hgnice_claimed_bonus_tiers_v1';
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
-const REMEMBER_STORAGE_KEY = 'hgnice_remember_v1';
-const USERS_STORAGE_KEY = 'hgnice_users_v1';
-const DEFAULT_INVITE_CODE = '45555909939';
-
-/**
- * Normalizes mobile numbers based on selected country code.
- * - For +880: validates Bangladesh mobile operators (013-019 / 13-19)
- * - For +91 / +92: validates 10-digit mobile numbers
- */
-function normalizePhone(raw: string, countryCode: string): string | null {
-  const digits = raw.replace(/[^\d]/g, '');
-
-  if (countryCode === '+880') {
-    let local = digits;
-    if (local.startsWith('880')) {
-      local = local.slice(3);
-    }
-    if (local.startsWith('1') && local.length === 10) {
-      local = `0${local}`;
-    }
-    if (/^01[3-9]\d{8}$/.test(local)) {
-      return `+880${local.slice(1)}`;
-    }
-    return null;
+function generateRandomMemberName(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';
+  let suffix = '';
+  for (let i = 0; i < 4; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
   }
+  return `MEMBERNNG${suffix}`;
+}
 
-  const trimmed = digits.startsWith('0') ? digits.slice(1) : digits;
-  if (/^\d{10}$/.test(trimmed)) {
-    return `${countryCode}${trimmed}`;
+function generateUniqueUid(existingUsers: StoredUser[]): string {
+  const used = new Set(existingUsers.map((u) => u.uid).filter(Boolean));
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const candidate = String(Math.floor(1000000 + Math.random() * 8999999));
+    if (!used.has(candidate)) return candidate;
   }
-  return null;
+  return String(Math.floor(1000000 + (Date.now() % 8999999)));
 }
 
-function isValidRegisterPassword(code: string): boolean {
-  const trimmed = code.trim();
-  return trimmed.length >= 8 && trimmed.length <= 64 && !/\s/.test(trimmed);
-}
-
-function isValidLoginPassword(code: string): boolean {
-  const trimmed = code.trim();
-  return trimmed.length >= 1 && trimmed.length <= 64 && !/\s/.test(trimmed);
-}
-
-function loadStoredAccounts(): StoredAccount[] {
+function isFirstDepositPopupDismissedToday(uid: string): boolean {
   try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY);
+    const raw = localStorage.getItem(FIRST_DEP_DISMISS_KEY);
+    if (!raw) return false;
+    const map = JSON.parse(raw) as Record<string, number | string>;
+    const val = map?.[uid];
+    if (typeof val === 'number') {
+      return Date.now() < val;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function dismissFirstDepositPopupToday(uid: string) {
+  try {
+    const raw = localStorage.getItem(FIRST_DEP_DISMISS_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, number | string>) : {};
+    map[uid] = Date.now() + TWENTY_FOUR_HOURS_MS;
+    localStorage.setItem(FIRST_DEP_DISMISS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadClaimedBonusTiers(uid: string): number[] {
+  try {
+    const raw = localStorage.getItem(CLAIMED_TIERS_KEY);
+    if (!raw) return [];
+    const map = JSON.parse(raw) as Record<string, number[]>;
+    return Array.isArray(map?.[uid]) ? map[uid] : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveClaimedBonusTiers(uid: string, tiers: number[]) {
+  try {
+    const raw = localStorage.getItem(CLAIMED_TIERS_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, number[]>) : {};
+    map[uid] = tiers;
+    localStorage.setItem(CLAIMED_TIERS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadNotifications(fallbackTime: string): NotificationItem[] {
+  try {
+    const raw = localStorage.getItem(NOTIFICATIONS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [
+    {
+      id: 'welcome-member',
+      title: 'New Member',
+      time: fallbackTime,
+      body: "Thank you for becoming a beloved member of this platform. We provide many industry leading games. This is the world's leading gaming platform. Try the lottery game developed by us. While enjoying the best gaming experience, you can also join unlimited agents and stay at home to earn money.",
+    },
+  ];
+}
+
+function saveActiveProfileToUsers(profile: ActiveProfile) {
+  try {
+    const sessionRaw = localStorage.getItem(SESSION_KEY);
+    if (!sessionRaw) return;
+    const session = JSON.parse(sessionRaw) as {
+      countryCode?: string;
+      phone?: string;
+    };
+    const users = loadUsers();
+    const idx = users.findIndex(
+      (u) => u.phone === session?.phone && u.countryCode === session?.countryCode
+    );
+    if (idx < 0) return;
+    users[idx] = {
+      ...users[idx],
+      uid: profile.uid,
+      nickname: profile.nickname,
+      vipLevel: profile.vipLevel,
+      turnoverRequired: profile.turnoverRequired,
+      firstDepositBonusClaimed: profile.firstDepositBonusClaimed,
+      firstDepositAmount: profile.firstDepositAmount,
+    };
+    saveUsers(users);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function ensureProfileForSession(): ActiveProfile {
+  try {
+    const sessionRaw = localStorage.getItem(SESSION_KEY);
+    const users = loadUsers();
+    if (sessionRaw) {
+      const session = JSON.parse(sessionRaw) as {
+        countryCode?: string;
+        phone?: string;
+      };
+      const idx = users.findIndex(
+        (u) => u.phone === session?.phone && u.countryCode === session?.countryCode
+      );
+      if (idx >= 0) {
+        const u = users[idx];
+        const uid = u.uid || generateUniqueUid(users);
+        const nickname = u.nickname || generateRandomMemberName();
+        const vipLevel = typeof u.vipLevel === 'number' ? u.vipLevel : 0;
+        const turnoverRequired =
+          typeof u.turnoverRequired === 'number' ? u.turnoverRequired : 0;
+        const firstDepositBonusClaimed = !!u.firstDepositBonusClaimed;
+        const firstDepositAmount =
+          typeof u.firstDepositAmount === 'number' ? u.firstDepositAmount : 0;
+        if (
+          !u.uid ||
+          !u.nickname ||
+          typeof u.vipLevel !== 'number' ||
+          typeof u.turnoverRequired !== 'number'
+        ) {
+          users[idx] = {
+            ...u,
+            uid,
+            nickname,
+            vipLevel,
+            turnoverRequired,
+            firstDepositBonusClaimed,
+            firstDepositAmount,
+          };
+          saveUsers(users);
+        }
+        return {
+          uid,
+          nickname,
+          vipLevel,
+          turnoverRequired,
+          firstDepositBonusClaimed,
+          firstDepositAmount,
+        };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    uid: '1744150',
+    nickname: 'MEMBERNNGCK1CD',
+    vipLevel: 0,
+    turnoverRequired: 0,
+    firstDepositBonusClaimed: false,
+    firstDepositAmount: 0,
+  };
+}
+
+function loadWithdrawMethods(): SavedWithdrawMethod[] {
+  try {
+    const raw = localStorage.getItem(WITHDRAW_METHODS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -105,760 +309,1837 @@ function loadStoredAccounts(): StoredAccount[] {
   }
 }
 
-function saveStoredAccount(account: StoredAccount): void {
+function loadWithdrawals(): WithdrawRecord[] {
   try {
-    const existing = loadStoredAccounts().filter((item) => item.phone !== account.phone);
-    existing.push(account);
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(existing));
+    const raw = localStorage.getItem(WITHDRAWALS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    // Ignore storage quota errors
+    return [];
   }
 }
 
-export default function App() {
-  const [page, setPage] = useState<PageView>('login');
+function makeWithdrawOrderNumber(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(
+    d.getHours()
+  )}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  const rand = String(Math.floor(100000 + Math.random() * 899999));
+  return `WD${stamp}${rand}a`;
+}
 
-  // Login state
-  const [countryCode, setCountryCode] = useState('+880');
-  const [countryMenuOpen, setCountryMenuOpen] = useState(false);
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [rememberPassword, setRememberPassword] = useState(false);
+function loadUsers(): StoredUser[] {
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
-  // Register state
-  const [regCountryCode, setRegCountryCode] = useState('+880');
-  const [regCountryMenuOpen, setRegCountryMenuOpen] = useState(false);
-  const [regPhone, setRegPhone] = useState('');
-  const [regPassword, setRegPassword] = useState('');
-  const [showRegPassword, setShowRegPassword] = useState(false);
-  const [regConfirmPassword, setRegConfirmPassword] = useState('');
-  const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
-  const [inviteCode, setInviteCode] = useState(DEFAULT_INVITE_CODE);
-  const [agreedPrivacy, setAgreedPrivacy] = useState(false);
+function saveUsers(users: StoredUser[]) {
+  try {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
-  // Draggable Support icon state (relative to containerRef)
-  const [supportPos, setSupportPos] = useState<{ x: number; y: number } | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const supportBtnRef = useRef<HTMLButtonElement>(null);
-  const dragOriginRef = useRef<DragOrigin | null>(null);
+function loadBalance(): number {
+  try {
+    const raw = localStorage.getItem(BALANCE_KEY);
+    if (!raw) return DEFAULT_BALANCE;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : DEFAULT_BALANCE;
+  } catch {
+    return DEFAULT_BALANCE;
+  }
+}
 
-  // 3-second dark warning toast
-  const [toast, setToast] = useState<ToastState | null>(null);
+function loadDeposits(): DepositRecord[] {
+  try {
+    const raw = localStorage.getItem(DEPOSITS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function makeOrderNumber(): string {
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}${String(d.getDate()).padStart(2, '0')}${String(d.getHours()).padStart(
+    2,
+    '0'
+  )}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(
+    2,
+    '0'
+  )}`;
+  const rand = String(Math.floor(10000000 + Math.random() * 89999999));
+  return `RC${stamp}${rand}b`;
+}
+
+function loadLang(): Lang {
+  try {
+    return localStorage.getItem(LANG_KEY) === 'bn' ? 'bn' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+function loadGiftHistory(): GiftRecord[] {
+  try {
+    const raw = localStorage.getItem(GIFTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadClaimedCodes(): string[] {
+  try {
+    const raw = localStorage.getItem(GIFT_CODES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function formatNowTimestamp(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(
+    d.getHours()
+  )}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function loadLastLogin(): string {
+  try {
+    const raw = localStorage.getItem(LAST_LOGIN_KEY);
+    if (raw) return raw;
+  } catch {
+    // ignore storage error
+  }
+  return formatNowTimestamp();
+}
+
+function normalizePhone(raw: string): string {
+  return raw.replace(/\D/g, '').slice(0, 15);
+}
+
+export function App() {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const homeScrollRef = useRef<HTMLDivElement>(null);
+  const accountScrollRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const loginCountryRef = useRef<HTMLDivElement>(null);
-  const regCountryRef = useRef<HTMLDivElement>(null);
+  const [screen, setScreen] = useState<Screen>(() => {
+    try {
+      return localStorage.getItem(SESSION_KEY) ? 'home' : 'login';
+    } catch {
+      return 'login';
+    }
+  });
+  const [returnScreen, setReturnScreen] = useState<Screen>('account');
+  const [homeSection, setHomeSection] = useState<HomeSection>('lottery');
+  const [receiptTarget, setReceiptTarget] = useState<DepositRecord | null>(null);
+  const [cashierTarget, setCashierTarget] = useState<DepositRecord | null>(null);
+  const [withdrawInitialView, setWithdrawInitialView] =
+    useState<WithdrawSubView>('main');
+  const [wingoInitialTab, setWingoInitialTab] = useState<'game' | 'my'>('game');
 
-  const isLoginReady = phoneNumber.trim().length > 0 && password.length > 0;
-  const isRegisterReady =
-    regPhone.trim().length > 0 &&
-    regPassword.length > 0 &&
-    regConfirmPassword.length > 0 &&
-    agreedPrivacy;
+  // Shared persisted user preferences, wallet, gifts, and live win feed
+  const [lang, setLang] = useState<Lang>(loadLang);
+  const [balance, setBalance] = useState<number>(loadBalance);
+  const [deposits, setDeposits] = useState<DepositRecord[]>(loadDeposits);
+  const [withdrawMethods, setWithdrawMethods] =
+    useState<SavedWithdrawMethod[]>(loadWithdrawMethods);
+  const [withdrawals, setWithdrawals] =
+    useState<WithdrawRecord[]>(loadWithdrawals);
+  const [activeProfile, setActiveProfile] = useState<ActiveProfile>(
+    ensureProfileForSession
+  );
+  const [giftHistory, setGiftHistory] = useState<GiftRecord[]>(loadGiftHistory);
+  const [claimedCodes, setClaimedCodes] = useState<string[]>(loadClaimedCodes);
+  const [lastLogin, setLastLogin] = useState<string>(loadLastLogin);
+  const [latestUserWin, setLatestUserWin] = useState<UserWinItem | null>(null);
 
-  // Load remembered mobile & password
+  // Login form state
+  const [countryCode, setCountryCode] = useState('+880');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
+
+  // Register form state
+  const [regCode, setRegCode] = useState('+880');
+  const [regPhone, setRegPhone] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirm, setRegConfirm] = useState('');
+  const [regInvite, setRegInvite] = useState(() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('invite') || '';
+      return p.replace(/\D/g, '').slice(0, 16);
+    } catch {
+      return '';
+    }
+  });
+  const [regAgree, setRegAgree] = useState(true);
+  const [showRegPass, setShowRegPass] = useState(false);
+  const [showRegConfirm, setShowRegConfirm] = useState(false);
+
+  const [toast, setToast] = useState<string | null>(null);
+  const [accountRefreshing, setAccountRefreshing] = useState(false);
+  const [bannerIndex, setBannerIndex] = useState(0);
+  const [announcementOpen, setAnnouncementOpen] = useState<boolean>(() => {
+    try {
+      return !!localStorage.getItem(SESSION_KEY);
+    } catch {
+      return false;
+    }
+  });
+  const [firstDepModalOpen, setFirstDepModalOpen] = useState<boolean>(false);
+  const [claimedBonusTiers, setClaimedBonusTiers] = useState<number[]>(() =>
+    loadClaimedBonusTiers(ensureProfileForSession().uid)
+  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    loadNotifications(loadLastLogin())
+  );
+  const isBn = lang === 'bn';
+
+  useEffect(() => {
+    if (screen !== 'home') return;
+    const id = window.setInterval(() => {
+      setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length);
+    }, 3500);
+    return () => window.clearInterval(id);
+  }, [screen]);
+
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(REMEMBER_STORAGE_KEY);
+      const saved = localStorage.getItem(REMEMBER_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as {
-          countryCode?: string;
-          phoneNumber?: string;
-          password?: string;
-        };
-        if (parsed.countryCode) setCountryCode(parsed.countryCode);
-        if (parsed.phoneNumber) setPhoneNumber(parsed.phoneNumber);
-        if (parsed.password) setPassword(parsed.password.slice(0, 64));
-        setRememberPassword(true);
+        const parsed = JSON.parse(saved);
+        if (parsed?.countryCode) setCountryCode(parsed.countryCode);
+        if (parsed?.phone) setPhone(parsed.phone);
+        if (parsed?.password) setPassword(parsed.password);
+        if (typeof parsed?.remember === 'boolean') setRemember(parsed.remember);
       }
     } catch {
-      // Ignore storage read errors
+      // ignore invalid saved state
     }
-  }, []);
 
-  useEffect(() => {
-    const handleOutside = (event: MouseEvent) => {
-      if (loginCountryRef.current && !loginCountryRef.current.contains(event.target as Node)) {
-        setCountryMenuOpen(false);
-      }
-      if (regCountryRef.current && !regCountryRef.current.contains(event.target as Node)) {
-        setRegCountryMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
-
-  useEffect(() => {
     return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
-  const showTimedToast = (nextToast: ToastState) => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
+  const showToast = (message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
+  };
+
+  const updateBalance = (next: number) => {
+    const safe = Number(Math.max(0, next).toFixed(2));
+    setBalance(safe);
+    try {
+      localStorage.setItem(BALANCE_KEY, String(safe));
+    } catch {
+      // ignore storage error
     }
-    setToast(nextToast);
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 3000);
   };
 
-  const navigateTo = (target: PageView) => {
-    setCountryMenuOpen(false);
-    setRegCountryMenuOpen(false);
-    setSupportPos(null);
-    setPage(target);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  const handleCreateDeposit = (
+    method: PayMethodId,
+    channel: string,
+    amount: number
+  ) => {
+    const now = new Date();
+    const record: DepositRecord = {
+      id: `${Date.now()}`,
+      orderNumber: makeOrderNumber(),
+      method,
+      channel,
+      amount,
+      status: 'pending',
+      createdAt: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+        2,
+        '0'
+      )}-${String(now.getDate()).padStart(2, '0')} ${String(
+        now.getHours()
+      ).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(
+        now.getSeconds()
+      ).padStart(2, '0')}`,
+    };
+    const nextList = [record, ...deposits].slice(0, 30);
+    setDeposits(nextList);
+    try {
+      localStorage.setItem(DEPOSITS_KEY, JSON.stringify(nextList));
+    } catch {
+      // ignore storage error
+    }
+    setCashierTarget(record);
+    setScreen('cashier');
   };
 
-  const handleToggleRemember = () => {
-    setRememberPassword((prev) => {
-      const next = !prev;
-      if (!next) {
-        try {
-          localStorage.removeItem(REMEMBER_STORAGE_KEY);
-        } catch {
-          // Ignore storage error
-        }
+  const handleConfirmCashierTrx = (orderId: string, trxId: string) => {
+    const target = deposits.find((item) => item.id === orderId) ?? cashierTarget;
+    if (!target) {
+      setScreen('deposit');
+      return;
+    }
+    const alreadyCompleted = target.status === 'complete';
+    const nextList = deposits.some((item) => item.id === orderId)
+      ? deposits.map((item) =>
+          item.id === orderId
+            ? { ...item, status: 'complete' as const, trxId }
+            : item
+        )
+      : [{ ...target, status: 'complete' as const, trxId }, ...deposits].slice(
+          0,
+          30
+        );
+    setDeposits(nextList);
+    try {
+      localStorage.setItem(DEPOSITS_KEY, JSON.stringify(nextList));
+    } catch {
+      // ignore storage error
+    }
+    let awardedBonus = 0;
+    let turnoverAdded = 0;
+    if (!alreadyCompleted) {
+      const tier = !activeProfile.firstDepositBonusClaimed
+        ? getFirstDepositTierForAmount(target.amount)
+        : null;
+      if (tier) {
+        awardedBonus = tier.bonus;
+        turnoverAdded = Number((target.amount * tier.turnoverMult).toFixed(2));
+        const nextProfile: ActiveProfile = {
+          ...activeProfile,
+          turnoverRequired: Number(
+            (activeProfile.turnoverRequired + turnoverAdded).toFixed(2)
+          ),
+          firstDepositBonusClaimed: true,
+          firstDepositAmount: target.amount,
+        };
+        setActiveProfile(nextProfile);
+        saveActiveProfileToUsers(nextProfile);
+      } else {
+        turnoverAdded = target.amount;
+        const nextProfile: ActiveProfile = {
+          ...activeProfile,
+          turnoverRequired: Number(
+            (activeProfile.turnoverRequired + turnoverAdded).toFixed(2)
+          ),
+        };
+        setActiveProfile(nextProfile);
+        saveActiveProfileToUsers(nextProfile);
       }
+      const nextBalance = Number(
+        (balance + target.amount + awardedBonus).toFixed(2)
+      );
+      updateBalance(nextBalance);
+    }
+    setCashierTarget(null);
+    setScreen('deposit');
+    showToast(
+      awardedBonus > 0
+        ? isBn
+          ? `ডিপোজিট সফল! ৳${target.amount.toFixed(2)} + ৳${awardedBonus.toFixed(
+              2
+            )} বোনাস যুক্ত হয়েছে`
+          : `Deposit complete! ৳${target.amount.toFixed(2)} + ৳${awardedBonus.toFixed(
+              2
+            )} bonus credited`
+        : isBn
+        ? `${target.channel} ডিপোজিট সফল হয়েছে! ৳${target.amount.toFixed(2)} যুক্ত হয়েছে`
+        : `${target.channel} deposit complete! ৳${target.amount.toFixed(2)} credited`
+    );
+  };
+
+  const handleConfirmReceipt = (orderId: string, trxId: string) => {
+    const exists = deposits.some((item) => item.id === orderId);
+    const nextList = exists
+      ? deposits.map((item) =>
+          item.id === orderId
+            ? { ...item, status: 'review' as const, trxId }
+            : item
+        )
+      : receiptTarget
+      ? [{ ...receiptTarget, status: 'review' as const, trxId }, ...deposits]
+      : deposits;
+    setDeposits(nextList);
+    try {
+      localStorage.setItem(DEPOSITS_KEY, JSON.stringify(nextList));
+    } catch {
+      // ignore storage error
+    }
+    setReceiptTarget(null);
+    setScreen('deposit');
+    showToast(
+      isBn
+        ? 'রিকোয়েস্ট সফলভাবে জমা হয়েছে (রিভিউতে আছে)'
+        : 'Receipt submitted — order is under review'
+    );
+  };
+
+  const handleSelectLang = (next: Lang) => {
+    setLang(next);
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+      // ignore storage error
+    }
+    showToast(next === 'bn' ? 'ভাষা পরিবর্তন করা হয়েছে: বাংলা' : 'Language set to English');
+  };
+
+  const handleSupportClick = () => {
+    showToast(
+      isBn
+        ? 'কাস্টমার সার্ভিস: ২৪/৭ লাইভ চ্যাট চালু আছে'
+        : 'Customer Service: live chat available 24/7'
+    );
+  };
+
+  const handleRedeemGift = (code: string, amount: number) => {
+    const nextBalance = Number((balance + amount).toFixed(2));
+    updateBalance(nextBalance);
+    const record: GiftRecord = {
+      id: `g-${Date.now()}`,
+      code,
+      amount,
+      createdAt: formatNowTimestamp(),
+    };
+    const nextHistory = [record, ...giftHistory].slice(0, 30);
+    const nextClaimed = Array.from(new Set([code, ...claimedCodes]));
+    setGiftHistory(nextHistory);
+    setClaimedCodes(nextClaimed);
+    try {
+      localStorage.setItem(GIFTS_KEY, JSON.stringify(nextHistory));
+      localStorage.setItem(GIFT_CODES_KEY, JSON.stringify(nextClaimed));
+    } catch {
+      // ignore storage error
+    }
+    showToast(
+      isBn
+        ? `অভিনন্দন! ৳${amount.toFixed(2)} গিফট বোনাস যুক্ত হয়েছে`
+        : `Successfully received ৳${amount.toFixed(2)}`
+    );
+  };
+
+  const handleWinRecorded = (amount: number) => {
+    const winItem: UserWinItem = {
+      uid: `uwin-${Date.now()}`,
+      name: 'PA***A_X',
+      avatar: `${BASE}assets/exact-avatars/av-girl.jpg`,
+      amount,
+    };
+    setLatestUserWin(winItem);
+    try {
+      const raw = localStorage.getItem(RECENT_WINS_KEY);
+      const prev = raw ? (JSON.parse(raw) as UserWinItem[]) : [];
+      const next = [winItem, ...(Array.isArray(prev) ? prev : [])].slice(0, 10);
+      localStorage.setItem(RECENT_WINS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage error
+    }
+  };
+
+  const referralStats: ReferralStats = useMemo(() => {
+    const uidDigits = activeProfile.uid.replace(/\D/g, '').padStart(7, '2');
+    const myCode = `5648${uidDigits.slice(-7)}`;
+    const allUsers = loadUsers();
+
+    const maskPhone = (p: string) =>
+      p.length > 5 ? `${p.slice(0, 3)}****${p.slice(-2)}` : p;
+
+    const codeForUser = (u: StoredUser) => {
+      const d = (u.uid || '').replace(/\D/g, '').padStart(7, '2');
+      return `5648${d.slice(-7)}`;
+    };
+
+    const directUsers = allUsers.filter(
+      (u) => (u.inviteCode || '').trim() === myCode && u.uid !== activeProfile.uid
+    );
+    const directCodes = new Set(directUsers.map(codeForUser));
+    const level2Users = allUsers.filter(
+      (u) =>
+        (u.inviteCode || '').trim() &&
+        directCodes.has((u.inviteCode || '').trim()) &&
+        u.uid !== activeProfile.uid
+    );
+    const teamAll = [...directUsers, ...level2Users];
+
+    const sumDep = (list: StoredUser[]) =>
+      list.reduce((s, u) => s + (Number(u.firstDepositAmount) || 0), 0);
+    const countDep = (list: StoredUser[]) =>
+      list.filter((u) => (Number(u.firstDepositAmount) || 0) > 0).length;
+
+    const directDepAmt = sumDep(directUsers);
+    const directDepCnt = countDep(directUsers);
+    const teamDepAmt = sumDep(teamAll);
+    const teamDepCnt = countDep(teamAll);
+
+    const directComm = directDepAmt * 0.05;
+    const teamComm = sumDep(level2Users) * 0.02;
+    const totalComm = Math.round((directComm + teamComm) * 100) / 100;
+
+    return {
+      inviteCode: myCode,
+      yesterdayCommission: 0,
+      thisWeekCommission: totalComm,
+      totalCommission: totalComm,
+      directRegister: directUsers.length,
+      directDepositCount: directDepCnt,
+      directDepositAmount: directDepAmt,
+      directFirstDepositCount: directDepCnt,
+      teamRegister: teamAll.length,
+      teamDepositCount: teamDepCnt,
+      teamDepositAmount: teamDepAmt,
+      teamFirstDepositCount: teamDepCnt,
+      teamTotalSubordinates: teamAll.length,
+      subordinates: [
+        ...directUsers.map((u) => {
+          const amt = Number(u.firstDepositAmount) || 0;
+          return {
+            uid: u.uid || '—',
+            nickname: u.nickname || 'MEMBER',
+            phoneMasked: maskPhone(u.phone || ''),
+            level: 1,
+            depositAmount: amt,
+            commission: Math.round(amt * 0.05 * 100) / 100,
+          };
+        }),
+        ...level2Users.map((u) => {
+          const amt = Number(u.firstDepositAmount) || 0;
+          return {
+            uid: u.uid || '—',
+            nickname: u.nickname || 'MEMBER',
+            phoneMasked: maskPhone(u.phone || ''),
+            level: 2,
+            depositAmount: amt,
+            commission: Math.round(amt * 0.02 * 100) / 100,
+          };
+        }),
+      ],
+    };
+  }, [activeProfile.uid]);
+
+  const maybeShowBonusPopup = (uid: string) => {
+    if (!isFirstDepositPopupDismissedToday(uid)) {
+      setFirstDepModalOpen(true);
+    }
+  };
+
+  const handleClaimBonusTier = (tier: FirstDepositTier) => {
+    if (claimedBonusTiers.includes(tier.deposit)) return;
+    if (activeProfile.firstDepositAmount < tier.deposit) return;
+    const nextTiers = [...claimedBonusTiers, tier.deposit];
+    setClaimedBonusTiers(nextTiers);
+    saveClaimedBonusTiers(activeProfile.uid, nextTiers);
+    updateBalance(balance + tier.bonus);
+    const updatedProfile: ActiveProfile = {
+      ...activeProfile,
+      firstDepositBonusClaimed: true,
+      turnoverRequired:
+        Math.round((activeProfile.turnoverRequired + tier.bonus * tier.turnoverMult) * 100) /
+        100,
+    };
+    setActiveProfile(updatedProfile);
+    saveActiveProfileToUsers(updatedProfile);
+    showToast(
+      isBn
+        ? `অভিনন্দন! ৳${tier.bonus.toFixed(2)} বোনাস যোগ হয়েছে`
+        : `Claimed +৳${tier.bonus.toFixed(2)} first deposit bonus!`
+    );
+  };
+
+  const handleDeleteNotification = (id: string) => {
+    const next = notifications.filter((n) => n.id !== id);
+    setNotifications(next);
+    try {
+      localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleBottomNav = (
+    tab: NavTabId,
+    current: 'home' | 'account' | 'wallet' | 'promotion'
+  ) => {
+    if (tab === 'home') {
+      if (current === 'home') {
+        homeScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        setScreen('home');
+        maybeShowBonusPopup(activeProfile.uid);
+      }
+      return;
+    }
+    if (tab === 'account') {
+      if (current === 'account') {
+        accountScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        setScreen('account');
+        if (accountScrollRef.current) accountScrollRef.current.scrollTop = 0;
+        maybeShowBonusPopup(activeProfile.uid);
+      }
+      return;
+    }
+    if (tab === 'wallet') {
+      if (current !== 'wallet') {
+        setReturnScreen(current);
+        setScreen('wallet');
+        maybeShowBonusPopup(activeProfile.uid);
+      }
+      return;
+    }
+    if (tab === 'activity') {
+      setScreen('gifts');
+      return;
+    }
+    if (tab === 'promotion') {
+      if (current !== 'promotion') {
+        setReturnScreen(current);
+        setScreen('promotion');
+        maybeShowBonusPopup(activeProfile.uid);
+      }
+    }
+  };
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = normalizePhone(phone);
+    if (cleaned.length < 6) {
+      showToast(
+        isBn ? 'সঠিক ফোন নাম্বার লিখুন' : 'Please enter a valid phone number'
+      );
+      return;
+    }
+    if (!password) {
+      showToast(isBn ? 'পাসওয়ার্ড লিখুন' : 'Please enter your password');
+      return;
+    }
+
+    const users = loadUsers();
+    const matched = users.find(
+      (u) => u.phone === cleaned && u.countryCode === countryCode
+    );
+    if (users.length > 0 && matched && matched.password !== password) {
+      showToast(isBn ? 'ভুল পাসওয়ার্ড' : 'Incorrect password');
+      return;
+    }
+
+    try {
+      if (remember) {
+        localStorage.setItem(
+          REMEMBER_KEY,
+          JSON.stringify({ countryCode, phone: cleaned, password, remember: true })
+        );
+      } else {
+        localStorage.removeItem(REMEMBER_KEY);
+      }
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({ countryCode, phone: cleaned })
+      );
+      const ts = formatNowTimestamp();
+      localStorage.setItem(LAST_LOGIN_KEY, ts);
+      setLastLogin(ts);
+    } catch {
+      // ignore storage error
+    }
+
+    const matchedProfile = ensureProfileForSession();
+    setActiveProfile(matchedProfile);
+    setClaimedBonusTiers(loadClaimedBonusTiers(matchedProfile.uid));
+    setAnnouncementOpen(true);
+    setFirstDepModalOpen(false);
+    setScreen('home');
+  };
+
+  const handleRegister = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = normalizePhone(regPhone);
+    if (cleaned.length < 6) {
+      showToast(
+        isBn ? 'সঠিক ফোন নাম্বার লিখুন' : 'Please enter a valid phone number'
+      );
+      return;
+    }
+    if (regPassword.length < 6) {
+      showToast(
+        isBn
+          ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'
+          : 'Password must be at least 6 characters'
+      );
+      return;
+    }
+    if (regPassword !== regConfirm) {
+      showToast(isBn ? 'পাসওয়ার্ড মেলেনি' : 'Passwords do not match');
+      return;
+    }
+    if (!regAgree) {
+      showToast(
+        isBn
+          ? 'অনুগ্রহ করে প্রাইভেসি অ্যাগ্রিমেন্টে সম্মত হন'
+          : 'Please agree to the privacy agreement'
+      );
+      return;
+    }
+
+    const users = loadUsers();
+    const exists = users.some(
+      (u) => u.phone === cleaned && u.countryCode === regCode
+    );
+    if (exists) {
+      showToast(
+        isBn
+          ? 'এই নাম্বারটি ইতিমধ্যেই নিবন্ধিত'
+          : 'This phone number is already registered'
+      );
+      return;
+    }
+
+    const newUid = generateUniqueUid(users);
+    const newNickname = generateRandomMemberName();
+    const newVipLevel = 0;
+
+    const newProfile: ActiveProfile = {
+      uid: newUid,
+      nickname: newNickname,
+      vipLevel: newVipLevel,
+      turnoverRequired: 0,
+      firstDepositBonusClaimed: false,
+      firstDepositAmount: 0,
+    };
+
+    saveUsers([
+      ...users,
+      {
+        countryCode: regCode,
+        phone: cleaned,
+        password: regPassword,
+        inviteCode: regInvite.trim() || undefined,
+        uid: newUid,
+        nickname: newNickname,
+        vipLevel: newVipLevel,
+        turnoverRequired: 0,
+        firstDepositBonusClaimed: false,
+        firstDepositAmount: 0,
+      },
+    ]);
+
+    try {
+      localStorage.setItem(
+        REMEMBER_KEY,
+        JSON.stringify({
+          countryCode: regCode,
+          phone: cleaned,
+          password: regPassword,
+          remember: true,
+        })
+      );
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({ countryCode: regCode, phone: cleaned })
+      );
+      const ts = formatNowTimestamp();
+      localStorage.setItem(LAST_LOGIN_KEY, ts);
+      setLastLogin(ts);
+    } catch {
+      // ignore storage error
+    }
+
+    setActiveProfile(newProfile);
+    setClaimedBonusTiers([]);
+    updateBalance(0);
+    setAnnouncementOpen(true);
+    setFirstDepModalOpen(false);
+    setCountryCode(regCode);
+    setPhone(cleaned);
+    setPassword(regPassword);
+    setScreen('home');
+    showToast(isBn ? 'অ্যাকাউন্ট তৈরি হয়েছে' : 'Account created');
+  };
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // ignore storage error
+    }
+    setScreen('login');
+  };
+
+  const handleCopyUid = async () => {
+    const uid = activeProfile.uid;
+    try {
+      await navigator.clipboard.writeText(uid);
+      showToast(isBn ? `UID কপি হয়েছে: ${uid}` : `UID copied: ${uid}`);
+    } catch {
+      showToast(`UID: ${uid}`);
+    }
+  };
+
+  const handleSaveNickname = (nextName: string) => {
+    const nextProfile: ActiveProfile = {
+      ...activeProfile,
+      nickname: nextName,
+    };
+    setActiveProfile(nextProfile);
+    saveActiveProfileToUsers(nextProfile);
+    showToast(isBn ? 'নাম পরিবর্তন সফল হয়েছে' : 'Nickname updated');
+  };
+
+  const handleBetPlaced = (wagerAmount: number) => {
+    if (wagerAmount <= 0) return;
+    setActiveProfile((prev) => {
+      if (prev.turnoverRequired <= 0) return prev;
+      const next: ActiveProfile = {
+        ...prev,
+        turnoverRequired: Number(
+          Math.max(0, prev.turnoverRequired - wagerAmount).toFixed(2)
+        ),
+      };
+      saveActiveProfileToUsers(next);
       return next;
     });
   };
 
-  const handleLoginClick = () => {
-    if (!isLoginReady) return;
-
-    const normalizedPhone = normalizePhone(phoneNumber, countryCode);
-    const trimmedPassword = password.trim();
-
-    try {
-      if (rememberPassword) {
-        localStorage.setItem(
-          REMEMBER_STORAGE_KEY,
-          JSON.stringify({ countryCode, phoneNumber, password }),
-        );
-      } else {
-        localStorage.removeItem(REMEMBER_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage error
-    }
-
-    if (!normalizedPhone || !isValidLoginPassword(trimmedPassword)) {
-      showTimedToast({
-        title: 'Error: 147',
-        message: 'Wrong account or password',
-      });
-      return;
-    }
-
-    const accounts = loadStoredAccounts();
-    const matched = accounts.find(
-      (acc) => acc.phone === normalizedPhone && acc.password === trimmedPassword,
-    );
-
-    if (matched) {
-      showTimedToast({
-        message: 'Login successful',
-      });
-      return;
-    }
-
-    showTimedToast({
-      title: 'Error: 147',
-      message: 'Wrong account or password',
-    });
+  const openDepositFrom = (from: Screen) => {
+    setReturnScreen(from);
+    setScreen('deposit');
   };
 
-  const handleRegisterClick = () => {
-    const normalizedPhone = normalizePhone(regPhone, regCountryCode);
-    if (!normalizedPhone) {
-      showTimedToast({
-        message: 'Please enter the correct phone number',
-      });
-      return;
-    }
-
-    if (!isValidRegisterPassword(regPassword)) {
-      showTimedToast({
-        message: 'Please enter at least 8 characters',
-      });
-      return;
-    }
-
-    if (regPassword !== regConfirmPassword) {
-      showTimedToast({
-        message: 'The two passwords do not match',
-      });
-      return;
-    }
-
-    if (!agreedPrivacy) {
-      showTimedToast({
-        message: 'Please agree to Privacy Agreement',
-      });
-      return;
-    }
-
-    saveStoredAccount({
-      phone: normalizedPhone,
-      countryCode: regCountryCode,
-      password: regPassword.trim(),
-      inviteCode: inviteCode.trim(),
-      createdAt: Date.now(),
-    });
-
-    setCountryCode(regCountryCode);
-    setPhoneNumber(regPhone.trim());
-    setPassword('');
-    showTimedToast({
-      message: 'Registration successful',
-    });
-    navigateTo('login');
+  const openWithdrawFrom = (from: Screen, view: WithdrawSubView = 'main') => {
+    setReturnScreen(from);
+    setWithdrawInitialView(view);
+    setScreen('withdraw');
   };
 
-  // Draggable Support Icon handlers (pointer events work on mouse and mobile touch)
-  const handleSupportPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const btn = supportBtnRef.current;
-    const container = containerRef.current;
-    if (!btn || !container) return;
-
-    e.preventDefault();
-    btn.setPointerCapture(e.pointerId);
-
-    const startLeft = supportPos ? supportPos.x : btn.offsetLeft;
-    const startTop = supportPos ? supportPos.y : btn.offsetTop;
-
-    dragOriginRef.current = {
-      pointerId: e.pointerId,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      startLeft,
-      startTop,
-      moved: false,
+  const handleAddWithdrawMethod = (
+    input: Omit<SavedWithdrawMethod, 'id' | 'createdAt'>
+  ): SavedWithdrawMethod => {
+    const created: SavedWithdrawMethod = {
+      ...input,
+      id: `wm-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      createdAt: formatNowTimestamp(),
     };
+    const nextList = [created, ...withdrawMethods].slice(0, 20);
+    setWithdrawMethods(nextList);
+    try {
+      localStorage.setItem(WITHDRAW_METHODS_KEY, JSON.stringify(nextList));
+    } catch {
+      // ignore storage error
+    }
+    showToast(isBn ? 'পেমেন্ট মেথড সংরক্ষিত হয়েছে' : 'Payment method saved');
+    return created;
   };
 
-  const handleSupportPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const origin = dragOriginRef.current;
-    const btn = supportBtnRef.current;
-    const container = containerRef.current;
-    if (!origin || origin.pointerId !== e.pointerId || !btn || !container) return;
-
-    const dx = e.clientX - origin.startClientX;
-    const dy = e.clientY - origin.startClientY;
-
-    if (!origin.moved && Math.hypot(dx, dy) >= 5) {
-      origin.moved = true;
+  const handleSubmitWithdraw = (method: SavedWithdrawMethod, amount: number) => {
+    const nextBalance = Number(Math.max(0, balance - amount).toFixed(2));
+    updateBalance(nextBalance);
+    const record: WithdrawRecord = {
+      id: `wd-${Date.now()}`,
+      orderNumber: makeWithdrawOrderNumber(),
+      channel: method.channel,
+      methodType: method.type,
+      accountMasked: maskAccountNumber(method.account),
+      amount,
+      status: 'processing',
+      createdAt: formatNowTimestamp(),
+    };
+    const nextList = [record, ...withdrawals].slice(0, 40);
+    setWithdrawals(nextList);
+    try {
+      localStorage.setItem(WITHDRAWALS_KEY, JSON.stringify(nextList));
+    } catch {
+      // ignore storage error
     }
-
-    if (origin.moved) {
-      const padding = 6;
-      const maxX = Math.max(padding, container.clientWidth - btn.offsetWidth - padding);
-      const maxY = Math.max(padding, container.clientHeight - btn.offsetHeight - padding);
-      const nextX = Math.min(maxX, Math.max(padding, origin.startLeft + dx));
-      const nextY = Math.min(maxY, Math.max(padding, origin.startTop + dy));
-      setSupportPos({ x: nextX, y: nextY });
-    }
+    showToast(
+      isBn
+        ? `৳${amount.toFixed(2)} উইথড্র রিকোয়েস্ট জমা হয়েছে`
+        : `Withdrawal request of ৳${amount.toFixed(2)} submitted`
+    );
   };
 
-  const handleSupportPointerEnd = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const origin = dragOriginRef.current;
-    const btn = supportBtnRef.current;
-    if (!origin || origin.pointerId !== e.pointerId) return;
-
-    if (btn && btn.hasPointerCapture(e.pointerId)) {
-      btn.releasePointerCapture(e.pointerId);
-    }
-
-    const wasClick = !origin.moved;
-    dragOriginRef.current = null;
-
-    if (wasClick) {
-      showTimedToast({
-        message: 'Please contact customer service',
-      });
-    }
+  const handleAccountRefresh = () => {
+    setAccountRefreshing(true);
+    showToast(
+      isBn
+        ? `ব্যালেন্স আপডেট হয়েছে: ৳${balance.toFixed(2)}`
+        : `Balance refreshed: ৳${balance.toFixed(2)}`
+    );
+    window.setTimeout(() => setAccountRefreshing(false), 600);
   };
 
   return (
-    <div className="min-h-dvh w-full bg-[#F7F8FF] flex justify-center items-start overscroll-y-contain">
+    <div className="min-h-screen w-full bg-[#ECEEF7] flex items-start md:items-center justify-center">
+      {/* Mobile viewport shell */}
       <div
-        ref={containerRef}
-        className={`relative w-full max-w-[440px] ${
-          page === 'login' ? 'aspect-[1071/2159]' : 'min-h-dvh bg-[#F7F8FF] flex flex-col'
-        } select-none overflow-hidden sm:shadow-[0_8px_30px_rgba(0,0,0,0.08)]`}
+        ref={frameRef}
+        className="relative w-full max-w-[430px] h-[100dvh] bg-[#F7F8FF] overflow-hidden shadow-[0_12px_40px_rgba(24,29,56,0.12)]"
       >
-        {page === 'login' ? (
-          <>
-            {/* HGNICE Login background image */}
-            <img
-              src={`${import.meta.env.BASE_URL}assets/aistudio/Screenshot_____-__-__-__-__-__-____org.telegram.messenger_04cbeb25.png`}
-              alt="HGNICE Log in"
-              draggable={false}
-              className="w-full h-full object-cover block pointer-events-none"
-            />
+        {/* LOGIN PAGE — exact screenshot overlay */}
+        {screen === 'login' && (
+          <div className="w-full h-full overflow-y-auto bg-[#F7F8FF] flex items-start justify-center">
+            <div className="relative w-full aspect-[1071/2159] bg-[#F7F8FF] select-none shrink-0">
+              <img
+                src={LOGIN_IMG}
+                alt="HGNICE Login"
+                draggable={false}
+                className="block w-full h-full object-fill pointer-events-none select-none"
+              />
 
-            {/* Cover left mobile edge handle next to password/remember row so it blends cleanly */}
-            <div
-              aria-hidden="true"
-              className="absolute left-0 top-[56%] w-[3.2%] h-[18%] bg-[#F7F8FF] pointer-events-none z-10"
-            />
+              {/* Cover left mobile edge bar artifact */}
+              <div
+                aria-hidden="true"
+                className="absolute left-0 top-[56%] w-[3.2%] h-[18%] bg-[#F7F8FF] pointer-events-none"
+              />
 
-            {/* Cover bottom mobile navigation bar cleanly */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-[1.8%] bg-[#F7F8FF] pointer-events-none z-10"
-            />
+              {/* Cover bottom Android gesture bar */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-[1.8%] bg-[#F7F8FF] pointer-events-none"
+              />
 
-            {/* Country Code Selector (+880) + Dropdown */}
-            <div ref={loginCountryRef}>
-              <button
-                type="button"
-                onClick={() => setCountryMenuOpen((prev) => !prev)}
-                aria-label="Select country code"
-                className={`absolute left-[5.32%] top-[36.45%] w-[25.12%] h-[5.88%] rounded-[10px] px-3 flex items-center justify-between outline-none ring-0 cursor-pointer z-20 ${
-                  countryMenuOpen || countryCode !== '+880'
-                    ? 'bg-white text-[#5B6373]'
-                    : 'bg-transparent text-transparent'
-                }`}
-              >
-                {(countryMenuOpen || countryCode !== '+880') && (
-                  <>
-                    <span className="text-[15px] tabular-nums">{countryCode}</span>
-                    {countryMenuOpen ? (
-                      <ChevronUp className="w-[18px] h-[18px] text-[#7D8594] shrink-0" />
-                    ) : (
-                      <ChevronDown className="w-[18px] h-[18px] text-[#7D8594] shrink-0" />
-                    )}
-                  </>
-                )}
-              </button>
+              {/* Cover static baked-in support icon so dragging never leaves a duplicate */}
+              <div
+                aria-hidden="true"
+                className="absolute left-[82.0%] top-[82.5%] w-[16.2%] h-[8.5%] bg-[#F7F8FF] pointer-events-none"
+              />
 
-              {countryMenuOpen && (
-                <div className="absolute left-[5.32%] top-[42.90%] w-[89.54%] rounded-[10px] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] overflow-hidden z-40">
-                  {COUNTRY_OPTIONS.map((option) => {
-                    const selected = option.code === countryCode;
-                    return (
-                      <button
-                        key={option.code}
-                        type="button"
-                        onClick={() => {
-                          setCountryCode(option.code);
-                          setCountryMenuOpen(false);
-                        }}
-                        className={`w-full h-[52px] px-5 flex items-center text-left text-[15.5px] transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-[#F95959] text-white'
-                            : 'bg-white text-[#6D7685] hover:bg-slate-50'
-                        }`}
-                      >
-                        <span className="w-[68px] shrink-0 tabular-nums">
-                          {option.code}
-                        </span>
-                        <span>{option.label}</span>
-                      </button>
-                    );
-                  })}
+              <form onSubmit={handleLogin} className="contents">
+                {/* Country code selector over +880 box */}
+                <div className="absolute left-[5.32%] top-[36.45%] w-[25.12%] h-[5.88%]">
+                  {countryCode !== '+880' && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-white rounded-[10px] flex items-center pl-[16%] text-[15px] text-[#768096] pointer-events-none"
+                    >
+                      {countryCode}
+                    </div>
+                  )}
+                  <select
+                    aria-label="Country code"
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    className="w-full h-full opacity-0 cursor-pointer"
+                  >
+                    {COUNTRY_CODES.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              )}
-            </div>
 
-            {/* Interactive Phone Number Input (clean white box, allows leading 0) */}
-            <input
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel-national"
-              aria-label="Phone number"
-              placeholder="Please enter the phone number"
-              value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value.replace(/[^\d\s+-]/g, ''))}
-              className="absolute left-[32.21%] top-[36.45%] w-[62.65%] h-[5.88%] rounded-[10px] bg-white pl-[3.5%] pr-3 text-[15px] text-[#1E2433] placeholder:text-[#9FA6B3] caret-[#F95959] outline-none ring-0 focus:outline-none focus:ring-0"
-            />
+                {/* Phone input allowing leading 0 */}
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  aria-label="Phone number"
+                  placeholder={
+                    isBn ? 'ফোন নাম্বার লিখুন' : 'Please enter the phone number'
+                  }
+                  value={phone}
+                  onChange={(e) => setPhone(normalizePhone(e.target.value))}
+                  className="absolute left-[32.21%] top-[36.45%] w-[62.65%] h-[5.88%] bg-white rounded-[10px] px-[4%] text-[clamp(14px,3.8vw,16px)] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border-0"
+                />
 
-            {/* Interactive Password Input (clean white box) */}
-            <input
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              aria-label="Password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleLoginClick();
-                }
-              }}
-              className="absolute left-[5.32%] top-[51.13%] w-[80.10%] h-[5.88%] rounded-l-[10px] bg-white pl-[3.6%] pr-2 text-[15px] text-[#1E2433] placeholder:text-[#9FA6B3] caret-[#F95959] outline-none ring-0 focus:outline-none focus:ring-0"
-            />
+                {/* Password input */}
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  aria-label="Password"
+                  placeholder={isBn ? 'পাসওয়ার্ড লিখুন' : 'Please enter password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="absolute left-[5.32%] top-[51.13%] w-[80.10%] h-[5.88%] bg-white rounded-l-[10px] px-[4%] text-[clamp(14px,3.8vw,16px)] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border-0"
+                />
 
-            {/* Eye toggle */}
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute left-[85.42%] top-[51.13%] w-[8.51%] h-[5.88%] rounded-r-[10px] bg-white text-[#A2A9B6] flex items-center justify-center outline-none ring-0 focus:outline-none focus:ring-0 cursor-pointer"
-            >
-              {showPassword ? (
-                <Eye className="w-[21px] h-[21px] stroke-[1.7]" />
-              ) : (
-                <EyeOff className="w-[21px] h-[21px] stroke-[1.7]" />
-              )}
-            </button>
-
-            {/* Remember password circular checkmark + label hitbox */}
-            <button
-              type="button"
-              onClick={handleToggleRemember}
-              aria-label="Remember password"
-              aria-pressed={rememberPassword}
-              className="absolute left-[4.8%] top-[59.10%] w-[38%] h-[3.80%] bg-transparent outline-none ring-0 cursor-pointer z-10"
-            >
-              <span
-                className={`absolute left-[0.89%] top-[18.30%] w-[13.52%] aspect-square rounded-full flex items-center justify-center ${
-                  rememberPassword
-                    ? 'bg-[#F95959] text-white'
-                    : 'bg-[#F7F8FF] border border-[#C6CCD6]'
-                }`}
-              >
-                {rememberPassword && <Check className="w-[66%] h-[66%] stroke-[3]" />}
-              </span>
-            </button>
-
-            {/* Log in button (inactive gray when empty, coral gradient when ready) */}
-            <button
-              type="button"
-              onClick={handleLoginClick}
-              className={`absolute left-[11.11%] top-[66.28%] w-[78.06%] h-[5.33%] rounded-full z-10 text-white text-[17px] font-bold tracking-[0.06em] flex items-center justify-center outline-none ring-0 cursor-pointer ${
-                isLoginReady
-                  ? 'bg-[linear-gradient(90deg,#F95A5A_0%,#FC7973_50%,#FF988C_100%)]'
-                  : 'bg-[#CDCFDD]'
-              }`}
-            >
-              Log in
-            </button>
-
-            {/* Register button hitbox -> opens HGNICE Register page */}
-            <button
-              type="button"
-              onClick={() => navigateTo('register')}
-              aria-label="Register"
-              className="absolute left-[11.11%] top-[74.29%] w-[78.06%] h-[5.33%] rounded-full bg-transparent outline-none ring-0 cursor-pointer z-10"
-            />
-
-            {/* Cover static baked-in support icon so dragging does not leave a duplicate behind */}
-            <div
-              aria-hidden="true"
-              className="absolute left-[82.0%] top-[82.5%] w-[16.2%] h-[8.5%] bg-[#F7F8FF] pointer-events-none z-10"
-            />
-          </>
-        ) : (
-          /* HGNICE Register Page */
-          <>
-            <header className="bg-[linear-gradient(90deg,#F95A5A_0%,#FC7973_50%,#FF988C_100%)] text-white px-4 pt-3 pb-5">
-              <div className="flex items-center justify-between">
+                {/* Password eye toggle */}
                 <button
                   type="button"
-                  onClick={() => navigateTo('login')}
-                  aria-label="Back to Log in"
-                  className="w-8 h-8 flex items-center justify-start text-white cursor-pointer"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute left-[85.42%] top-[51.13%] w-[8.51%] h-[5.88%] bg-white rounded-r-[10px] flex items-center justify-center text-[#B5BCCB] cursor-pointer"
                 >
-                  <ChevronLeft className="w-6 h-6 stroke-[2.2]" />
+                  {showPassword ? (
+                    <Eye size={19} strokeWidth={1.7} />
+                  ) : (
+                    <EyeOff size={19} strokeWidth={1.7} />
+                  )}
                 </button>
 
-                {/* HGNICE text wordmark */}
-                <div className="text-[22px] font-black italic tracking-[-0.02em] leading-none">
+                {/* Remember password hitbox */}
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={remember}
+                  aria-label="Remember password"
+                  onClick={() => setRemember((prev) => !prev)}
+                  className="absolute left-[4.8%] top-[59.10%] w-[38%] h-[3.80%] bg-transparent cursor-pointer"
+                >
+                  {!remember && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-[0.89%] top-[18.30%] w-[13.52%] aspect-square rounded-full bg-[#F7F8FF] border border-[#C6CCD8]"
+                    />
+                  )}
+                </button>
+
+                {/* Log in button hitbox */}
+                <button
+                  type="submit"
+                  aria-label="Log in"
+                  className="absolute left-[11.11%] top-[66.28%] w-[78.06%] h-[5.33%] rounded-full bg-transparent cursor-pointer active:bg-black/5"
+                />
+              </form>
+
+              {/* Register button hitbox */}
+              <button
+                type="button"
+                aria-label="Register"
+                onClick={() => {
+                  setRegCode(countryCode);
+                  setScreen('register');
+                }}
+                className="absolute left-[11.11%] top-[74.29%] w-[78.06%] h-[5.33%] rounded-full bg-transparent cursor-pointer active:bg-black/5"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* REGISTER PAGE */}
+        {screen === 'register' && (
+          <div className="w-full h-full overflow-y-auto bg-[#F7F8FF] flex flex-col">
+            <div className="bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white px-4 pt-3 pb-6 shrink-0">
+              <div className="flex items-center justify-between mb-4">
+                <button
+                  type="button"
+                  aria-label="Back to login"
+                  onClick={() => setScreen('login')}
+                  className="w-9 h-9 -ml-2 flex items-center justify-center rounded-full active:bg-white/15 cursor-pointer"
+                >
+                  <ChevronLeft size={24} />
+                </button>
+                <span className="font-extrabold italic tracking-wide text-[20px]">
                   HGNICE
-                </div>
-
-                {/* Language badge */}
-                <div className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="w-5 h-5 rounded-full bg-white/95 flex items-center justify-center text-[12px] leading-none shadow-xs"
-                  >
-                    🇺🇸
-                  </span>
-                  <span className="text-[14px] font-medium">EN</span>
-                </div>
-              </div>
-
-              <div className="mt-4 px-1">
-                <h1 className="text-[18px] font-bold tracking-[0.01em]">Register</h1>
-                <p className="mt-1 text-[12.5px] leading-[1.35] text-white/92">
-                  Please register by phone number or email
-                </p>
-              </div>
-            </header>
-
-            <div className="bg-[#F7F8FF] pt-3 px-4">
-              <div className="border-b border-[#E3E5EA] flex flex-col items-center">
-                <div className="w-6 h-6 rounded-[4px] bg-[#F95959] text-white flex items-center justify-center">
-                  <Smartphone className="w-4 h-4" />
-                </div>
-                <span className="mt-1.5 pb-2 text-[15px] font-semibold text-[#F95959] border-b-2 border-[#F95959] px-6">
-                  Register your phone
                 </span>
+                <span className="w-9" />
               </div>
+              <h1 className="text-[20px] font-bold">
+                {isBn ? 'রেজিস্ট্রেশন' : 'Register'}
+              </h1>
+              <p className="text-[12.5px] text-white/90 mt-1">
+                {isBn
+                  ? 'ফোন নাম্বার দিয়ে রেজিস্ট্রেশন করুন'
+                  : 'Please register by phone number'}
+              </p>
             </div>
 
-            <div className="flex-1 px-5 pt-5 pb-9 space-y-5">
-              {/* Phone Number */}
-              <div ref={regCountryRef} className="relative">
-                <div className="flex items-center gap-2 mb-2.5">
-                  <div className="w-5 h-5 rounded-[4px] bg-[#F95959] text-white flex items-center justify-center shrink-0">
-                    <Smartphone className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="text-[15.5px] font-medium text-[#1E2433]">Phone number</span>
-                </div>
-
+            <form
+              onSubmit={handleRegister}
+              className="flex-1 px-5 py-6 flex flex-col gap-4"
+            >
+              <div>
+                <label className="block text-[14px] font-medium text-[#1E2637] mb-2">
+                  {isBn ? 'ফোন নাম্বার' : 'Phone number'}
+                </label>
                 <div className="flex gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setRegCountryMenuOpen((prev) => !prev)}
-                    aria-label="Select country code"
-                    className="w-[27%] h-[48px] rounded-[10px] bg-white px-3 flex items-center justify-between text-[15px] text-[#5B6373] cursor-pointer outline-none"
+                  <select
+                    aria-label="Country code"
+                    value={regCode}
+                    onChange={(e) => setRegCode(e.target.value)}
+                    className="w-[96px] h-[48px] bg-white rounded-[10px] px-3 text-[15px] text-[#4B5565] outline-none border border-transparent focus:border-[#F95959]/40"
                   >
-                    <span className="tabular-nums">{regCountryCode}</span>
-                    {regCountryMenuOpen ? (
-                      <ChevronUp className="w-4 h-4 text-[#7D8594] shrink-0" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4 text-[#7D8594] shrink-0" />
-                    )}
-                  </button>
-
+                    {COUNTRY_CODES.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="tel"
                     inputMode="numeric"
                     autoComplete="tel-national"
-                    aria-label="Phone number"
-                    placeholder="Please enter the phone number"
+                    placeholder={
+                      isBn ? 'ফোন নাম্বার লিখুন' : 'Please enter the phone number'
+                    }
                     value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value.replace(/[^\d\s+-]/g, ''))}
-                    className="flex-1 h-[48px] rounded-[10px] bg-white px-4 text-[15px] text-[#1E2433] placeholder:text-[#9FA6B3] caret-[#F95959] outline-none"
+                    onChange={(e) => setRegPhone(normalizePhone(e.target.value))}
+                    className="flex-1 h-[48px] bg-white rounded-[10px] px-3.5 text-[15px] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border border-transparent focus:border-[#F95959]/40"
                   />
                 </div>
-
-                {regCountryMenuOpen && (
-                  <div className="absolute left-0 right-0 top-[82px] rounded-[10px] bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] overflow-hidden z-40">
-                    {COUNTRY_OPTIONS.map((option) => {
-                      const selected = option.code === regCountryCode;
-                      return (
-                        <button
-                          key={option.code}
-                          type="button"
-                          onClick={() => {
-                            setRegCountryCode(option.code);
-                            setRegCountryMenuOpen(false);
-                          }}
-                          className={`w-full h-[50px] px-5 flex items-center text-left text-[15px] transition-colors cursor-pointer ${
-                            selected
-                              ? 'bg-[#F95959] text-white'
-                              : 'bg-white text-[#6D7685] hover:bg-slate-50'
-                          }`}
-                        >
-                          <span className="w-[68px] shrink-0 tabular-nums">{option.code}</span>
-                          <span>{option.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
 
-              {/* Set Password */}
               <div>
-                <div className="flex items-center gap-2 mb-2.5">
-                  <Lock className="w-5 h-5 text-[#F95959] shrink-0" />
-                  <span className="text-[15.5px] font-medium text-[#1E2433]">Set password</span>
-                </div>
-                <div className="h-[48px] rounded-[10px] bg-white flex items-center pr-2">
+                <label className="block text-[14px] font-medium text-[#1E2637] mb-2">
+                  {isBn ? 'পাসওয়ার্ড সেট করুন' : 'Set password'}
+                </label>
+                <div className="relative">
                   <input
-                    type={showRegPassword ? 'text' : 'password'}
+                    type={showRegPass ? 'text' : 'password'}
                     autoComplete="new-password"
-                    aria-label="Set password"
-                    placeholder="Set password"
+                    placeholder={isBn ? 'পাসওয়ার্ড লিখুন' : 'Set password'}
                     value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value.replace(/\s/g, '').slice(0, 64))}
-                    className="flex-1 h-full bg-transparent pl-4 pr-2 text-[15px] text-[#1E2433] placeholder:text-[#9FA6B3] caret-[#F95959] outline-none"
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    className="w-full h-[48px] bg-white rounded-[10px] pl-3.5 pr-11 text-[15px] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border border-transparent focus:border-[#F95959]/40"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowRegPassword((prev) => !prev)}
-                    aria-label={showRegPassword ? 'Hide password' : 'Show password'}
-                    className="w-9 h-9 flex items-center justify-center text-[#A2A9B6] cursor-pointer"
+                    aria-label={showRegPass ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowRegPass((v) => !v)}
+                    className="absolute right-0 top-0 h-[48px] w-11 flex items-center justify-center text-[#B5BCCB] cursor-pointer"
                   >
-                    {showRegPassword ? (
-                      <Eye className="w-[20px] h-[20px] stroke-[1.7]" />
-                    ) : (
-                      <EyeOff className="w-[20px] h-[20px] stroke-[1.7]" />
-                    )}
+                    {showRegPass ? <Eye size={19} /> : <EyeOff size={19} />}
                   </button>
                 </div>
               </div>
 
-              {/* Confirm Password */}
               <div>
-                <div className="flex items-center gap-2 mb-2.5">
-                  <Lock className="w-5 h-5 text-[#F95959] shrink-0" />
-                  <span className="text-[15.5px] font-medium text-[#1E2433]">Confirm password</span>
-                </div>
-                <div className="h-[48px] rounded-[10px] bg-white flex items-center pr-2">
+                <label className="block text-[14px] font-medium text-[#1E2637] mb-2">
+                  {isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm password'}
+                </label>
+                <div className="relative">
                   <input
-                    type={showRegConfirmPassword ? 'text' : 'password'}
+                    type={showRegConfirm ? 'text' : 'password'}
                     autoComplete="new-password"
-                    aria-label="Confirm password"
-                    placeholder="Confirm password"
-                    value={regConfirmPassword}
-                    onChange={(e) =>
-                      setRegConfirmPassword(e.target.value.replace(/\s/g, '').slice(0, 64))
+                    placeholder={
+                      isBn ? 'পুনরায় পাসওয়ার্ড লিখুন' : 'Confirm password'
                     }
-                    className="flex-1 h-full bg-transparent pl-4 pr-2 text-[15px] text-[#1E2433] placeholder:text-[#9FA6B3] caret-[#F95959] outline-none"
+                    value={regConfirm}
+                    onChange={(e) => setRegConfirm(e.target.value)}
+                    className="w-full h-[48px] bg-white rounded-[10px] pl-3.5 pr-11 text-[15px] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border border-transparent focus:border-[#F95959]/40"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowRegConfirmPassword((prev) => !prev)}
-                    aria-label={
-                      showRegConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
-                    }
-                    className="w-9 h-9 flex items-center justify-center text-[#A2A9B6] cursor-pointer"
+                    aria-label={showRegConfirm ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowRegConfirm((v) => !v)}
+                    className="absolute right-0 top-0 h-[48px] w-11 flex items-center justify-center text-[#B5BCCB] cursor-pointer"
                   >
-                    {showRegConfirmPassword ? (
-                      <Eye className="w-[20px] h-[20px] stroke-[1.7]" />
-                    ) : (
-                      <EyeOff className="w-[20px] h-[20px] stroke-[1.7]" />
-                    )}
+                    {showRegConfirm ? <Eye size={19} /> : <EyeOff size={19} />}
                   </button>
                 </div>
               </div>
 
-              {/* Invite Code */}
               <div>
-                <div className="flex items-center gap-2 mb-2.5">
-                  <Tag className="w-5 h-5 text-[#F95959] shrink-0" />
-                  <span className="text-[15.5px] font-medium text-[#1E2433]">Invite code</span>
-                </div>
+                <label className="block text-[14px] font-medium text-[#1E2637] mb-2">
+                  {isBn ? 'ইনভাইট কোড' : 'Invite code'}
+                </label>
                 <input
                   type="text"
-                  aria-label="Invite code"
-                  placeholder="Please enter the invitation code"
-                  value={inviteCode}
-                  onChange={(e) => setInviteCode(e.target.value)}
-                  className="w-full h-[48px] rounded-[10px] bg-white px-4 text-[15px] text-[#1E2433] placeholder:text-[#9FA6B3] caret-[#F95959] outline-none"
+                  placeholder={
+                    isBn
+                      ? 'ইনভাইট কোড লিখুন (ঐচ্ছিক)'
+                      : 'Please enter the invitation code (optional)'
+                  }
+                  value={regInvite}
+                  onChange={(e) => setRegInvite(e.target.value)}
+                  className="w-full h-[48px] bg-white rounded-[10px] px-3.5 text-[15px] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border border-transparent focus:border-[#F95959]/40"
                 />
               </div>
 
-              {/* Privacy Agreement */}
+              <label className="flex items-center gap-2.5 text-[13px] text-[#768096] cursor-pointer select-none mt-1">
+                <input
+                  type="checkbox"
+                  checked={regAgree}
+                  onChange={(e) => setRegAgree(e.target.checked)}
+                  className="w-4 h-4 accent-[#F95959]"
+                />
+                <span>
+                  {isBn
+                    ? 'আমি প্রাইভেসি অ্যাগ্রিমেন্ট পড়েছি এবং সম্মত আছি'
+                    : 'I have read and agree to the Privacy Agreement'}
+                </span>
+              </label>
+
               <button
-                type="button"
-                onClick={() => setAgreedPrivacy((prev) => !prev)}
-                aria-label="I have read and agree Privacy Agreement"
-                aria-pressed={agreedPrivacy}
-                className="flex items-center gap-2.5 text-left cursor-pointer pt-1"
+                type="submit"
+                className="w-full h-[46px] mt-3 rounded-full bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white font-semibold text-[16px] shadow-[0_6px_16px_rgba(249,89,89,0.28)] active:opacity-90 cursor-pointer"
               >
-                <span
-                  className={`w-[20px] h-[20px] rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                    agreedPrivacy
-                      ? 'bg-[#F95959] text-white border border-[#F95959]'
-                      : 'bg-white border border-[#C6CCD6]'
-                  }`}
-                >
-                  {agreedPrivacy && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </span>
-                <span className="text-[13.5px] text-[#7D8594]">
-                  I have read and agree{' '}
-                  <span className="text-[#F95959]">【Privacy Agreement】</span>
-                </span>
+                {isBn ? 'রেজিস্টার' : 'Register'}
               </button>
 
-              {/* Register & Back to Login Buttons */}
-              <div className="pt-2 px-5 space-y-4">
-                <button
-                  type="button"
-                  onClick={handleRegisterClick}
-                  className={`w-full h-[46px] rounded-full text-[17px] font-bold tracking-[0.04em] transition-colors cursor-pointer ${
-                    isRegisterReady
-                      ? 'bg-[linear-gradient(90deg,#F95A5A_0%,#FC7973_50%,#FF988C_100%)] text-white'
-                      : 'bg-[#CDCFDD] text-white'
-                  }`}
-                >
-                  Register
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigateTo('login')}
-                  className="w-full h-[46px] rounded-full border border-[#F95959] bg-white text-[15px] text-[#7D8594] flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>I have an account</span>
-                  <span className="font-bold text-[#F95959]">Login</span>
-                </button>
-              </div>
-            </div>
-
-          </>
+              <button
+                type="button"
+                onClick={() => setScreen('login')}
+                className="w-full h-[46px] rounded-full bg-white border border-[#F95959] text-[#F95959] font-semibold text-[15px] active:bg-[#FFF5F5] cursor-pointer"
+              >
+                {isBn ? 'অ্যাকাউন্ট আছে? লগইন করুন' : 'I have an account? Log in'}
+              </button>
+            </form>
+          </div>
         )}
 
-        {/* Draggable Customer Service / Support Icon (exact original HGNICE graphic) */}
-        <button
-          ref={supportBtnRef}
-          type="button"
-          aria-label="Customer support"
-          onPointerDown={handleSupportPointerDown}
-          onPointerMove={handleSupportPointerMove}
-          onPointerUp={handleSupportPointerEnd}
-          onPointerCancel={handleSupportPointerEnd}
-          style={supportPos ? { left: `${supportPos.x}px`, top: `${supportPos.y}px` } : undefined}
-          className={`absolute ${
-            supportPos
-              ? ''
-              : page === 'login'
-                ? 'left-[82.54%] top-[83.09%]'
-                : 'right-4 bottom-6'
-          } w-[15.03%] min-w-[52px] max-w-[68px] aspect-square rounded-full bg-transparent p-0 flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing z-30 outline-none ring-0`}
-        >
-          <img
-            src={`${import.meta.env.BASE_URL}assets/hgnice-support-icon.png`}
-            alt="Customer support"
-            draggable={false}
-            className="w-full h-full object-contain block pointer-events-none select-none"
+        {/* HOME PAGE — exact stitched screenshots with fixed header & curved nav */}
+        {screen === 'home' && (
+          <div className="relative w-full h-full flex flex-col bg-[#F7F7FF]">
+            {/* Fixed exact HGNICE top header */}
+            <div className="w-full aspect-[1080/143] shrink-0 bg-white z-20 select-none">
+              <img
+                src={HOME_HEADER_IMG}
+                alt="HGNICE"
+                draggable={false}
+                className="block w-full h-full object-fill pointer-events-none select-none"
+              />
+            </div>
+
+            {/* Scrollable Home content */}
+            <div
+              ref={homeScrollRef}
+              className="flex-1 w-full overflow-y-auto bg-[#F7F7FF]"
+            >
+              {homeSection === 'lottery' ? (
+                <div className="relative w-full aspect-[1080/5594] bg-[#F7F7FF] select-none">
+                  <img
+                    src={HOME_LOTTERY_IMG}
+                    alt="HGNICE Home Lottery"
+                    draggable={false}
+                    className="block w-full h-full object-fill pointer-events-none select-none"
+                  />
+
+                  {/* Auto-rotating official HGNICE banner carousel (exact 1008x460 slot) */}
+                  <div
+                    className="absolute left-[3.33%] top-[0.32%] w-[93.33%] h-[8.22%] rounded-[12px] overflow-hidden shadow-[0_2px_10px_rgba(220,40,40,0.12)] cursor-pointer"
+                    onClick={() =>
+                      setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length)
+                    }
+                  >
+                    <div
+                      className="flex w-full h-full transition-transform duration-500 ease-out"
+                      style={{
+                        transform: `translateX(-${bannerIndex * 100}%)`,
+                      }}
+                    >
+                      {HOME_BANNERS.map((b) => (
+                        <img
+                          key={b.src}
+                          src={b.src}
+                          alt={b.alt}
+                          draggable={false}
+                          className="w-full h-full shrink-0 object-cover select-none"
+                        />
+                      ))}
+                    </div>
+                    <div className="absolute bottom-[6px] inset-x-0 flex items-center justify-center gap-1.5 pointer-events-none">
+                      {HOME_BANNERS.map((b, idx) => (
+                        <span
+                          key={b.src}
+                          className={`h-[4px] rounded-full transition-all duration-300 ${
+                            idx === bannerIndex
+                              ? 'w-[12px] bg-white/95'
+                              : 'w-[4px] bg-white/45'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* First corner card above Lottery: Popular */}
+                  <button
+                    type="button"
+                    aria-label="Popular"
+                    onClick={() => {
+                      setHomeSection('popular');
+                      showToast(
+                        isBn ? 'পপুলার গেমস লোড হয়েছে' : 'Popular games'
+                      );
+                    }}
+                    className="absolute left-[3.24%] top-[10.39%] w-[32.96%] h-[6.65%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Lottery card (already active) */}
+                  <button
+                    type="button"
+                    aria-label="Lottery"
+                    onClick={() => setHomeSection('lottery')}
+                    className="absolute left-[40.28%] top-[10.39%] w-[26.39%] h-[6.65%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Win Go card hitbox */}
+                  <button
+                    type="button"
+                    aria-label="Open Win Go"
+                    onClick={() => {
+                      setWingoInitialTab('game');
+                      setScreen('wingo');
+                    }}
+                    className="absolute left-[3.43%] top-[28.80%] w-[93.15%] h-[5.18%] rounded-2xl bg-transparent cursor-pointer active:bg-white/20"
+                  />
+
+                  {/* Exact-size live rotating Winning information (syncs real user wins immediately!) */}
+                  <ExactWinningInfo
+                    topPercent="55.17%"
+                    heightPercent="13.83%"
+                    latestUserWin={latestUserWin}
+                  />
+
+                  {/* Exact-size daily-rotating Top 9 Earnings chart (keeps original crowns/podium) */}
+                  <ExactEarningsChart topOffsetPx={4044} parentHeightPx={5594} />
+                </div>
+              ) : (
+                <div className="relative w-full aspect-[1080/7085] bg-[#F7F7FF] select-none">
+                  <img
+                    src={HOME_POPULAR_IMG}
+                    alt="HGNICE Home Popular"
+                    draggable={false}
+                    className="block w-full h-full object-fill pointer-events-none select-none"
+                  />
+
+                  {/* Auto-rotating official HGNICE banner carousel (exact 1008x460 slot) */}
+                  <div
+                    className="absolute left-[3.33%] top-[0.25%] w-[93.33%] h-[6.49%] rounded-[12px] overflow-hidden shadow-[0_2px_10px_rgba(220,40,40,0.12)] cursor-pointer"
+                    onClick={() =>
+                      setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length)
+                    }
+                  >
+                    <div
+                      className="flex w-full h-full transition-transform duration-500 ease-out"
+                      style={{
+                        transform: `translateX(-${bannerIndex * 100}%)`,
+                      }}
+                    >
+                      {HOME_BANNERS.map((b) => (
+                        <img
+                          key={b.src}
+                          src={b.src}
+                          alt={b.alt}
+                          draggable={false}
+                          className="w-full h-full shrink-0 object-cover select-none"
+                        />
+                      ))}
+                    </div>
+                    <div className="absolute bottom-[6px] inset-x-0 flex items-center justify-center gap-1.5 pointer-events-none">
+                      {HOME_BANNERS.map((b, idx) => (
+                        <span
+                          key={b.src}
+                          className={`h-[4px] rounded-full transition-all duration-300 ${
+                            idx === bannerIndex
+                              ? 'w-[12px] bg-white/95'
+                              : 'w-[4px] bg-white/45'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Popular card (already active) */}
+                  <button
+                    type="button"
+                    aria-label="Popular"
+                    onClick={() => setHomeSection('popular')}
+                    className="absolute left-[3.24%] top-[8.20%] w-[32.96%] h-[5.25%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Lottery card -> switches back to Lottery view */}
+                  <button
+                    type="button"
+                    aria-label="Lottery"
+                    onClick={() => {
+                      setHomeSection('lottery');
+                      showToast(
+                        isBn ? 'লটারি সেকশনে ফিরে গেছেন' : 'Lottery games'
+                      );
+                    }}
+                    className="absolute left-[40.28%] top-[8.20%] w-[26.39%] h-[5.25%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Exact-size live rotating Winning information (syncs real user wins immediately!) */}
+                  <ExactWinningInfo
+                    topPercent="64.59%"
+                    heightPercent="10.92%"
+                    latestUserWin={latestUserWin}
+                  />
+
+                  {/* Exact-size daily-rotating Top 9 Earnings chart (keeps original crowns/podium) */}
+                  <ExactEarningsChart topOffsetPx={5534} parentHeightPx={7085} />
+                </div>
+              )}
+
+              {/* Bottom spacer so rank 9 sits cleanly above the fixed nav bar */}
+              <div aria-hidden="true" className="w-full aspect-[1080/220] bg-[#F7F7FF]" />
+            </div>
+
+            {/* Exact screenshot-extracted HGNICE bottom navigation bar */}
+            <HgniceBottomNav
+              active="home"
+              lang={lang}
+              positionClass="absolute inset-x-0 bottom-0"
+              onSelect={(t) => handleBottomNav(t, 'home')}
+            />
+          </div>
+        )}
+
+        {/* ACCOUNT PAGE — exact stitched screenshots + live overlays + fixed curved bottom nav */}
+        {screen === 'account' && (
+          <div className="relative w-full h-full bg-[#F7F7FF]">
+            <div
+              ref={accountScrollRef}
+              className="w-full h-full overflow-y-auto bg-[#F7F7FF]"
+            >
+              <div className="relative w-full aspect-[1080/3379] bg-[#F7F7FF] select-none">
+                <img
+                  src={ACCOUNT_SCROLL_IMG}
+                  alt="HGNICE Account"
+                  draggable={false}
+                  className="block w-full h-full object-fill pointer-events-none select-none"
+                />
+
+                {/* Seamless live Account header: unique nickname, VIP0 silver badge, unique UID pill */}
+                <div
+                  className="absolute left-[24.2%] top-[2.30%] w-[75.8%] h-[4.70%] flex flex-col justify-center gap-[7px] pl-[1.26%] pr-3"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, #FB6A67 0%, #FD7E77 48%, #FE988C 100%)',
+                  }}
+                >
+                  <div className="flex items-center gap-[5px] min-w-0">
+                    <span className="text-white font-normal text-[clamp(14px,4.1vw,16.5px)] leading-none tracking-[0.005em] truncate">
+                      {activeProfile.nickname}
+                    </span>
+                    {activeProfile.vipLevel === 0 ? (
+                      <img
+                        src={VIP0_BADGE_IMG}
+                        alt="VIP0"
+                        draggable={false}
+                        className="h-[clamp(23px,6.5vw,27px)] w-auto shrink-0 object-contain pointer-events-none select-none"
+                      />
+                    ) : activeProfile.vipLevel === 2 ? (
+                      <img
+                        src={VIP2_BADGE_IMG}
+                        alt="VIP2"
+                        draggable={false}
+                        className="h-[clamp(23px,6.5vw,27px)] w-auto shrink-0 object-contain pointer-events-none select-none"
+                      />
+                    ) : (
+                      <span className="shrink-0 inline-flex items-center h-[clamp(22px,6.2vw,25px)] px-2.5 rounded-full bg-gradient-to-r from-[#F9B256] to-[#E98A28] text-white text-[clamp(10.5px,2.9vw,12px)] font-bold shadow-sm">
+                        VIP{activeProfile.vipLevel}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Copy UID"
+                    onClick={handleCopyUid}
+                    className="w-fit h-[clamp(19px,5.4vw,22px)] px-[10px] rounded-full bg-[#FFAA57] text-white flex items-center gap-[6px] text-[clamp(11px,3.05vw,12.5px)] font-normal leading-none cursor-pointer active:opacity-85"
+                  >
+                    <span>UID</span>
+                    <span className="opacity-90">|</span>
+                    <span className="tabular-nums">{activeProfile.uid}</span>
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="w-[12px] h-[12px] shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                    >
+                      <rect x="5" y="5" width="8.5" height="8.5" rx="1.5" />
+                      <path d="M10.5 5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5H5" />
+                    </svg>
+                  </button>
+                </div>
+
+                {/* Live Last login timestamp seamlessly placed over cleaned screenshot coral gradient */}
+                <div
+                  aria-hidden="true"
+                  className="absolute left-[25.46%] top-[7.16%] w-[70%] h-[1.48%] flex items-center text-[clamp(10.5px,3.0vw,12.5px)] text-white/95 font-normal pointer-events-none"
+                >
+                  {isBn ? `সর্বশেষ লগইন: ${lastLogin}` : `Last login: ${lastLogin}`}
+                </div>
+
+                {/* Live balance + real screenshot-cropped Refresh arrows icon */}
+                <div className="absolute left-[6.0%] top-[14.08%] h-[1.95%] flex items-center gap-[10px]">
+                  <span className="text-[clamp(16px,4.6vw,20px)] font-bold text-[#1E2637] leading-none whitespace-nowrap tabular-nums">
+                    ৳{balance.toFixed(2)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Refresh balance"
+                    onClick={handleAccountRefresh}
+                    className="w-[clamp(16px,4.8vw,21px)] h-[clamp(12px,3.6vw,16px)] flex items-center justify-center cursor-pointer shrink-0 active:opacity-70"
+                  >
+                    <img
+                      src={ACCOUNT_REFRESH_IMG}
+                      alt=""
+                      draggable={false}
+                      className={`w-full h-full object-contain pointer-events-none select-none ${
+                        accountRefreshing ? 'animate-spin' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Wallet quick-action button hitbox */}
+                <button
+                  type="button"
+                  aria-label="Wallet"
+                  onClick={() => {
+                    setReturnScreen('account');
+                    setScreen('wallet');
+                  }}
+                  className="absolute left-[4.00%] top-[17.08%] w-[21.00%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Deposit quick-action button hitbox */}
+                <button
+                  type="button"
+                  aria-label="Deposit"
+                  onClick={() => openDepositFrom('account')}
+                  className="absolute left-[25.00%] top-[17.08%] w-[24.54%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Withdraw quick-action button hitbox */}
+                <button
+                  type="button"
+                  aria-label="Withdraw"
+                  onClick={() => openWithdrawFrom('account', 'main')}
+                  className="absolute left-[50.00%] top-[17.08%] w-[24.54%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* VIP quick-action button hitbox */}
+                <button
+                  type="button"
+                  aria-label="VIP"
+                  onClick={() =>
+                    showToast(
+                      isBn
+                        ? `আপনার লেভেল: VIP${activeProfile.vipLevel}`
+                        : `Current level: VIP${activeProfile.vipLevel}`
+                    )
+                  }
+                  className="absolute left-[74.54%] top-[17.08%] w-[21.46%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Game History card -> opens Win Go My history tab directly */}
+                <button
+                  type="button"
+                  aria-label="Game History"
+                  onClick={() => {
+                    setWingoInitialTab('my');
+                    setScreen('wingo');
+                  }}
+                  className="absolute left-[3.24%] top-[34.20%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Deposit History card -> opens Deposit page */}
+                <button
+                  type="button"
+                  aria-label="Deposit History"
+                  onClick={() => openDepositFrom('account')}
+                  className="absolute left-[3.24%] top-[41.80%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Withdraw History card -> opens Withdraw History directly */}
+                <button
+                  type="button"
+                  aria-label="Withdraw History"
+                  onClick={() => openWithdrawFrom('account', 'history')}
+                  className="absolute left-[51.25%] top-[41.80%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Notification row hitbox -> opens exact Notification / Information view */}
+                <button
+                  type="button"
+                  aria-label="Notification"
+                  onClick={() => setScreen('notification')}
+                  className="absolute left-[3.24%] top-[49.20%] w-[93.43%] h-[4.44%] bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Gifts row hitbox -> opens real interactive Gifts redemption page (71f40e72.jpg) */}
+                <button
+                  type="button"
+                  aria-label="Gifts"
+                  onClick={() => setScreen('gifts')}
+                  className="absolute left-[3.24%] top-[53.70%] w-[93.43%] h-[4.55%] bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Language value overlay (only swaps "English" -> "বাংলা" when Bengali active) */}
+                {lang === 'bn' && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute left-[73.52%] top-[68.87%] w-[13.61%] h-[1.81%] bg-white flex items-center justify-end text-[clamp(13px,3.6vw,15px)] text-[#4B5565] font-medium pointer-events-none"
+                  >
+                    বাংলা
+                  </div>
+                )}
+
+                {/* Language row hitbox */}
+                <button
+                  type="button"
+                  aria-label="Language"
+                  onClick={() => setScreen('language')}
+                  className="absolute left-[3.24%] top-[67.48%] w-[93.43%] h-[4.44%] bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Settings inside Service center */}
+                <button
+                  type="button"
+                  aria-label="Settings"
+                  onClick={() => setScreen('settings')}
+                  className="absolute left-[3.24%] top-[77.20%] w-[30.0%] h-[7.0%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Customer Service inside Service center */}
+                <button
+                  type="button"
+                  aria-label="Customer Service"
+                  onClick={handleSupportClick}
+                  className="absolute left-[3.24%] top-[84.50%] w-[30.0%] h-[7.0%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
+                {/* Log out button hitbox */}
+                <button
+                  type="button"
+                  aria-label="Log out"
+                  onClick={handleLogout}
+                  className="absolute left-[3.24%] top-[95.50%] w-[93.43%] h-[2.93%] rounded-full bg-transparent cursor-pointer active:bg-[#F95959]/10"
+                />
+              </div>
+
+              {/* Bottom spacer so Log out sits cleanly above the fixed nav bar */}
+              <div aria-hidden="true" className="w-full aspect-[1080/190] bg-[#F7F7FF]" />
+            </div>
+
+            {/* Exact HGNICE curved-arch solid white bottom navigation bar */}
+            <HgniceBottomNav
+              active="account"
+              lang={lang}
+              positionClass="absolute inset-x-0 bottom-0"
+              onSelect={(t) => handleBottomNav(t, 'account')}
+            />
+          </div>
+        )}
+
+        {/* WIN GO PAGE */}
+        {screen === 'wingo' && (
+          <WinGoView
+            lang={lang}
+            balance={balance}
+            initialTab={wingoInitialTab}
+            onBalanceChange={updateBalance}
+            onWinRecorded={handleWinRecorded}
+            onBetPlaced={handleBetPlaced}
+            onBack={() => setScreen('home')}
+            onOpenDeposit={() => openDepositFrom('wingo')}
+            onSupport={handleSupportClick}
+            onToast={showToast}
           />
-        </button>
-      </div>
+        )}
 
-      {/* 3-Second Dark Translucent Warning Toast */}
-      {toast && (
-        <div
-          role="alert"
-          aria-live="assertive"
-          className="fixed left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 z-50 w-[62%] max-w-[272px] rounded-[10px] bg-black/68 px-5 py-5 text-white flex flex-col items-center text-center pointer-events-none"
-        >
-          <svg
-            viewBox="0 0 12 32"
-            fill="none"
-            className="w-[8px] h-[22px] mb-2.5 shrink-0"
-            aria-hidden="true"
-          >
-            <rect x="4" y="1" width="4" height="19" rx="1.5" fill="white" />
-            <circle cx="6" cy="27.5" r="2.3" fill="white" />
-          </svg>
+        {/* DEPOSIT PAGE */}
+        {screen === 'deposit' && (
+          <DepositView
+            lang={lang}
+            balance={balance}
+            deposits={deposits}
+            onCreateDeposit={handleCreateDeposit}
+            onOpenCashier={(rec) => {
+              setCashierTarget(rec);
+              setScreen('cashier');
+            }}
+            onOpenSubmitReceipt={(rec) => {
+              setReceiptTarget(rec);
+              setScreen('receipt');
+            }}
+            onBack={() => setScreen(returnScreen)}
+            onToast={showToast}
+          />
+        )}
 
-          {toast.title && (
-            <p className="text-[15px] leading-[1.38] font-normal tracking-[0.01em]">
-              {toast.title}
-            </p>
+        {/* DEDICATED NAGAD / BKASH TRANSACTION CASHIER PAGE */}
+        {screen === 'cashier' && cashierTarget && (
+          <DepositCashierView
+            lang={lang}
+            record={cashierTarget}
+            onConfirmTrx={handleConfirmCashierTrx}
+            onBack={() => {
+              setCashierTarget(null);
+              setScreen('deposit');
+            }}
+            onToast={showToast}
+          />
+        )}
+
+        {/* WITHDRAW PAGE (Withdraw main + E-Wallet/USDT methods + Add form + Withdrawal history) */}
+        {screen === 'withdraw' && (
+          <WithdrawView
+            lang={lang}
+            balance={balance}
+            turnoverRequired={activeProfile.turnoverRequired}
+            methods={withdrawMethods}
+            withdrawals={withdrawals}
+            initialView={withdrawInitialView}
+            onAddMethod={handleAddWithdrawMethod}
+            onSubmitWithdraw={handleSubmitWithdraw}
+            onBack={() => setScreen(returnScreen)}
+            onToast={showToast}
+          />
+        )}
+
+        {/* DEPOSIT NOT RECEIVED / SUBMIT RECEIPT PAGE */}
+        {screen === 'receipt' && receiptTarget && (
+          <SubmitReceiptView
+            lang={lang}
+            record={receiptTarget}
+            onConfirm={handleConfirmReceipt}
+            onBack={() => setScreen('deposit')}
+            onToast={showToast}
+          />
+        )}
+
+        {/* GIFTS REDEMPTION PAGE (71f40e72.jpg) */}
+        {screen === 'gifts' && (
+          <GiftsView
+            lang={lang}
+            history={giftHistory}
+            claimedCodes={claimedCodes}
+            onRedeem={handleRedeemGift}
+            onBack={() => setScreen('account')}
+            onToast={showToast}
+          />
+        )}
+
+        {/* LANGUAGE PAGE */}
+        {screen === 'language' && (
+          <LanguageView
+            lang={lang}
+            onSelect={handleSelectLang}
+            onBack={() => setScreen('account')}
+          />
+        )}
+
+        {/* SETTINGS PAGE (Editable Nickname + Read-only UID/VIP) */}
+        {screen === 'settings' && (
+          <SettingsView
+            lang={lang}
+            uid={activeProfile.uid}
+            nickname={activeProfile.nickname}
+            vipLevel={activeProfile.vipLevel}
+            avatarSrc={`${BASE}assets/exact-avatars/av-girl.jpg`}
+            onSaveNickname={handleSaveNickname}
+            onCopyUid={handleCopyUid}
+            onBack={() => setScreen('account')}
+            onToast={showToast}
+          />
+        )}
+
+        {/* WALLET PAGE */}
+        {screen === 'wallet' && (
+          <WalletView
+            lang={lang}
+            balance={balance}
+            deposits={deposits}
+            withdrawals={withdrawals}
+            onOpenDeposit={() => openDepositFrom('wallet')}
+            onOpenWithdraw={(view) => openWithdrawFrom('wallet', view)}
+            onOpenLottery={() => {
+              setWingoInitialTab('game');
+              setScreen('wingo');
+            }}
+            onBack={() => setScreen(returnScreen === 'wallet' ? 'home' : returnScreen)}
+            onBottomNav={(t) => handleBottomNav(t, 'wallet')}
+            onToast={showToast}
+          />
+        )}
+
+        {/* AGENCY / PROMOTION PAGE (85aaa965.jpg / 59996033.jpg / e6f8a079.jpg) */}
+        {screen === 'promotion' && (
+          <PromotionView
+            lang={lang}
+            stats={referralStats}
+            onSupport={handleSupportClick}
+            onBottomNav={(t) => handleBottomNav(t, 'promotion')}
+            onToast={showToast}
+          />
+        )}
+
+        {/* NOTIFICATION / INFORMATION PAGE (6a6fca97.jpg & 9dc691c3.jpg) */}
+        {screen === 'notification' && (
+          <NotificationView
+            lang={lang}
+            notifications={notifications}
+            onDelete={handleDeleteNotification}
+            onBack={() => setScreen('account')}
+          />
+        )}
+
+        {/* PLATFORM NAME CHANGE ANNOUNCEMENT POPUP (3533bc9d.jpg) */}
+        {announcementOpen && screen === 'home' && (
+          <AnnouncementModal
+            lang={lang}
+            onConfirm={() => {
+              setAnnouncementOpen(false);
+              maybeShowBonusPopup(activeProfile.uid);
+            }}
+          />
+        )}
+
+        {/* EXTRA FIRST DEPOSIT BONUS POPUP (26c108af.jpg) */}
+        {!announcementOpen &&
+          firstDepModalOpen &&
+          (screen === 'home' ||
+            screen === 'account' ||
+            screen === 'wallet' ||
+            screen === 'promotion') && (
+            <FirstDepositBonusModal
+              lang={lang}
+              claimedTiers={claimedBonusTiers}
+              firstDepositAmount={activeProfile.firstDepositAmount}
+              onClaimTier={handleClaimBonusTier}
+              onDepositClick={() => openDepositFrom(screen)}
+              onActivityClick={() => setScreen('gifts')}
+              onClose={(dontShowFor24h) => {
+                if (dontShowFor24h) {
+                  dismissFirstDepositPopupToday(activeProfile.uid);
+                }
+                setFirstDepModalOpen(false);
+              }}
+            />
           )}
-          <p className="text-[15px] leading-[1.38] font-normal tracking-[0.01em]">
-            {toast.message}
-          </p>
-        </div>
-      )}
+
+        {/* Draggable original HGNICE support icon across all screens */}
+        <SupportButton
+          key={screen === 'login' ? 'support-login' : 'support-app'}
+          containerRef={frameRef}
+          initialClassName={
+            screen === 'login'
+              ? 'left-[82.54%] bottom-[12%]'
+              : 'right-2 bottom-[13%]'
+          }
+          sizeClassName="w-[14.5%] aspect-square max-w-[62px] max-h-[62px]"
+          onClick={handleSupportClick}
+        />
+
+        {/* Minimal transient feedback toast */}
+        {toast && (
+          <div
+            role="status"
+            className="pointer-events-none fixed md:absolute left-1/2 -translate-x-1/2 bottom-[112px] z-50 max-w-[88%] rounded-full bg-[#1E2637]/90 text-white text-[13px] font-medium px-4 py-2 text-center shadow-lg"
+          >
+            {toast}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
+export default App;
