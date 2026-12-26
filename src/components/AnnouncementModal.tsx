@@ -7,13 +7,13 @@ interface AnnouncementModalProps {
 }
 
 const BASE = import.meta.env.BASE_URL;
-const MEGAPHONE_PNG = `${BASE}assets/notif-megaphone.png`;
+const MEGAPHONE_COLOR = `${BASE}assets/popup-megaphone-color.png`;
 const RECHARGE_BONUS_IMG = `${BASE}assets/popup-recharge-bonus.jpg`;
 const USDT_BONUS_IMG = `${BASE}assets/popup-usdt-bonus.jpg`;
 
 /**
  * Exact 4-step startup announcement sequence matching user screenshots:
- * 1) Platform Name Change Announcement (b1c819c6.jpg)
+ * 1) Platform Name Change Announcement (b9f710ff.jpg)
  * 2) Official Imitation & VIP Gold Reward Announcement (013e7af6.jpg)
  * 3) Christmas Recharge Bonus 5% Poster (f4b2f3f7.jpg)
  * 4) Announcement USDT Bonus 2% Poster (c9148bb8.jpg + 79b0a822.jpg)
@@ -32,63 +32,53 @@ export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
   };
 
   return (
-    <div className="absolute inset-0 z-50 bg-black/55 flex items-center justify-center px-6">
-      <div className="w-full max-w-[336px] rounded-[12px] bg-white overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.28)] flex flex-col">
-        {/* Step 1: Platform Name Change Announcement */}
+    <div className="absolute inset-0 z-50 bg-black/50 flex items-center justify-center">
+      <div className="w-[82.6%] max-w-[356px] rounded-[12px] bg-white overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.28)] flex flex-col">
+        {/* Step 1: Platform Name Change Announcement — exact match to b9f710ff.jpg */}
         {step === 0 && (
-          <>
-            <div
-              className="h-[46px] px-3.5 flex items-center gap-2 text-white shrink-0"
-              style={{
-                background:
-                  'linear-gradient(90deg, #FA5F5E 0%, #FB7973 55%, #FF9387 100%)',
-              }}
-            >
+          <div className="flex flex-col" style={{ minHeight: 'clamp(420px, 54dvh, 476px)' }}>
+            <div className="h-[46px] pl-[1px] pr-3.5 flex items-center gap-[5px] text-white shrink-0 bg-[#FA6967]">
               <img
-                src={MEGAPHONE_PNG}
+                src={MEGAPHONE_COLOR}
                 alt=""
                 draggable={false}
-                className="w-[22px] h-[21px] object-contain brightness-0 invert shrink-0 pointer-events-none select-none"
+                className="w-[24px] h-[24px] object-contain shrink-0 pointer-events-none select-none"
               />
-              <span className="text-[16px] font-semibold truncate">
+              <span className="text-[17px] font-bold tracking-[0.005em] leading-none truncate">
                 Platform Name Change Announcem...
               </span>
             </div>
-            <div className="px-4 pt-4 pb-5 text-[13.5px] leading-[1.52] text-[#1E2637] space-y-3 min-h-[268px]">
+            <div className="flex-1 px-[18px] pt-[18px] pb-4 text-[14px] leading-[1.45] text-[#1A1A1A] font-normal space-y-[18px]">
               <p>Dear Valued Members,</p>
               <p>
                 We are pleased to inform you that, start 08 JUNE 2025, our
                 PLATFORM name has changed from:
               </p>
-              <div className="font-mono text-[13.5px] leading-[1.45]">
-                <div className="text-[#1E2637]">[HGZY]</div>
-                <div className="text-[#1E2637]">to</div>
+              <div className="font-mono text-[13.5px] leading-[1.35]">
+                <div className="text-[#1A1A1A]">[HGZY]</div>
+                <div className="text-[#1A1A1A]">to</div>
                 <div className="text-[#E02020] font-bold italic">[HGNICE]</div>
               </div>
-              <p>
+              <p className="leading-[1.48]">
                 We sincerely appreciate your attention and kind cooperation thank
-                you for your understanding, Sincerely{' '}
-                <span className="bg-[#FFE8C8] px-1 font-semibold text-[#1E2637]">
+                you for your understanding,
+                <br />
+                Sincerely{' '}
+                <span className="bg-[#FFE6BE] px-0.5 font-semibold text-[#1A1A1A]">
                   HGNICE&apos;S TEAM
                 </span>
               </p>
             </div>
-          </>
+          </div>
         )}
 
         {/* Step 2: Official Imitation Warning & VIP Gold Reward Announcement */}
         {step === 1 && (
-          <>
-            <div
-              className="h-[46px] px-3.5 flex items-center justify-center text-white shrink-0"
-              style={{
-                background:
-                  'linear-gradient(90deg, #FA5F5E 0%, #FB7973 55%, #FF9387 100%)',
-              }}
-            >
-              <span className="text-[17px] font-semibold">Announcement</span>
+          <div className="flex flex-col" style={{ minHeight: 'clamp(420px, 54dvh, 476px)' }}>
+            <div className="h-[46px] px-4 flex items-center justify-center text-white shrink-0 bg-[#FA6967]">
+              <span className="text-[17px] font-bold">Announcement</span>
             </div>
-            <div className="px-4 pt-4 pb-5 text-[13.5px] leading-[1.52] text-[#1E2637] space-y-3.5 min-h-[280px]">
+            <div className="flex-1 px-[18px] pt-[18px] pb-4 text-[13.5px] leading-[1.52] text-[#1A1A1A] space-y-3.5">
               <p>
                 <span className="underline">Dear Valuable Member</span> ,{' '}
                 <strong className="font-bold">
@@ -112,20 +102,14 @@ export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
                 <span className="text-[#3B3CE6] font-medium">HGNICE-VIP</span>
               </p>
             </div>
-          </>
+          </div>
         )}
 
         {/* Step 3: Recharge Bonus Poster */}
         {step === 2 && (
           <>
-            <div
-              className="h-[46px] px-3.5 flex items-center justify-center text-white shrink-0"
-              style={{
-                background:
-                  'linear-gradient(90deg, #FA5F5E 0%, #FB7973 55%, #FF9387 100%)',
-              }}
-            >
-              <span className="text-[17px] font-semibold">Recharge Bonus</span>
+            <div className="h-[46px] px-4 flex items-center justify-center text-white shrink-0 bg-[#FA6967]">
+              <span className="text-[17px] font-bold">Recharge Bonus</span>
             </div>
             <div className="p-2.5 bg-white">
               <img
@@ -141,14 +125,8 @@ export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
         {/* Step 4: Announcement USDT Bonus Poster */}
         {step === 3 && (
           <>
-            <div
-              className="h-[46px] px-3.5 flex items-center justify-center text-white shrink-0"
-              style={{
-                background:
-                  'linear-gradient(90deg, #FA5F5E 0%, #FB7973 55%, #FF9387 100%)',
-              }}
-            >
-              <span className="text-[16px] font-semibold">
+            <div className="h-[46px] px-4 flex items-center justify-center text-white shrink-0 bg-[#FA6967]">
+              <span className="text-[16px] font-bold">
                 ANNOUNCEMENT USDT BONUS
               </span>
             </div>
@@ -159,19 +137,19 @@ export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
                 draggable={false}
                 className="w-full h-auto rounded-[6px] object-contain select-none pointer-events-none"
               />
-              <p className="pt-2 text-[13px] font-medium text-[#1E2637]">
+              <p className="pt-2 text-[13px] font-medium text-[#1A1A1A]">
                 USDT BONUS
               </p>
             </div>
           </>
         )}
 
-        {/* Confirm Pill Button */}
-        <div className="px-7 pt-2 pb-5 shrink-0 bg-white">
+        {/* Confirm Pill Button — exact size, weight & spacing */}
+        <div className="px-[9%] pt-2 pb-[22px] shrink-0 bg-white">
           <button
             type="button"
             onClick={handleNext}
-            className="w-full h-[40px] rounded-full text-white text-[15.5px] font-semibold cursor-pointer active:opacity-90"
+            className="w-full h-[42px] rounded-full text-white text-[16px] font-bold tracking-[0.04em] cursor-pointer active:opacity-90"
             style={{
               background: 'linear-gradient(90deg, #FA5E5E 0%, #FF8E7C 100%)',
             }}

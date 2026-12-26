@@ -66,7 +66,7 @@ type Screen =
   | 'promotion'
   | 'notification'
   | 'vip';
-type HomeSection = 'lottery' | 'popular' | 'slots';
+type HomeSection = 'lottery' | 'popular' | 'slots' | 'sports' | 'casino' | 'rummy';
 
 interface StoredUser {
   countryCode: string;
@@ -124,6 +124,9 @@ const HOME_HEADER_IMG = `${BASE}assets/hgnice-home-header.jpg`;
 const HOME_LOTTERY_IMG = `${BASE}assets/hgnice-home-lottery-scroll.jpg`;
 const HOME_POPULAR_IMG = `${BASE}assets/hgnice-home-popular-scroll.jpg`;
 const HOME_SLOTS_GRID_IMG = `${BASE}assets/home-slots-grid.jpg`;
+const HOME_SPORTS_GRID_IMG = `${BASE}assets/home-sports-grid.jpg`;
+const HOME_CASINO_GRID_IMG = `${BASE}assets/home-casino-grid.jpg`;
+const HOME_RUMMY_GRID_IMG = `${BASE}assets/home-rummy-grid.jpg`;
 const HOME_BANNERS = [
   {
     src: `${BASE}assets/banner-platform.jpg`,
@@ -1881,6 +1884,30 @@ export function App() {
                     className="absolute left-[69.4%] top-[10.39%] w-[27.3%] h-[6.65%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
+                  {/* Sports (ball icon) -> CMD / Saba / ARBET Sports */}
+                  <button
+                    type="button"
+                    aria-label="Sports"
+                    onClick={() => setHomeSection('sports')}
+                    className="absolute left-[3.2%] top-[17.82%] w-[31.6%] h-[6.11%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Casino (girl icon) -> DG / EVO / Sexy Casino */}
+                  <button
+                    type="button"
+                    aria-label="Casino"
+                    onClick={() => setHomeSection('casino')}
+                    className="absolute left-[34.8%] top-[17.82%] w-[31.2%] h-[6.11%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Rummy / PVC (single card right after Casino) -> 365 Rummy */}
+                  <button
+                    type="button"
+                    aria-label="Rummy"
+                    onClick={() => setHomeSection('rummy')}
+                    className="absolute left-[66.0%] top-[17.82%] w-[30.8%] h-[6.11%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
                   {/* Win Go card hitbox */}
                   <button
                     type="button"
@@ -1902,7 +1929,10 @@ export function App() {
                   {/* Exact-size daily-rotating Top 9 Earnings chart (keeps original crowns/podium) */}
                   <ExactEarningsChart topOffsetPx={4044} parentHeightPx={5594} />
                 </div>
-              ) : homeSection === 'slots' ? (
+              ) : homeSection === 'slots' ||
+                homeSection === 'sports' ||
+                homeSection === 'casino' ||
+                homeSection === 'rummy' ? (
                 <div className="w-full bg-[#F7F7FF] select-none">
                   {/* Top shared banner + category selector slice from exact Lottery screenshot */}
                   <div className="relative w-full aspect-[1080/1618] overflow-hidden bg-[#F7F7FF]">
@@ -1973,37 +2003,125 @@ export function App() {
                       onClick={() => setHomeSection('slots')}
                       className="absolute left-[69.4%] top-[35.91%] w-[27.3%] h-[22.99%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
                     />
-                  </div>
 
-                  {/* | Slots heading */}
-                  <div className="px-3.5 pt-2 pb-2.5 flex items-center gap-2 bg-[#F7F7FF]">
-                    <span
-                      aria-hidden="true"
-                      className="w-[3.5px] h-[16px] rounded-full bg-[#FA6160]"
+                    {/* Sports hitbox (ball icon) */}
+                    <button
+                      type="button"
+                      aria-label="Sports"
+                      onClick={() => setHomeSection('sports')}
+                      className="absolute left-[3.2%] top-[61.62%] w-[31.6%] h-[21.14%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                     />
-                    <span className="text-[16px] font-bold text-[#1E2637] leading-none">
-                      Slots
-                    </span>
-                  </div>
 
-                  {/* Exact cropped 9-card Slots grid (JILI, JDB, CQ9, Evolution, INOUT, BGAMING, TURBO GAMES, G9, M GAME) */}
-                  <div
-                    className="w-full bg-[#F7F7FF] cursor-pointer"
-                    onClick={() =>
-                      showToast(
-                        isBn
-                          ? 'গেমটি শীঘ্রই চালু হবে, Win Go খেলুন!'
-                          : 'Coming soon — try Win Go!'
-                      )
-                    }
-                  >
-                    <img
-                      src={HOME_SLOTS_GRID_IMG}
-                      alt="Slots Games"
-                      draggable={false}
-                      className="block w-full h-auto pointer-events-none select-none"
+                    {/* Casino hitbox (girl icon) */}
+                    <button
+                      type="button"
+                      aria-label="Casino"
+                      onClick={() => setHomeSection('casino')}
+                      className="absolute left-[34.8%] top-[61.62%] w-[31.2%] h-[21.14%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    />
+
+                    {/* Rummy / PVC hitbox (single card right after Casino) */}
+                    <button
+                      type="button"
+                      aria-label="Rummy"
+                      onClick={() => setHomeSection('rummy')}
+                      className="absolute left-[66.0%] top-[61.62%] w-[30.8%] h-[21.14%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                     />
                   </div>
+
+                  {homeSection === 'slots' && (
+                    <>
+                      {/* | Slots heading */}
+                      <div className="px-3.5 pt-2 pb-2.5 flex items-center gap-2 bg-[#F7F7FF]">
+                        <span
+                          aria-hidden="true"
+                          className="w-[3.5px] h-[16px] rounded-full bg-[#FA6160]"
+                        />
+                        <span className="text-[16px] font-bold text-[#1E2637] leading-none">
+                          Slots
+                        </span>
+                      </div>
+
+                      {/* Exact cropped 9-card Slots grid */}
+                      <div
+                        className="w-full bg-[#F7F7FF] cursor-pointer"
+                        onClick={() =>
+                          showToast(
+                            isBn
+                              ? 'গেমটি শীঘ্রই চালু হবে, Win Go খেলুন!'
+                              : 'Coming soon — try Win Go!'
+                          )
+                        }
+                      >
+                        <img
+                          src={HOME_SLOTS_GRID_IMG}
+                          alt="Slots Games"
+                          draggable={false}
+                          className="block w-full h-auto pointer-events-none select-none"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {homeSection === 'sports' && (
+                    <div
+                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
+                      onClick={() =>
+                        showToast(
+                          isBn
+                            ? 'স্পোর্টস গেম শীঘ্রই চালু হবে!'
+                            : 'Sports games coming soon!'
+                        )
+                      }
+                    >
+                      <img
+                        src={HOME_SPORTS_GRID_IMG}
+                        alt="Sports Games"
+                        draggable={false}
+                        className="block w-full h-auto pointer-events-none select-none"
+                      />
+                    </div>
+                  )}
+
+                  {homeSection === 'casino' && (
+                    <div
+                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
+                      onClick={() =>
+                        showToast(
+                          isBn
+                            ? 'ক্যাসিনো গেম শীঘ্রই চালু হবে!'
+                            : 'Casino games coming soon!'
+                        )
+                      }
+                    >
+                      <img
+                        src={HOME_CASINO_GRID_IMG}
+                        alt="Casino Games"
+                        draggable={false}
+                        className="block w-full h-auto pointer-events-none select-none"
+                      />
+                    </div>
+                  )}
+
+                  {homeSection === 'rummy' && (
+                    <div
+                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
+                      onClick={() =>
+                        showToast(
+                          isBn
+                            ? 'রামি গেম শীঘ্রই চালু হবে!'
+                            : 'Rummy game coming soon!'
+                        )
+                      }
+                    >
+                      <img
+                        src={HOME_RUMMY_GRID_IMG}
+                        alt="PVC Rummy Game"
+                        draggable={false}
+                        className="block w-full h-auto pointer-events-none select-none"
+                      />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="relative w-full aspect-[1080/7085] bg-[#F7F7FF] select-none">
@@ -2078,6 +2196,30 @@ export function App() {
                     aria-label="Slots"
                     onClick={() => setHomeSection('slots')}
                     className="absolute left-[69.4%] top-[8.20%] w-[27.3%] h-[5.25%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Sports (ball icon) -> CMD / Saba / ARBET Sports */}
+                  <button
+                    type="button"
+                    aria-label="Sports"
+                    onClick={() => setHomeSection('sports')}
+                    className="absolute left-[3.2%] top-[14.07%] w-[31.6%] h-[4.83%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Casino (girl icon) -> DG / EVO / Sexy Casino */}
+                  <button
+                    type="button"
+                    aria-label="Casino"
+                    onClick={() => setHomeSection('casino')}
+                    className="absolute left-[34.8%] top-[14.07%] w-[31.2%] h-[4.83%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Rummy / PVC (single card right after Casino) -> 365 Rummy */}
+                  <button
+                    type="button"
+                    aria-label="Rummy"
+                    onClick={() => setHomeSection('rummy')}
+                    className="absolute left-[66.0%] top-[14.07%] w-[30.8%] h-[4.83%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
                   {/* Exact-size live rotating Winning information (syncs real user wins immediately!) */}

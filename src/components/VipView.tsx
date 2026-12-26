@@ -114,6 +114,7 @@ export const VipView: React.FC<VipViewProps> = ({
 
   const selectedTier = VIP_TIERS[selectedIdx];
   const myActiveTier = vipLevel > 0 ? getVipTier(vipLevel) : null;
+  const benefitDisplayTier = myActiveTier ?? selectedTier;
 
   useEffect(() => {
     const el = cardRefs.current[initialIdx];
@@ -158,8 +159,7 @@ export const VipView: React.FC<VipViewProps> = ({
   const isSelectedUnlocked = vipLevel >= selectedTier.level;
   const isMyLevelUpClaimed =
     myActiveTier !== null && claimedLevelUps.includes(myActiveTier.level);
-  const isMyMonthlyClaimed =
-    myActiveTier !== null && claimedThisMonth.includes(myActiveTier.level);
+  const isSelectedMonthlyClaimed = claimedThisMonth.includes(selectedTier.level);
 
   const openRulesTab = () => {
     setBottomTab('rules');
@@ -168,7 +168,7 @@ export const VipView: React.FC<VipViewProps> = ({
 
   return (
     <div className="relative w-full h-full flex flex-col bg-[#F7F8FF] overflow-hidden">
-      {/* Sticky Coral Top Bar */}
+      {/* Top Bar */}
       <div
         className="relative h-[48px] shrink-0 flex items-center justify-between px-3 text-white"
         style={{
@@ -223,7 +223,7 @@ export const VipView: React.FC<VipViewProps> = ({
               {exp.toLocaleString('en-US')} EXP
             </div>
             <div className="mt-1 text-[12px] text-[#7A8499]">
-              {isBn ? 'আমার অভিজ্ঞতা (EXP)' : 'My experience'}
+              {isBn ? 'আমার অভিজ্ঞতা' : 'My experience'}
             </div>
           </div>
           <div className="bg-white rounded-[8px] py-3 px-2 text-center shadow-[0_3px_12px_rgba(30,38,55,0.06)]">
@@ -241,12 +241,10 @@ export const VipView: React.FC<VipViewProps> = ({
 
         {/* Settlement Notice */}
         <div className="mx-3 mt-2.5 py-2 px-3 rounded-[6px] bg-white border border-[#EFEFF6] text-center text-[11.5px] text-[#7A8499]">
-          {isBn
-            ? 'প্রতি মাসের ১ তারিখ রাত ২:০০ টায় VIP লেভেল পুরস্কার প্রদান করা হয়'
-            : 'VIP level rewards are settled at 2:00 am on the 1st of every month'}
+          VIP level rewards are settled at 2:00 am on the 1st of every month
         </div>
 
-        {/* Horizontal VIP1–VIP10 Carousel */}
+        {/* Horizontal VIP1–VIP10 Carousel — EXACT REAL SCREENSHOT CARD IMAGES */}
         <div
           ref={carouselRef}
           onScroll={handleCarouselScroll}
@@ -270,102 +268,92 @@ export const VipView: React.FC<VipViewProps> = ({
                   cardRefs.current[idx] = el;
                 }}
                 onClick={() => scrollToTier(idx)}
-                className={`relative w-[86%] shrink-0 snap-center rounded-[10px] overflow-hidden px-3.5 pt-3 pb-3 text-white cursor-pointer transition-transform duration-200 select-none ${
-                  isSelected ? 'scale-100 shadow-[0_6px_16px_rgba(30,38,55,0.16)]' : 'scale-[0.97] opacity-90'
+                className={`relative w-[86%] aspect-[336/184] shrink-0 snap-center rounded-[10px] overflow-hidden text-white cursor-pointer transition-transform duration-200 select-none ${
+                  isSelected
+                    ? 'scale-100 shadow-[0_6px_16px_rgba(30,38,55,0.16)]'
+                    : 'scale-[0.97] opacity-95'
                 }`}
-                style={{
-                  background: tier.cardGradient,
-                  minHeight: '154px',
-                }}
               >
-                {/* Diagonal sheen */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-10 -right-4 w-[140px] h-[220px] rotate-[24deg] bg-white/10"
+                {/* Exact original VIP card artwork (crown, VIPn text, diagonal sheen, seamless 3D emblem) */}
+                <img
+                  src={tier.cardImageSrc}
+                  alt={`VIP${tier.level}`}
+                  draggable={false}
+                  className="block w-full h-full object-fill pointer-events-none select-none"
                 />
 
-                {/* Top row: Crown + VIPn + Status + Right Emblem */}
-                <div className="relative z-10 flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="w-[20px] h-[20px] rounded-[4px] bg-white/25 flex items-center justify-center">
-                        <Crown size={13} className="text-white fill-white/80" />
+                {/* Live status right beside the real baked-in VIPn title */}
+                <div
+                  className={`absolute top-[7.5%] flex items-center gap-1 text-[10.5px] font-medium whitespace-nowrap ${
+                    tier.level === 10 ? 'left-[40.5%]' : 'left-[35.5%]'
+                  }`}
+                >
+                  {achieved ? (
+                    <>
+                      <span className="w-[13px] h-[13px] rounded-full bg-[#24C16B] flex items-center justify-center shrink-0">
+                        <Check size={8.5} strokeWidth={3.2} className="text-white" />
                       </span>
-                      <span className="text-[22px] font-bold italic leading-none tracking-[0.01em] drop-shadow-[0_1px_2px_rgba(0,0,0,0.16)]">
-                        VIP{tier.level}
+                      <span className="text-white/95 drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">
+                        Achieved
                       </span>
-                      {achieved ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-white/95 ml-1">
-                          <span className="w-[14px] h-[14px] rounded-full bg-[#24C16B] flex items-center justify-center">
-                            <Check size={9} strokeWidth={3} className="text-white" />
-                          </span>
-                          {isBn ? 'অর্জিত' : 'Achieved'}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-white/90 ml-1">
-                          <Lock size={11} strokeWidth={2.4} />
-                          {isBn ? 'এখনও খোলেনি' : 'Not open yet'}
-                        </span>
-                      )}
-                    </div>
-
-                    {achieved ? (
-                      <div className="mt-1.5 text-[11.5px] leading-[1.3] text-white/95">
-                        {isBn
-                          ? `প্রিয় VIP${tier.level} সদস্য`
-                          : `Dear VIP${tier.level} customer`}
-                      </div>
-                    ) : (
-                      <div className="mt-1.5 text-[11px] leading-[1.35] text-white/95 max-w-[175px]">
-                        {isBn
-                          ? `VIP${tier.level} আপগ্রেড করতে আরও ${remainingExp.toLocaleString('en-US')} EXP প্রয়োজন`
-                          : `Upgrading VIP${tier.level} requires ${remainingExp.toLocaleString('en-US')}EXP`}
-                      </div>
-                    )}
-
-                    {!achieved && (
-                      <span className="mt-2 inline-block px-2 py-[2px] rounded-[3px] border border-white/55 bg-white/10 text-[10.5px] font-medium">
-                        {isBn ? 'বেট ৳1=1EXP' : 'Bet ৳1=1EXP'}
+                    </>
+                  ) : (
+                    <>
+                      <span className="w-[13px] h-[13px] rounded-full bg-[#E85454] flex items-center justify-center shrink-0">
+                        <Lock size={8} strokeWidth={2.6} className="text-white" />
                       </span>
-                    )}
-                  </div>
-
-                  {/* Cropped Real 3D VIP Emblem */}
-                  <img
-                    src={tier.emblemSrc}
-                    alt={`VIP${tier.level} emblem`}
-                    draggable={false}
-                    className="w-[74px] h-[74px] object-contain shrink-0 pointer-events-none select-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)] -mt-1 -mr-1"
-                  />
+                      <span className="text-white/95 drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">
+                        Not open yet
+                      </span>
+                    </>
+                  )}
                 </div>
 
-                {/* Bottom Progress / Maintenance section */}
-                <div className="relative z-10 mt-2.5">
+                {/* Live subtext */}
+                <div className="absolute left-[3.8%] top-[24%] max-w-[60%]">
                   {achieved ? (
-                    tier.level === 1 && vipLevel >= 1 ? (
-                      <div className="pt-2 text-[11.5px] font-medium text-white/95">
+                    <span className="inline-block px-1.5 py-[1px] rounded-[3px] bg-white/15 text-[10.5px] text-white/95 leading-tight">
+                      Dear VIP{tier.level} customer
+                    </span>
+                  ) : (
+                    <div className="text-[11px] leading-[1.32] text-white/95 font-normal">
+                      Upgrading VIP{tier.level} requires{' '}
+                      <span className="font-medium tabular-nums">
+                        {remainingExp.toLocaleString('en-US')}EXP
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Bet ৳1=1EXP tag on locked cards */}
+                {!achieved && (
+                  <div className="absolute left-[3.8%] top-[51%] px-1.5 py-[1.5px] rounded-[3px] border border-white/55 bg-white/10 text-[10px] font-medium leading-none">
+                    Bet ৳1=1EXP
+                  </div>
+                )}
+
+                {/* Bottom live progress / maintenance bar */}
+                <div className="absolute inset-x-[3.8%] bottom-[4.5%]">
+                  {achieved ? (
+                    tier.level === 1 ? (
+                      <div className="pb-2 text-[11.5px] font-medium text-white/95">
                         {claimedLevelUps.includes(tier.level)
-                          ? isBn
-                            ? `VIP${tier.level} লেভেল আপ বোনাস নেওয়া হয়েছে`
-                            : `Received VIP level up bonus${tier.level}`
-                          : isBn
-                          ? `VIP${tier.level} লেভেল আপ বোনাস সংগ্রহ করুন!`
-                          : `VIP${tier.level} level up bonus ready to claim!`}
+                          ? `Received VIP level up bonus${tier.level}`
+                          : `VIP${tier.level} level up bonus ready`}
                       </div>
                     ) : (
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[10.5px] text-white/95 tabular-nums">
-                          <span>
-                            {isBn ? 'লেভেল রক্ষণাবেক্ষণ' : 'Level maintenance'}{' '}
-                            {Math.min(exp, tier.maintenanceExp).toLocaleString('en-US')}/
-                            {tier.maintenanceExp.toLocaleString('en-US')}
-                          </span>
-                          <span>
-                            {maintPct}% {isBn ? 'সম্পন্ন' : 'Completed'}
+                      <div className="space-y-[3px]">
+                        <div className="flex items-center justify-between text-[10px] text-white/95 tabular-nums leading-none">
+                          <span>Level maintenance</span>
+                          <span>{maintPct}% Completed</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[9.5px] text-white/95 tabular-nums leading-none">
+                          <span className="px-1.5 py-[1.5px] rounded-full bg-black/20">
+                            {Math.min(exp, tier.maintenanceExp)}/{tier.maintenanceExp}
                           </span>
                         </div>
                         <div
-                          className="h-[6px] w-full rounded-full overflow-hidden"
+                          className="h-[5.5px] w-full rounded-full overflow-hidden"
                           style={{ background: tier.progressTrack }}
                         >
                           <div
@@ -376,20 +364,18 @@ export const VipView: React.FC<VipViewProps> = ({
                             }}
                           />
                         </div>
-                        <div className="text-[10px] text-white/90 leading-tight">
-                          {isBn
-                            ? `অসম্পূর্ণ থাকলে সিস্টেম কর্তৃক [${tier.deductExp.toLocaleString('en-US')}EXP] কাটা হবে`
-                            : `Incomplete will be deducted by the system [${tier.deductExp.toLocaleString('en-US')}EXP]`}
+                        <div className="text-[9.5px] text-white/90 leading-tight">
+                          Incomplete will be deducted by the system [{tier.deductExp}EXP]
                         </div>
                       </div>
                     )
                   ) : (
-                    <div className="space-y-1">
-                      <div className="flex justify-end text-[10.5px] text-white/90 font-medium">
+                    <div className="space-y-[3px]">
+                      <div className="flex justify-end text-[10px] text-white/95 font-medium leading-none">
                         VIP{tier.level}
                       </div>
                       <div
-                        className="h-[7px] w-full rounded-full overflow-hidden"
+                        className="h-[6.5px] w-full rounded-full overflow-hidden"
                         style={{ background: tier.progressTrack }}
                       >
                         <div
@@ -400,13 +386,12 @@ export const VipView: React.FC<VipViewProps> = ({
                           }}
                         />
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[10px] text-white/95 tabular-nums">
-                        <span className="px-1.5 py-[1px] rounded-full bg-black/20 font-medium shrink-0">
-                          {exp.toLocaleString('en-US')}/{tier.expRequired.toLocaleString('en-US')}
+                      <div className="flex items-center justify-between gap-2 text-[9.5px] text-white/95 tabular-nums leading-tight">
+                        <span className="px-1.5 py-[1.5px] rounded-full bg-black/20 font-medium shrink-0">
+                          {exp}/{tier.expRequired}
                         </span>
                         <span className="text-right leading-tight">
-                          {tier.expRequired.toLocaleString('en-US')}{' '}
-                          {isBn ? 'EXP হলে আপগ্রেড' : 'EXP can be leveled up'}
+                          {tier.expRequired} EXP can be leveled up
                         </span>
                       </div>
                     </div>
@@ -417,45 +402,12 @@ export const VipView: React.FC<VipViewProps> = ({
           })}
         </div>
 
-        {/* Tier quick-dot indicator */}
-        <div className="mt-2 px-4 flex items-center justify-center gap-1.5">
-          {VIP_TIERS.map((tier, idx) => (
-            <button
-              key={tier.level}
-              type="button"
-              aria-label={`VIP${tier.level}`}
-              onClick={() => scrollToTier(idx)}
-              className={`h-[5px] rounded-full transition-all cursor-pointer ${
-                idx === selectedIdx
-                  ? 'w-4 bg-[#F95959]'
-                  : vipLevel >= tier.level
-                  ? 'w-[5px] bg-[#F5A84E]'
-                  : 'w-[5px] bg-[#D0D5DF]'
-              }`}
-            />
-          ))}
-        </div>
-
-        {/* Selected Tier Benefits Level Card */}
+        {/* Selected Tier Benefits level Card */}
         <div className="mx-3 mt-3 bg-white rounded-[10px] px-3.5 py-3 shadow-[0_1px_8px_rgba(30,38,55,0.04)]">
-          <div className="flex items-center justify-between pb-2.5 border-b border-[#F2F3F8]">
-            <div className="flex items-center gap-2">
-              <Gem size={18} className="text-[#F95959] fill-[#FFE4E4]" />
-              <span className="text-[15px] font-semibold text-[#1E2637]">
-                {isBn
-                  ? `VIP${selectedTier.level} সুবিধা লেভেল`
-                  : `VIP${selectedTier.level} Benefits level`}
-              </span>
-            </div>
-            <span
-              className="px-2 py-[2px] rounded-full text-[10.5px] font-semibold text-white"
-              style={{ background: selectedTier.badgeGradient }}
-            >
-              {isSelectedUnlocked
-                ? isBn
-                  ? 'আনলকড'
-                  : 'Unlocked'
-                : `${selectedTier.expRequired.toLocaleString('en-US')} EXP`}
+          <div className="flex items-center gap-2 pb-2.5 border-b border-[#F2F3F8]">
+            <Gem size={18} className="text-[#F95959] fill-[#FFE4E4]" />
+            <span className="text-[15px] font-semibold text-[#1E2637]">
+              VIP{selectedTier.level} Benefits level
             </span>
           </div>
 
@@ -471,12 +423,10 @@ export const VipView: React.FC<VipViewProps> = ({
                 />
                 <div className="min-w-0">
                   <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                    {isBn ? 'লেভেল আপ পুরস্কার' : 'Level up rewards'}
+                    Level up rewards
                   </div>
                   <div className="text-[11px] text-[#8A92A6] leading-tight">
-                    {isBn
-                      ? 'প্রতিটি অ্যাকাউন্ট ১ বার নিতে পারবে'
-                      : 'Each account can only receive 1 time'}
+                    Each account can only receive 1 time
                   </div>
                 </div>
               </div>
@@ -492,7 +442,7 @@ export const VipView: React.FC<VipViewProps> = ({
               </div>
             </div>
 
-            {/* 2. Monthly reward */}
+            {/* 2. Monthly reward (includes one-tap Claim button when unlocked) */}
             <div className="py-2.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
@@ -503,13 +453,25 @@ export const VipView: React.FC<VipViewProps> = ({
                 />
                 <div className="min-w-0">
                   <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                    {isBn ? 'মাসিক পুরস্কার (স্যালারি)' : 'Monthly reward'}
+                    Monthly reward
                   </div>
                   <div className="text-[11px] text-[#8A92A6] leading-tight">
-                    {isBn
-                      ? 'প্রতি মাসে ১ বার সংগ্রহ করা যাবে'
-                      : 'Each account can only receive 1 time per month'}
+                    Each account can only receive 1 time per month
                   </div>
+                  {isSelectedUnlocked && (
+                    <button
+                      type="button"
+                      disabled={isSelectedMonthlyClaimed}
+                      onClick={() => onClaimMonthly(selectedTier)}
+                      className={`mt-1 h-[21px] px-2.5 rounded-full text-[10.5px] font-semibold transition-all ${
+                        isSelectedMonthlyClaimed
+                          ? 'bg-[#CBD1DC] text-white cursor-default'
+                          : 'bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white cursor-pointer active:opacity-85'
+                      }`}
+                    >
+                      {isSelectedMonthlyClaimed ? 'Received' : 'Claim monthly'}
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="flex flex-col gap-1 shrink-0 min-w-[74px]">
@@ -524,7 +486,7 @@ export const VipView: React.FC<VipViewProps> = ({
               </div>
             </div>
 
-            {/* 3. Deposit Reward (shown for VIP2–VIP10 matching screenshots) */}
+            {/* 3. Deposit Reward (shown for VIP2–VIP10 matching exact screenshots) */}
             {selectedTier.depositRewardPct > 0 && (
               <div className="py-2.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -536,10 +498,10 @@ export const VipView: React.FC<VipViewProps> = ({
                   />
                   <div className="min-w-0">
                     <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                      {isBn ? 'ডিপোজিট বোনাস' : 'Deposit Reward'}
+                      Deposit Reward
                     </div>
                     <div className="text-[11px] text-[#8A92A6] leading-tight">
-                      {isBn ? 'প্রতিটি ডিপোজিটে পুরস্কার পান' : 'Get rewards every deposit'}
+                      Get rewards every deposit
                     </div>
                   </div>
                 </div>
@@ -561,12 +523,10 @@ export const VipView: React.FC<VipViewProps> = ({
                 />
                 <div className="min-w-0">
                   <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                    {isBn ? 'সেফ (Safe)' : 'Safe'}
+                    Safe
                   </div>
                   <div className="text-[11px] text-[#8A92A6] leading-tight">
-                    {isBn
-                      ? 'সেফ-এর অতিরিক্ত আয় বাড়ান'
-                      : 'Increase the extra income of the safe'}
+                    Increase the extra income of the safe
                   </div>
                 </div>
               </div>
@@ -589,10 +549,10 @@ export const VipView: React.FC<VipViewProps> = ({
                 />
                 <div className="min-w-0">
                   <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                    {isBn ? 'রিবেট রেট' : 'Rebate rate'}
+                    Rebate rate
                   </div>
                   <div className="text-[11px] text-[#8A92A6] leading-tight">
-                    {isBn ? 'রিবেট থেকে আয় বাড়ান' : 'Increase income of rebate'}
+                    Increase income of rebate
                   </div>
                 </div>
               </div>
@@ -604,22 +564,17 @@ export const VipView: React.FC<VipViewProps> = ({
           </div>
         </div>
 
-        {/* My Benefits 2x2 Grid (Real cropped artwork + live dynamic badges + real Claim buttons) */}
+        {/* My benefits — EXACT screenshot 2×2 grid matching VIP1 vs VIP2–VIP10 */}
         <div className="mx-3 mt-3 bg-white rounded-[10px] px-3 py-3 shadow-[0_1px_8px_rgba(30,38,55,0.04)]">
-          <div className="flex items-center justify-between pb-2.5">
-            <div className="flex items-center gap-2">
-              <Crown size={18} className="text-[#F95959] fill-[#F95959]" />
-              <span className="text-[15px] font-semibold text-[#1E2637]">
-                {isBn ? 'আমার সুবিধা' : 'My benefits'}
-              </span>
-            </div>
-            <span className="text-[11.5px] text-[#8A92A6] font-medium">
-              {vipLevel > 0 ? `VIP${vipLevel}` : isBn ? 'VIP0 (লকড)' : 'VIP0 (Locked)'}
+          <div className="flex items-center gap-2 pb-2.5">
+            <Crown size={18} className="text-[#F95959] fill-[#F95959]" />
+            <span className="text-[15px] font-semibold text-[#1E2637]">
+              My benefits
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
-            {/* Card 1: Level up rewards */}
+            {/* Level up rewards */}
             <div className="flex flex-col">
               <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
                 <div className="relative aspect-[197/108] w-full overflow-hidden">
@@ -629,25 +584,22 @@ export const VipView: React.FC<VipViewProps> = ({
                     draggable={false}
                     className="w-full h-full object-cover pointer-events-none select-none"
                   />
-                  {/* Live dynamic value bar replacing baked-in numbers */}
-                  <div className="absolute inset-x-0 bottom-0 h-[24px] px-1.5 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/80 to-[#87503C]/90 flex items-center justify-between text-white text-[10.5px] font-semibold tabular-nums">
+                  <div className="absolute inset-x-0 bottom-0 h-[23px] px-1.5 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/82 to-[#87503C]/90 flex items-center justify-between text-white text-[10.5px] font-semibold tabular-nums">
                     <span className="flex items-center gap-1">
                       <Wallet size={10} className="text-[#FFD966]" />
-                      {(myActiveTier ?? VIP_TIERS[0]).levelUpBonus.toLocaleString('en-US')}
+                      {benefitDisplayTier.levelUpBonus.toLocaleString('en-US')}
                     </span>
                     <span className="flex items-center gap-0.5 text-[#FFE066]">
-                      ● {(myActiveTier ?? VIP_TIERS[0]).levelUpCoin}
+                      ● {benefitDisplayTier.levelUpCoin}
                     </span>
                   </div>
                 </div>
                 <div className="p-2">
                   <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
-                    {isBn ? 'লেভেল আপ পুরস্কার' : 'Level up rewards'}
+                    Level up rewards
                   </div>
                   <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
-                    {isBn
-                      ? 'প্রতিটি অ্যাকাউন্ট ১ বার নিতে পারবে'
-                      : 'Each account can only receive 1 time'}
+                    Each account can only receive 1 time
                   </div>
                 </div>
               </div>
@@ -664,75 +616,42 @@ export const VipView: React.FC<VipViewProps> = ({
                 }`}
               >
                 {!myActiveTier
-                  ? isBn
-                    ? 'VIP1 লকড'
-                    : 'Locked'
+                  ? 'Locked'
                   : isMyLevelUpClaimed
-                  ? isBn
-                    ? 'নেওয়া হয়েছে'
-                    : 'Received'
-                  : isBn
-                  ? 'সংগ্রহ করুন'
+                  ? 'Received'
                   : 'Receive'}
               </button>
             </div>
 
-            {/* Card 2: Monthly reward (Instant Salary Claim) */}
-            <div className="flex flex-col">
-              <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
-                <div className="relative aspect-[197/108] w-full overflow-hidden">
-                  <img
-                    src={BEN_DEPOSIT}
-                    alt=""
-                    draggable={false}
-                    className="w-full h-full object-cover pointer-events-none select-none"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 h-[24px] px-1.5 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/80 to-[#87503C]/90 flex items-center justify-between text-white text-[10.5px] font-semibold tabular-nums">
-                    <span className="flex items-center gap-1">
+            {/* Deposit Reward (only shown when active/selected tier is VIP2+, matching screenshots) */}
+            {benefitDisplayTier.depositRewardPct > 0 && (
+              <div className="flex flex-col">
+                <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
+                  <div className="relative aspect-[197/108] w-full overflow-hidden">
+                    <img
+                      src={BEN_DEPOSIT}
+                      alt=""
+                      draggable={false}
+                      className="w-full h-full object-cover pointer-events-none select-none"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 h-[23px] px-2 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/82 to-[#87503C]/90 flex items-center gap-1 text-white text-[11px] font-semibold tabular-nums">
                       <Wallet size={10} className="text-[#FFD966]" />
-                      {(myActiveTier ?? VIP_TIERS[0]).monthlyBonus.toLocaleString('en-US')}
-                    </span>
-                    <span className="flex items-center gap-0.5 text-[#FFE066]">
-                      ● {(myActiveTier ?? VIP_TIERS[0]).monthlyCoin.toLocaleString('en-US')}
-                    </span>
+                      <span>{benefitDisplayTier.depositRewardPct}%</span>
+                    </div>
                   </div>
-                </div>
-                <div className="p-2">
-                  <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
-                    {isBn ? 'মাসিক স্যালারি' : 'Monthly reward'}
-                  </div>
-                  <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
-                    {isBn ? 'প্রতি মাসে ১ বার সংগ্রহযোগ্য' : 'Claim once per month'}
+                  <div className="p-2">
+                    <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
+                      Deposit Reward
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
+                      Get rewards every deposit
+                    </div>
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={!myActiveTier || isMyMonthlyClaimed}
-                onClick={() => myActiveTier && onClaimMonthly(myActiveTier)}
-                className={`mt-2 h-[30px] w-full rounded-full text-[12px] font-semibold transition-all ${
-                  !myActiveTier
-                    ? 'bg-[#D6DAE4] text-white cursor-not-allowed'
-                    : isMyMonthlyClaimed
-                    ? 'bg-[#BCC2CF] text-white cursor-default'
-                    : 'bg-gradient-to-r from-[#F9A825] to-[#FFCA28] text-white shadow-[0_2px_8px_rgba(249,168,37,0.3)] cursor-pointer active:opacity-85'
-                }`}
-              >
-                {!myActiveTier
-                  ? isBn
-                    ? 'VIP1 লকড'
-                    : 'Locked'
-                  : isMyMonthlyClaimed
-                  ? isBn
-                    ? 'নেওয়া হয়েছে'
-                    : 'Received'
-                  : isBn
-                  ? 'সংগ্রহ করুন'
-                  : 'Receive'}
-              </button>
-            </div>
+            )}
 
-            {/* Card 3: Safe */}
+            {/* Safe */}
             <div className="flex flex-col">
               <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
                 <div className="relative aspect-[197/108] w-full overflow-hidden">
@@ -742,32 +661,23 @@ export const VipView: React.FC<VipViewProps> = ({
                     draggable={false}
                     className="w-full h-full object-cover pointer-events-none select-none"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-[24px] px-2 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/80 to-[#87503C]/90 flex items-center gap-1 text-white text-[11px] font-semibold tabular-nums">
+                  <div className="absolute inset-x-0 bottom-0 h-[23px] px-2 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/82 to-[#87503C]/90 flex items-center gap-1 text-white text-[11px] font-semibold tabular-nums">
                     <Wallet size={10} className="text-[#FFD966]" />
                     <span>{myActiveTier ? `${myActiveTier.safeRatePct}%` : '0%'}</span>
                   </div>
                 </div>
                 <div className="p-2">
                   <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
-                    {isBn ? 'সেফ (Safe)' : 'Safe'}
+                    Safe
                   </div>
                   <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
-                    {isBn
-                      ? 'সেফ-এর অতিরিক্ত আয় বাড়ান'
-                      : 'Increase the extra income of the safe'}
+                    Increase the extra income of the safe
                   </div>
                 </div>
               </div>
-              {myActiveTier && myActiveTier.depositRewardPct > 0 && (
-                <div className="mt-1.5 text-center text-[10.5px] text-[#F95959] font-medium">
-                  {isBn
-                    ? `ডিপোজিট বোনাস: ${myActiveTier.depositRewardPct}% চালু`
-                    : `Deposit Reward: ${myActiveTier.depositRewardPct}% Active`}
-                </div>
-              )}
             </div>
 
-            {/* Card 4: Rebate rate */}
+            {/* Rebate rate */}
             <div className="flex flex-col">
               <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
                 <div className="relative aspect-[197/108] w-full overflow-hidden">
@@ -777,17 +687,17 @@ export const VipView: React.FC<VipViewProps> = ({
                     draggable={false}
                     className="w-full h-full object-cover pointer-events-none select-none"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-[24px] px-2 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/80 to-[#87503C]/90 flex items-center gap-1 text-white text-[11px] font-semibold tabular-nums">
+                  <div className="absolute inset-x-0 bottom-0 h-[23px] px-2 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/82 to-[#87503C]/90 flex items-center gap-1 text-white text-[11px] font-semibold tabular-nums">
                     <Wallet size={10} className="text-[#FFD966]" />
                     <span>{myActiveTier ? `${myActiveTier.rebateRatePct}%` : '0%'}</span>
                   </div>
                 </div>
                 <div className="p-2">
                   <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
-                    {isBn ? 'রিবেট রেট' : 'Rebate rate'}
+                    Rebate rate
                   </div>
                   <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
-                    {isBn ? 'রিবেট থেকে আয় বাড়ান' : 'Increase income of rebate'}
+                    Increase income of rebate
                   </div>
                 </div>
               </div>
@@ -796,13 +706,13 @@ export const VipView: React.FC<VipViewProps> = ({
                 onClick={openRulesTab}
                 className="mt-2 h-[30px] w-full rounded-full border border-[#F95959] bg-white text-[#F95959] text-[11.5px] font-medium cursor-pointer active:bg-[#FFF5F5]"
               >
-                {isBn ? 'বিস্তারিত দেখুন' : 'Check the details'}
+                Check the details
               </button>
             </div>
           </div>
         </div>
 
-        {/* History | Rules Tabbed Card */}
+        {/* History | Rules Tabbed Card — ZERO fake history when empty! */}
         <div
           ref={bottomSectionRef}
           className="mx-3 mt-3 bg-white rounded-[10px] overflow-hidden shadow-[0_1px_8px_rgba(30,38,55,0.04)]"
@@ -810,8 +720,8 @@ export const VipView: React.FC<VipViewProps> = ({
           <div className="grid grid-cols-2 border-b border-[#EFEFF6]">
             {(
               [
-                { id: 'history', label: isBn ? 'হিস্ট্রি' : 'History' },
-                { id: 'rules', label: isBn ? 'নিয়মাবলী' : 'Rules' },
+                { id: 'history', label: 'History' },
+                { id: 'rules', label: 'Rules' },
               ] as const
             ).map((t) => {
               const active = bottomTab === t.id;
@@ -843,7 +753,7 @@ export const VipView: React.FC<VipViewProps> = ({
                   className="w-[120px] h-auto object-contain"
                 />
                 <span className="mt-1.5 text-[12.5px] text-[#9BA3B4]">
-                  {isBn ? 'এখনও কোনো অভিজ্ঞতা (EXP) হিস্ট্রি নেই' : 'No EXP history yet'}
+                  {isBn ? 'কোনো তথ্য নেই' : 'No data'}
                 </span>
               </div>
             ) : (
@@ -875,35 +785,34 @@ export const VipView: React.FC<VipViewProps> = ({
             <div className="px-3.5 py-3 space-y-3 text-[12px] leading-[1.5] text-[#6C7589]">
               <div className="rounded-[8px] bg-[#F7F8FC] p-3 space-y-1.5">
                 <div className="font-semibold text-[#1E2637]">
-                  {isBn ? '১. VIP লেভেল আপ ও EXP হিসাব' : '1. Promotion & EXP Standard'}
+                  1. Promotion &amp; EXP Standard
                 </div>
                 <p>
-                  {isBn
-                    ? 'গেমে প্রতিটি ৳১ বেট (ট্রেড) করলে ১ EXP যুক্ত হবে। নির্ধারিত EXP পূরণ হলে আপনার অ্যাকাউন্ট স্বয়ংক্রিয়ভাবে পরবর্তী VIP লেভেলে উন্নীত হবে।'
-                    : 'Every ৳1 wagered earns 1 EXP. Once your EXP reaches a tier requirement, your account automatically upgrades to that VIP level.'}
+                  Every ৳1 wagered earns 1 EXP. Once your EXP reaches a tier
+                  requirement, your account automatically upgrades to that VIP
+                  level.
                 </p>
               </div>
               <div className="rounded-[8px] bg-[#F7F8FC] p-3 space-y-1.5">
                 <div className="font-semibold text-[#1E2637]">
-                  {isBn ? '২. লেভেল আপ ও মাসিক স্যালারি' : '2. Level-Up & Monthly Rewards'}
+                  2. Level-Up &amp; Monthly Rewards
                 </div>
                 <p>
-                  {isBn
-                    ? 'প্রতিটি লেভেলে পৌঁছানোর পর লেভেল আপ বোনাস একবার নেওয়া যাবে। মাসিক স্যালারি প্রতি মাসের ১ তারিখ রাত ২:০০ টায় হিসাব ও প্রদান করা হয়।'
-                    : 'Level-up rewards can be claimed once per tier. Monthly rewards are settled at 2:00 AM on the 1st of every month and claimed once per month.'}
+                  Level-up rewards can be claimed once per tier. Monthly rewards
+                  are settled at 2:00 AM on the 1st of every month and claimed
+                  once per month.
                 </p>
               </div>
 
-              {/* Compact VIP1–VIP10 Reference Table */}
               <div className="overflow-x-auto rounded-[8px] border border-[#EFEFF6]">
                 <table className="w-full text-[11px] text-center border-collapse tabular-nums">
                   <thead>
                     <tr className="bg-[#FFF2F2] text-[#F95959] font-semibold">
                       <th className="py-2 px-1.5">VIP</th>
-                      <th className="py-2 px-1.5">{isBn ? 'প্রয়োজন EXP' : 'EXP'}</th>
-                      <th className="py-2 px-1.5">{isBn ? 'লেভেল আপ' : 'Level Up'}</th>
-                      <th className="py-2 px-1.5">{isBn ? 'মাসিক' : 'Monthly'}</th>
-                      <th className="py-2 px-1.5">{isBn ? 'রিবেট' : 'Rebate'}</th>
+                      <th className="py-2 px-1.5">EXP</th>
+                      <th className="py-2 px-1.5">Level Up</th>
+                      <th className="py-2 px-1.5">Monthly</th>
+                      <th className="py-2 px-1.5">Rebate</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2F3F8]">
@@ -912,11 +821,7 @@ export const VipView: React.FC<VipViewProps> = ({
                         key={t.level}
                         onClick={() => {
                           scrollToTier(t.level - 1);
-                          onToast(
-                            isBn
-                              ? `VIP${t.level} নির্বাচিত হয়েছে`
-                              : `Selected VIP${t.level}`
-                          );
+                          onToast(`VIP${t.level}`);
                         }}
                         className={`cursor-pointer ${
                           vipLevel === t.level ? 'bg-[#FFF8EC] font-semibold' : 'bg-white'
