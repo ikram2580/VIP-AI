@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -9,6 +10,7 @@ import {
   EyeOff,
   Lock,
   RefreshCw,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import type { Lang } from './WinGoView';
@@ -115,6 +117,7 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
   const [confirmPwd, setConfirmPwd] = useState('');
   const [showConfirmPwd, setShowConfirmPwd] = useState(false);
   const [pwdError, setPwdError] = useState('');
+  const [pwdVerifying, setPwdVerifying] = useState(false);
 
   // Locked payout full name from the first saved E-Wallet account
   const lockedEWalletName = useMemo(
@@ -285,26 +288,45 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
     setPwdModalOpen(true);
   };
 
-  const handleConfirmWithdrawPassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeMethod) return;
-    if (!confirmPwd) {
-      setPwdError(
-        isBn ? 'আপনার লগইন পাসওয়ার্ড লিখুন' : 'Please enter your login password'
-      );
-      return;
-    }
-    if (!onVerifyPassword(confirmPwd)) {
-      setPwdError(
-        isBn ? 'লগইন পাসওয়ার্ড সঠিক নয়' : 'Incorrect login password'
-      );
-      return;
-    }
+  const closePwdModal = () => {
+    if (pwdVerifying) return;
     setPwdModalOpen(false);
     setConfirmPwd('');
     setPwdError('');
-    onSubmitWithdraw(activeMethod, numericAmount);
-    setAmountRaw('');
+    setShowConfirmPwd(false);
+  };
+
+  const handleConfirmWithdrawPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeMethod || pwdVerifying) return;
+    if (!confirmPwd) {
+      setPwdError(
+        isBn
+          ? 'উইথড্র সম্পন্ন করতে আপনার লগইন পাসওয়ার্ড দিন'
+          : 'Please enter your login password to authorize payout'
+      );
+      return;
+    }
+    setPwdError('');
+    setPwdVerifying(true);
+    window.setTimeout(() => {
+      const ok = onVerifyPassword(confirmPwd);
+      setPwdVerifying(false);
+      if (!ok) {
+        setPwdError(
+          isBn
+            ? 'লগইন পাসওয়ার্ড সঠিক নয়। অনুগ্রহ করে আবার চেষ্টা করুন।'
+            : 'Incorrect login password. Please try again.'
+        );
+        return;
+      }
+      setPwdModalOpen(false);
+      setConfirmPwd('');
+      setPwdError('');
+      setShowConfirmPwd(false);
+      onSubmitWithdraw(activeMethod, numericAmount);
+      setAmountRaw('');
+    }, 320);
   };
 
   // === SUBVIEW 1: E-WALLET / USDT PAYMENT METHOD LIST (2f78a4dc.jpg & d2ef8b3f.jpg) ===
@@ -1356,106 +1378,193 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
         </div>
       </div>
 
-      {/* Login Password Verification Modal before Withdrawal enters Pending */}
-      {pwdModalOpen && (
-        <div className="absolute inset-0 z-50 bg-black/50 flex flex-col items-center justify-center px-5">
-          <div className="w-full max-w-[346px] rounded-[14px] bg-[#FA6460] p-2.5 shadow-2xl">
-            <div className="flex items-center justify-center gap-3 pt-1 pb-2.5 px-2">
-              <span className="flex-1 h-[1px] bg-white/55" />
-              <span className="text-white text-[17px] font-semibold whitespace-nowrap">
-                {isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Verify Login Password'}
-              </span>
-              <span className="flex-1 h-[1px] bg-white/55" />
+      {/* Professional Security Verification Sheet before Withdrawal enters Pending */}
+      {pwdModalOpen && activeMethod && (
+        <div
+          className="absolute inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center"
+          onClick={closePwdModal}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isBn ? 'নিরাপত্তা যাচাই' : 'Security Verification'}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full bg-white rounded-t-[20px] shadow-[0_-10px_36px_rgba(18,24,42,0.24)] overflow-hidden"
+          >
+            {/* Top drag handle */}
+            <div className="pt-2.5 pb-1 flex justify-center">
+              <span className="w-[38px] h-[4px] rounded-full bg-[#E1E4EE]" />
+            </div>
+
+            {/* Header */}
+            <div className="relative px-4 pt-1 pb-3 flex items-center justify-between border-b border-[#F2F3F8]">
+              <div className="flex items-center gap-2.5">
+                <span className="w-[34px] h-[34px] rounded-full bg-gradient-to-br from-[#FFF0F0] to-[#FFE0DF] border border-[#FFD1CF] flex items-center justify-center shrink-0">
+                  <ShieldCheck size={18} strokeWidth={2.2} className="text-[#F95959]" />
+                </span>
+                <div>
+                  <h3 className="text-[15.5px] font-semibold text-[#1E2637] leading-tight">
+                    {isBn ? 'নিরাপত্তা যাচাই' : 'Security Verification'}
+                  </h3>
+                  <p className="text-[11px] text-[#8A92A6] leading-tight mt-0.5">
+                    {isBn
+                      ? 'উইথড্র অনুমোদনের জন্য লগইন পাসওয়ার্ড দিন'
+                      : 'Authorize payout with your login password'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={closePwdModal}
+                disabled={pwdVerifying}
+                className="w-8 h-8 rounded-full bg-[#F5F6FA] flex items-center justify-center text-[#6C7589] cursor-pointer active:bg-[#EBEDF5] disabled:opacity-50"
+              >
+                <X size={16} strokeWidth={2.2} />
+              </button>
             </div>
 
             <form
               onSubmit={handleConfirmWithdrawPassword}
-              className="rounded-[10px] bg-white px-4 pt-5 pb-5 space-y-4"
+              className="px-4 pt-3.5 pb-6 space-y-4"
             >
-              <div className="text-center">
-                <div className="text-[12.5px] text-[#7A8499]">
-                  {isBn ? 'উত্তোলনের পরিমাণ' : 'Withdrawal amount'}
+              {/* Payout Summary Card */}
+              <div className="rounded-[12px] bg-[#F7F8FC] border border-[#ECEEF6] px-3.5 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={activeMethod.channel === 'usdt' ? REAL_USDT_ICON : REAL_EWALLET_ICON}
+                    alt=""
+                    draggable={false}
+                    className="w-[34px] h-[34px] rounded-[8px] object-contain shrink-0 bg-white p-0.5 shadow-sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold text-[#1E2637] leading-tight">
+                      {activeMethod.type}
+                    </div>
+                    <div className="text-[11.5px] text-[#7A8499] tabular-nums truncate mt-0.5">
+                      {maskAccountNumber(activeMethod.account)}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-[22px] font-bold text-[#F5A84E] tabular-nums mt-0.5">
-                  ৳{formatMoney(numericAmount)}
+                <div className="text-right shrink-0">
+                  <div className="text-[10.5px] text-[#8A92A6] leading-tight">
+                    {isBn ? 'উত্তোলন পরিমাণ' : 'Withdraw amount'}
+                  </div>
+                  <div className="text-[19px] font-bold text-[#F95959] tabular-nums leading-tight mt-0.5">
+                    ৳{formatMoney(numericAmount)}
+                  </div>
                 </div>
               </div>
 
+              {/* Password Field */}
               <div>
-                <label className="flex items-center gap-2 text-[14px] font-medium text-[#1E2637] mb-2">
-                  <Lock size={15} className="text-[#FA6160]" />
-                  <span>
-                    {isBn ? 'লগইন পাসওয়ার্ড দিন' : 'Enter login password'}
-                  </span>
-                </label>
-                <div className="flex items-center h-[44px] rounded-[8px] bg-[#F5F6FA] px-3.5">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[13px] font-medium text-[#1E2637]">
+                    {isBn ? 'লগইন পাসওয়ার্ড' : 'Login password'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onToast(
+                        isBn
+                          ? 'পাসওয়ার্ড ভুলে গেলে কাস্টমার সার্ভিসে যোগাযোগ করুন'
+                          : 'Please contact Customer Service to reset password'
+                      )
+                    }
+                    className="text-[11.5px] font-medium text-[#F95959] cursor-pointer active:opacity-70"
+                  >
+                    {isBn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}
+                  </button>
+                </div>
+
+                <div
+                  className={`flex items-center h-[48px] rounded-[10px] border bg-white px-3.5 transition-all ${
+                    pwdError
+                      ? 'border-[#F04438] ring-2 ring-[#F04438]/15'
+                      : 'border-[#DDE2EC] focus-within:border-[#F95959] focus-within:ring-2 focus-within:ring-[#F95959]/15'
+                  }`}
+                >
+                  <Lock size={16} className="text-[#8A92A6] shrink-0 mr-2.5" />
                   <input
                     type={showConfirmPwd ? 'text' : 'password'}
                     autoFocus
+                    autoComplete="current-password"
                     value={confirmPwd}
                     onChange={(e) => {
                       setConfirmPwd(e.target.value);
                       if (pwdError) setPwdError('');
                     }}
                     placeholder={
-                      isBn ? 'লগইন পাসওয়ার্ড লিখুন' : 'Login password'
+                      isBn ? 'আপনার লগইন পাসওয়ার্ড লিখুন' : 'Enter your login password'
                     }
-                    className="flex-1 min-w-0 bg-transparent text-[14.5px] text-[#1E2637] outline-none"
+                    className="flex-1 min-w-0 bg-transparent text-[14.5px] text-[#1E2637] placeholder:text-[#AAB1C0] outline-none"
                   />
                   <button
                     type="button"
-                    aria-label={showConfirmPwd ? 'Hide' : 'Show'}
+                    aria-label={showConfirmPwd ? 'Hide password' : 'Show password'}
                     onClick={() => setShowConfirmPwd((p) => !p)}
-                    className="text-[#9BA3B4] cursor-pointer ml-2"
+                    className="text-[#8A92A6] cursor-pointer ml-2 p-1 active:text-[#4B5565]"
                   >
                     {showConfirmPwd ? <Eye size={18} /> : <EyeOff size={18} />}
                   </button>
                 </div>
-                {pwdError && (
-                  <p className="mt-1.5 text-[12px] text-[#EE2F2F] font-medium">
-                    {pwdError}
+
+                {pwdError ? (
+                  <div className="mt-2 flex items-start gap-1.5 text-[12px] text-[#E02D3C] font-medium">
+                    <AlertCircle size={14} className="shrink-0 mt-[1px]" />
+                    <span>{pwdError}</span>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-[11px] text-[#9BA3B4] flex items-center gap-1.5">
+                    <Lock size={11} className="shrink-0" />
+                    <span>
+                      {isBn
+                        ? 'আপনার তথ্য সম্পূর্ণ এনক্রিপ্টেড ও সুরক্ষিত রাখা হয়।'
+                        : 'Your authorization is securely encrypted and protected.'}
+                    </span>
                   </p>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
+              {/* Action Buttons */}
+              <div className="grid grid-cols-5 gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    setPwdModalOpen(false);
-                    setConfirmPwd('');
-                    setPwdError('');
-                  }}
-                  className="h-[42px] rounded-full border border-[#D4D9E4] text-[#6C7589] text-[14.5px] font-medium cursor-pointer"
+                  disabled={pwdVerifying}
+                  onClick={closePwdModal}
+                  className="col-span-2 h-[46px] rounded-full border border-[#D4D9E4] bg-white text-[#5E677A] text-[14px] font-medium cursor-pointer active:bg-[#F5F6FA] disabled:opacity-50"
                 >
                   {isBn ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="h-[42px] rounded-full text-white text-[14.5px] font-semibold cursor-pointer active:opacity-90"
+                  disabled={pwdVerifying || confirmPwd.length === 0}
+                  className={`col-span-3 h-[46px] rounded-full text-white text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-all ${
+                    pwdVerifying || confirmPwd.length === 0
+                      ? 'opacity-65 cursor-not-allowed'
+                      : 'cursor-pointer shadow-[0_4px_14px_rgba(249,89,89,0.3)] active:opacity-90'
+                  }`}
                   style={{
                     background:
-                      'linear-gradient(90deg, #FA6160 0%, #FF8E7E 100%)',
+                      'linear-gradient(90deg, #F95959 0%, #FF8272 100%)',
                   }}
                 >
-                  {isBn ? 'নিশ্চিত করুন' : 'Confirm'}
+                  {pwdVerifying && (
+                    <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                  )}
+                  <span>
+                    {pwdVerifying
+                      ? isBn
+                        ? 'যাচাই হচ্ছে...'
+                        : 'Verifying...'
+                      : isBn
+                      ? 'উইথড্র নিশ্চিত করুন'
+                      : 'Confirm Withdrawal'}
+                  </span>
                 </button>
               </div>
             </form>
           </div>
-
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={() => {
-              setPwdModalOpen(false);
-              setConfirmPwd('');
-              setPwdError('');
-            }}
-            className="mt-4 w-[30px] h-[30px] rounded-full border-[1.5px] border-white flex items-center justify-center text-white cursor-pointer"
-          >
-            <X size={17} strokeWidth={2} />
-          </button>
         </div>
       )}
     </div>

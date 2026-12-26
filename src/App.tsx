@@ -39,6 +39,14 @@ import {
   RECENT_WINS_KEY,
   type UserWinItem,
 } from './components/ExactLiveHomeSections';
+import { VipBadge, VipView } from './components/VipView';
+import {
+  computeVipLevelFromExp,
+  getCurrentMonthKey,
+  getVipTier,
+  type VipHistoryItem,
+  type VipTierConfig,
+} from './data/vipConfig';
 
 type Screen =
   | 'login'
@@ -56,7 +64,8 @@ type Screen =
   | 'settings'
   | 'wallet'
   | 'promotion'
-  | 'notification';
+  | 'notification'
+  | 'vip';
 type HomeSection = 'lottery' | 'popular' | 'slots';
 
 interface StoredUser {
@@ -67,6 +76,10 @@ interface StoredUser {
   uid?: string;
   nickname?: string;
   vipLevel?: number;
+  vipExp?: number;
+  vipClaimedLevelUps?: number[];
+  vipClaimedMonthly?: Record<string, number[]>;
+  vipHistory?: VipHistoryItem[];
   turnoverRequired?: number;
   firstDepositBonusClaimed?: boolean;
   firstDepositAmount?: number;
@@ -78,6 +91,10 @@ interface ActiveProfile {
   uid: string;
   nickname: string;
   vipLevel: number;
+  vipExp: number;
+  vipClaimedLevelUps: number[];
+  vipClaimedMonthly: Record<string, number[]>;
+  vipHistory: VipHistoryItem[];
   turnoverRequired: number;
   firstDepositBonusClaimed: boolean;
   firstDepositAmount: number;
@@ -131,8 +148,6 @@ const HOME_BANNERS = [
 ];
 const ACCOUNT_SCROLL_IMG = `${BASE}assets/hgnice-account-scroll-clean.jpg`;
 const ACCOUNT_REFRESH_IMG = `${BASE}assets/hgnice-account-refresh.png`;
-const VIP0_BADGE_IMG = `${BASE}assets/vip0-badge-exact.png`;
-const VIP2_BADGE_IMG = `${BASE}assets/vip2-badge-exact.png`;
 const DEFAULT_AVATAR = `${BASE}assets/avatars/av-01.jpg`;
 const NOTIFICATIONS_KEY = 'hgnice_notifications_v1';
 const CLAIMED_TIERS_KEY = 'hgnice_claimed_bonus_tiers_v1';
@@ -242,6 +257,10 @@ function saveActiveProfileToUsers(profile: ActiveProfile) {
       uid: profile.uid,
       nickname: profile.nickname,
       vipLevel: profile.vipLevel,
+      vipExp: profile.vipExp,
+      vipClaimedLevelUps: profile.vipClaimedLevelUps,
+      vipClaimedMonthly: profile.vipClaimedMonthly,
+      vipHistory: profile.vipHistory,
       turnoverRequired: profile.turnoverRequired,
       firstDepositBonusClaimed: profile.firstDepositBonusClaimed,
       firstDepositAmount: profile.firstDepositAmount,
@@ -270,7 +289,19 @@ function ensureProfileForSession(): ActiveProfile {
         const u = users[idx];
         const uid = u.uid || generateUniqueUid(users);
         const nickname = u.nickname || generateRandomMemberName();
-        const vipLevel = typeof u.vipLevel === 'number' ? u.vipLevel : 0;
+        const vipExp = typeof u.vipExp === 'number' && u.vipExp >= 0 ? Math.floor(u.vipExp) : 0;
+        const vipLevel = Math.max(
+          typeof u.vipLevel === 'number' ? u.vipLevel : 0,
+          computeVipLevelFromExp(vipExp)
+        );
+        const vipClaimedLevelUps = Array.isArray(u.vipClaimedLevelUps)
+          ? u.vipClaimedLevelUps
+          : [];
+        const vipClaimedMonthly =
+          u.vipClaimedMonthly && typeof u.vipClaimedMonthly === 'object'
+            ? u.vipClaimedMonthly
+            : {};
+        const vipHistory = Array.isArray(u.vipHistory) ? u.vipHistory : [];
         const turnoverRequired =
           typeof u.turnoverRequired === 'number' ? u.turnoverRequired : 0;
         const firstDepositBonusClaimed = !!u.firstDepositBonusClaimed;
@@ -282,6 +313,7 @@ function ensureProfileForSession(): ActiveProfile {
           !u.uid ||
           !u.nickname ||
           typeof u.vipLevel !== 'number' ||
+          typeof u.vipExp !== 'number' ||
           typeof u.turnoverRequired !== 'number' ||
           !u.avatar
         ) {
@@ -290,6 +322,10 @@ function ensureProfileForSession(): ActiveProfile {
             uid,
             nickname,
             vipLevel,
+            vipExp,
+            vipClaimedLevelUps,
+            vipClaimedMonthly,
+            vipHistory,
             turnoverRequired,
             firstDepositBonusClaimed,
             firstDepositAmount,
@@ -302,6 +338,10 @@ function ensureProfileForSession(): ActiveProfile {
           uid,
           nickname,
           vipLevel,
+          vipExp,
+          vipClaimedLevelUps,
+          vipClaimedMonthly,
+          vipHistory,
           turnoverRequired,
           firstDepositBonusClaimed,
           firstDepositAmount,
@@ -317,6 +357,10 @@ function ensureProfileForSession(): ActiveProfile {
     uid: '1744150',
     nickname: 'MEMBERNNGCK1CD',
     vipLevel: 0,
+    vipExp: 0,
+    vipClaimedLevelUps: [],
+    vipClaimedMonthly: {},
+    vipHistory: [],
     turnoverRequired: 0,
     firstDepositBonusClaimed: false,
     firstDepositAmount: 0,
@@ -666,11 +710,39 @@ export function App() {
         saveActiveProfileToUsers(nextProfile);
       } else {
         turnoverAdded = target.amount;
+        const vipDepositPct =
+          activeProfile.vipLevel >= 2
+            ? getVipTier(activeProfile.vipLevel).depositRewardPct
+            : 0;
+        const vipDepBonus =
+          vipDepositPct > 0
+            ? Number(((target.amount * vipDepositPct) / 100).toFixed(2))
+            : 0;
+        awardedBonus = vipDepBonus;
+        const nextHistory =
+          vipDepBonus > 0
+            ? [
+                {
+                  id: `vip-dep-${Date.now()}`,
+                  type: 'deposit' as const,
+                  title: isBn
+                    ? `VIP${activeProfile.vipLevel} ডিপোজিট বোনাস (${vipDepositPct}%)`
+                    : `VIP${activeProfile.vipLevel} Deposit Reward (${vipDepositPct}%)`,
+                  subtitle: isBn
+                    ? `৳${target.amount.toFixed(2)} ডিপোজিট`
+                    : `On ৳${target.amount.toFixed(2)} deposit`,
+                  amountText: `+৳${vipDepBonus.toFixed(2)}`,
+                  time: formatNowTimestamp(),
+                },
+                ...activeProfile.vipHistory,
+              ].slice(0, 80)
+            : activeProfile.vipHistory;
         const nextProfile: ActiveProfile = {
           ...activeProfile,
           turnoverRequired: Number(
             (activeProfile.turnoverRequired + turnoverAdded).toFixed(2)
           ),
+          vipHistory: nextHistory,
         };
         setActiveProfile(nextProfile);
         saveActiveProfileToUsers(nextProfile);
@@ -1068,6 +1140,10 @@ export function App() {
       uid: newUid,
       nickname: newNickname,
       vipLevel: newVipLevel,
+      vipExp: 0,
+      vipClaimedLevelUps: [],
+      vipClaimedMonthly: {},
+      vipHistory: [],
       turnoverRequired: 0,
       firstDepositBonusClaimed: false,
       firstDepositAmount: 0,
@@ -1085,6 +1161,10 @@ export function App() {
         uid: newUid,
         nickname: newNickname,
         vipLevel: newVipLevel,
+        vipExp: 0,
+        vipClaimedLevelUps: [],
+        vipClaimedMonthly: {},
+        vipHistory: [],
         turnoverRequired: 0,
         firstDepositBonusClaimed: false,
         firstDepositAmount: 0,
@@ -1225,17 +1305,119 @@ export function App() {
 
   const handleBetPlaced = (wagerAmount: number) => {
     if (wagerAmount <= 0) return;
+    const earnedExp = Math.max(0, Math.floor(wagerAmount));
+    let leveledUpTo: number | null = null;
+
     setActiveProfile((prev) => {
-      if (prev.turnoverRequired <= 0) return prev;
+      const nextExp = prev.vipExp + earnedExp;
+      const computedLevel = computeVipLevelFromExp(nextExp);
+      const nextVipLevel = Math.max(prev.vipLevel, computedLevel);
+      if (nextVipLevel > prev.vipLevel) {
+        leveledUpTo = nextVipLevel;
+      }
+      const nextHistory: VipHistoryItem[] =
+        earnedExp > 0
+          ? [
+              {
+                id: `exp-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+                type: 'exp' as const,
+                title: isBn ? 'অভিজ্ঞতা বোনাস' : 'Experience Bonus',
+                subtitle: isBn ? 'বেটিং EXP' : 'Betting EXP',
+                amountText: `${earnedExp} EXP`,
+                time: formatNowTimestamp(),
+              },
+              ...prev.vipHistory,
+            ].slice(0, 80)
+          : prev.vipHistory;
+
       const next: ActiveProfile = {
         ...prev,
-        turnoverRequired: Number(
-          Math.max(0, prev.turnoverRequired - wagerAmount).toFixed(2)
-        ),
+        vipExp: nextExp,
+        vipLevel: nextVipLevel,
+        vipHistory: nextHistory,
+        turnoverRequired:
+          prev.turnoverRequired <= 0
+            ? 0
+            : Number(Math.max(0, prev.turnoverRequired - wagerAmount).toFixed(2)),
       };
       saveActiveProfileToUsers(next);
       return next;
     });
+
+    if (leveledUpTo !== null) {
+      showToast(
+        isBn
+          ? `অভিনন্দন! আপনি VIP${leveledUpTo} লেভেলে উন্নীত হয়েছেন!`
+          : `Congratulations! Upgraded to VIP${leveledUpTo}!`
+      );
+    }
+  };
+
+  const handleClaimVipLevelUp = (tier: VipTierConfig) => {
+    if (activeProfile.vipLevel < tier.level) return;
+    if (activeProfile.vipClaimedLevelUps.includes(tier.level)) return;
+    const totalReward = tier.levelUpBonus + tier.levelUpCoin;
+    updateBalance(Number((balance + totalReward).toFixed(2)));
+    const nextProfile: ActiveProfile = {
+      ...activeProfile,
+      vipClaimedLevelUps: [...activeProfile.vipClaimedLevelUps, tier.level],
+      vipHistory: [
+        {
+          id: `vip-lvl-${tier.level}-${Date.now()}`,
+          type: 'levelup' as const,
+          title: isBn
+            ? `VIP${tier.level} লেভেল আপ পুরস্কার`
+            : `VIP${tier.level} Level up reward`,
+          subtitle: `${tier.levelUpBonus.toLocaleString('en-US')} + ${tier.levelUpCoin}`,
+          amountText: `+৳${totalReward.toFixed(2)}`,
+          time: formatNowTimestamp(),
+        },
+        ...activeProfile.vipHistory,
+      ].slice(0, 80),
+    };
+    setActiveProfile(nextProfile);
+    saveActiveProfileToUsers(nextProfile);
+    showToast(
+      isBn
+        ? `VIP${tier.level} লেভেল আপ বোনাস ৳${totalReward.toFixed(2)} যুক্ত হয়েছে!`
+        : `Claimed VIP${tier.level} level-up bonus ৳${totalReward.toFixed(2)}!`
+    );
+  };
+
+  const handleClaimVipMonthly = (tier: VipTierConfig) => {
+    if (activeProfile.vipLevel < tier.level) return;
+    const monthKey = getCurrentMonthKey();
+    const claimedForMonth = activeProfile.vipClaimedMonthly[monthKey] || [];
+    if (claimedForMonth.includes(tier.level)) return;
+    const totalReward = tier.monthlyBonus + tier.monthlyCoin;
+    updateBalance(Number((balance + totalReward).toFixed(2)));
+    const nextProfile: ActiveProfile = {
+      ...activeProfile,
+      vipClaimedMonthly: {
+        ...activeProfile.vipClaimedMonthly,
+        [monthKey]: [...claimedForMonth, tier.level],
+      },
+      vipHistory: [
+        {
+          id: `vip-mon-${tier.level}-${monthKey}-${Date.now()}`,
+          type: 'monthly' as const,
+          title: isBn
+            ? `VIP${tier.level} মাসিক স্যালারি`
+            : `VIP${tier.level} Monthly reward`,
+          subtitle: `${tier.monthlyBonus.toLocaleString('en-US')} + ${tier.monthlyCoin}`,
+          amountText: `+৳${totalReward.toFixed(2)}`,
+          time: formatNowTimestamp(),
+        },
+        ...activeProfile.vipHistory,
+      ].slice(0, 80),
+    };
+    setActiveProfile(nextProfile);
+    saveActiveProfileToUsers(nextProfile);
+    showToast(
+      isBn
+        ? `VIP${tier.level} মাসিক স্যালারি ৳${totalReward.toFixed(2)} যুক্ত হয়েছে!`
+        : `Claimed VIP${tier.level} monthly reward ৳${totalReward.toFixed(2)}!`
+    );
   };
 
   const openDepositFrom = (from: Screen) => {
@@ -1966,25 +2148,7 @@ export function App() {
                     <span className="text-white font-normal text-[clamp(14px,4.1vw,16.5px)] leading-none tracking-[0.005em] truncate">
                       {activeProfile.nickname}
                     </span>
-                    {activeProfile.vipLevel === 0 ? (
-                      <img
-                        src={VIP0_BADGE_IMG}
-                        alt="VIP0"
-                        draggable={false}
-                        className="h-[clamp(20px,5.7vw,24px)] w-auto shrink-0 object-contain pointer-events-none select-none"
-                      />
-                    ) : activeProfile.vipLevel === 2 ? (
-                      <img
-                        src={VIP2_BADGE_IMG}
-                        alt="VIP2"
-                        draggable={false}
-                        className="h-[clamp(20px,5.7vw,24px)] w-auto shrink-0 object-contain pointer-events-none select-none"
-                      />
-                    ) : (
-                      <span className="shrink-0 inline-flex items-center h-[clamp(19px,5.4vw,22px)] px-2.5 rounded-full bg-gradient-to-r from-[#F9B256] to-[#E98A28] text-white text-[clamp(10px,2.75vw,11.5px)] font-bold shadow-sm">
-                        VIP{activeProfile.vipLevel}
-                      </span>
-                    )}
+                    <VipBadge level={activeProfile.vipLevel} />
                   </div>
                   <button
                     type="button"
@@ -2069,13 +2233,7 @@ export function App() {
                 <button
                   type="button"
                   aria-label="VIP"
-                  onClick={() =>
-                    showToast(
-                      isBn
-                        ? `আপনার লেভেল: VIP${activeProfile.vipLevel}`
-                        : `Current level: VIP${activeProfile.vipLevel}`
-                    )
-                  }
+                  onClick={() => setScreen('vip')}
                   className="absolute left-[74.54%] top-[17.08%] w-[21.46%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
                 />
 
@@ -2371,6 +2529,24 @@ export function App() {
             notifications={notifications}
             onDelete={handleDeleteNotification}
             onBack={() => setScreen('account')}
+          />
+        )}
+
+        {/* VIP 1-10 CENTER PAGE */}
+        {screen === 'vip' && (
+          <VipView
+            lang={lang}
+            nickname={activeProfile.nickname}
+            avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
+            vipLevel={activeProfile.vipLevel}
+            exp={activeProfile.vipExp}
+            claimedLevelUps={activeProfile.vipClaimedLevelUps}
+            claimedMonthly={activeProfile.vipClaimedMonthly}
+            history={activeProfile.vipHistory}
+            onClaimLevelUp={handleClaimVipLevelUp}
+            onClaimMonthly={handleClaimVipMonthly}
+            onBack={() => setScreen('account')}
+            onToast={showToast}
           />
         )}
 
