@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronLeft,
   Eye,
   EyeOff,
 } from 'lucide-react';
@@ -47,6 +46,8 @@ import {
   type VipHistoryItem,
   type VipTierConfig,
 } from './data/vipConfig';
+import { RegisterView, type RegisterPayload } from './components/RegisterView';
+import { ActivityView } from './components/ActivityView';
 
 type Screen =
   | 'login'
@@ -65,8 +66,17 @@ type Screen =
   | 'wallet'
   | 'promotion'
   | 'notification'
-  | 'vip';
-type HomeSection = 'lottery' | 'popular' | 'slots' | 'sports' | 'casino' | 'rummy';
+  | 'vip'
+  | 'activity';
+type HomeSection =
+  | 'lottery'
+  | 'popular'
+  | 'slots'
+  | 'sports'
+  | 'casino'
+  | 'rummy'
+  | 'fishing'
+  | 'original';
 
 interface StoredUser {
   countryCode: string;
@@ -85,6 +95,7 @@ interface StoredUser {
   firstDepositAmount?: number;
   avatar?: string;
   email?: string;
+  deviceId?: string;
 }
 
 interface ActiveProfile {
@@ -114,9 +125,22 @@ const LANG_KEY = 'hgnice_lang_v1';
 const GIFTS_KEY = 'hgnice_gifts_v1';
 const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
+const DEVICE_ID_KEY = 'hgnice_device_id_v1';
 
 const DEFAULT_BALANCE = 16.92;
 const COUNTRY_CODES = ['+880', '+91', '+92', '+977', '+62', '+63', '+66'];
+
+function getOrCreateDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(DEVICE_ID_KEY);
+    if (existing) return existing;
+    const id = `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(DEVICE_ID_KEY, id);
+    return id;
+  } catch {
+    return 'dev-local';
+  }
+}
 
 const BASE = import.meta.env.BASE_URL;
 const LOGIN_IMG = `${BASE}assets/aistudio/Screenshot_____-__-__-__-__-__-____org.telegram.messenger_04cbeb25.png`;
@@ -127,6 +151,8 @@ const HOME_SLOTS_GRID_IMG = `${BASE}assets/home-slots-grid.jpg`;
 const HOME_SPORTS_GRID_IMG = `${BASE}assets/home-sports-grid.jpg`;
 const HOME_CASINO_GRID_IMG = `${BASE}assets/home-casino-grid.jpg`;
 const HOME_RUMMY_GRID_IMG = `${BASE}assets/home-rummy-grid.jpg`;
+const HOME_FISHING_GRID_IMG = `${BASE}assets/home-fishing-grid.jpg`;
+const HOME_ORIGINAL_GRID_IMG = `${BASE}assets/home-original-grid.jpg`;
 const HOME_BANNERS = [
   {
     src: `${BASE}assets/banner-platform.jpg`,
@@ -557,11 +583,7 @@ export function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
 
-  // Register form state
-  const [regCode, setRegCode] = useState('+880');
-  const [regPhone, setRegPhone] = useState('');
-  const [regPassword, setRegPassword] = useState('');
-  const [regConfirm, setRegConfirm] = useState('');
+  // Register invite code (optional URL prefill) & live user registry trigger
   const [regInvite, setRegInvite] = useState(() => {
     try {
       const p = new URLSearchParams(window.location.search).get('invite') || '';
@@ -570,9 +592,7 @@ export function App() {
       return '';
     }
   });
-  const [regAgree, setRegAgree] = useState(true);
-  const [showRegPass, setShowRegPass] = useState(false);
-  const [showRegConfirm, setShowRegConfirm] = useState(false);
+  const [usersVersion, setUsersVersion] = useState(0);
 
   const [toast, setToast] = useState<string | null>(null);
   const [accountRefreshing, setAccountRefreshing] = useState(false);
@@ -600,6 +620,33 @@ export function App() {
     }, 3500);
     return () => window.clearInterval(id);
   }, [screen]);
+
+  // Non-blocking preload of critical images so switching pages/categories feels instant
+  useEffect(() => {
+    const urls = [
+      HOME_SLOTS_GRID_IMG,
+      HOME_SPORTS_GRID_IMG,
+      HOME_CASINO_GRID_IMG,
+      HOME_RUMMY_GRID_IMG,
+      HOME_FISHING_GRID_IMG,
+      HOME_ORIGINAL_GRID_IMG,
+      ...HOME_BANNERS.map((b) => b.src),
+      `${BASE}assets/real-balance-card-deposit-bg.jpg`,
+      `${BASE}assets/pay-nagad-clean.png`,
+      `${BASE}assets/pay-bkash-clean.png`,
+      `${BASE}assets/pay-usdt-clean.png`,
+      `${BASE}assets/real-ewallet-tile.jpg`,
+      `${BASE}assets/real-usdt-tile.jpg`,
+    ];
+    const timer = window.setTimeout(() => {
+      urls.forEach((src) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = src;
+      });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     try {
@@ -669,10 +716,11 @@ export function App() {
     setScreen('cashier');
   };
 
-  const handleConfirmCashierTrx = (orderId: string, trxId: string) => {
-    const target = deposits.find((item) => item.id === orderId) ?? cashierTarget;
+  const completeVerifiedDeposit = (orderId: string, trxId: string) => {
+    const target =
+      deposits.find((item) => item.id === orderId) ?? cashierTarget ?? receiptTarget;
     if (!target) {
-      setScreen('deposit');
+      setScreen('account');
       return;
     }
     const alreadyCompleted = target.status === 'complete';
@@ -754,9 +802,11 @@ export function App() {
         (balance + target.amount + awardedBonus).toFixed(2)
       );
       updateBalance(nextBalance);
+      setUsersVersion((v) => v + 1);
     }
     setCashierTarget(null);
-    setScreen('deposit');
+    setReceiptTarget(null);
+    setScreen('account');
     showToast(
       awardedBonus > 0
         ? isBn
@@ -772,16 +822,25 @@ export function App() {
     );
   };
 
+  const handleConfirmCashierTrx = (orderId: string, trxId: string) => {
+    completeVerifiedDeposit(orderId, trxId);
+  };
+
   const handleConfirmReceipt = (orderId: string, trxId: string) => {
-    const exists = deposits.some((item) => item.id === orderId);
-    const nextList = exists
+    completeVerifiedDeposit(orderId, trxId);
+  };
+
+  const handleFailedTrx = (orderId: string, trxId: string, reason: string) => {
+    const target =
+      deposits.find((item) => item.id === orderId) ?? cashierTarget ?? receiptTarget;
+    const nextList = deposits.some((item) => item.id === orderId)
       ? deposits.map((item) =>
           item.id === orderId
-            ? { ...item, status: 'review' as const, trxId }
+            ? { ...item, status: 'failed' as const, trxId }
             : item
         )
-      : receiptTarget
-      ? [{ ...receiptTarget, status: 'review' as const, trxId }, ...deposits]
+      : target
+      ? [{ ...target, status: 'failed' as const, trxId }, ...deposits].slice(0, 30)
       : deposits;
     setDeposits(nextList);
     try {
@@ -789,13 +848,10 @@ export function App() {
     } catch {
       // ignore storage error
     }
+    setCashierTarget(null);
     setReceiptTarget(null);
-    setScreen('deposit');
-    showToast(
-      isBn
-        ? 'রিকোয়েস্ট সফলভাবে জমা হয়েছে (রিভিউতে আছে)'
-        : 'Receipt submitted — order is under review'
-    );
+    setScreen('account');
+    showToast(reason);
   };
 
   const handleSelectLang = (next: Lang) => {
@@ -938,7 +994,49 @@ export function App() {
         }),
       ],
     };
-  }, [activeProfile.uid]);
+  }, [activeProfile.uid, deposits.length, balance, usersVersion]);
+
+  const usedTrxIds = useMemo(
+    () =>
+      deposits
+        .filter((d) => d.status === 'complete' && d.trxId)
+        .map((d) => d.trxId as string),
+    [deposits]
+  );
+
+  const { activityTodayBonus, activityTotalBonus } = useMemo(() => {
+    const now = new Date();
+    const todayPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(now.getDate()).padStart(2, '0')}`;
+    const parseAmountText = (txt: string): number => {
+      const m = txt.match(/[\d.]+/);
+      return m ? parseFloat(m[0]) || 0 : 0;
+    };
+
+    let todaySum = 0;
+    let totalSum = 0;
+
+    for (const g of giftHistory) {
+      const amt = Number(g.amount) || 0;
+      totalSum += amt;
+      if ((g.createdAt || '').startsWith(todayPrefix)) todaySum += amt;
+    }
+
+    for (const item of activeProfile.vipHistory) {
+      if (item.type === 'levelup' || item.type === 'monthly' || item.type === 'deposit') {
+        const amt = parseAmountText(item.amountText || '');
+        totalSum += amt;
+        if ((item.time || '').startsWith(todayPrefix)) todaySum += amt;
+      }
+    }
+
+    return {
+      activityTodayBonus: Number(todaySum.toFixed(2)),
+      activityTotalBonus: Number(totalSum.toFixed(2)),
+    };
+  }, [giftHistory, activeProfile.vipHistory]);
 
   const maybeShowBonusPopup = (uid: string) => {
     if (!isFirstDepositPopupDismissedToday(uid)) {
@@ -991,7 +1089,7 @@ export function App() {
 
   const handleBottomNav = (
     tab: NavTabId,
-    current: 'home' | 'account' | 'wallet' | 'promotion'
+    current: 'home' | 'account' | 'wallet' | 'promotion' | 'activity'
   ) => {
     if (tab === 'home') {
       if (current === 'home') {
@@ -1021,7 +1119,11 @@ export function App() {
       return;
     }
     if (tab === 'activity') {
-      setScreen('gifts');
+      if (current !== 'activity') {
+        setReturnScreen(current);
+        setScreen('activity');
+        maybeShowBonusPopup(activeProfile.uid);
+      }
       return;
     }
     if (tab === 'promotion') {
@@ -1036,7 +1138,9 @@ export function App() {
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = normalizePhone(phone);
-    if (cleaned.length < 6) {
+    const normalizedForMatch =
+      countryCode === '+880' ? cleaned.replace(/^0+/, '') : cleaned;
+    if (normalizedForMatch.length < 6) {
       showToast(
         isBn ? 'সঠিক ফোন নাম্বার লিখুন' : 'Please enter a valid phone number'
       );
@@ -1048,9 +1152,13 @@ export function App() {
     }
 
     const users = loadUsers();
-    const matched = users.find(
-      (u) => u.phone === cleaned && u.countryCode === countryCode
-    );
+    const matched = users.find((u) => {
+      const uClean =
+        u.countryCode === '+880'
+          ? normalizePhone(u.phone || '').replace(/^0+/, '')
+          : normalizePhone(u.phone || '');
+      return u.countryCode === countryCode && uClean === normalizedForMatch;
+    });
     if (!matched) {
       showToast(
         isBn
@@ -1092,52 +1200,30 @@ export function App() {
     setScreen('home');
   };
 
-  const handleRegister = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = normalizePhone(regPhone);
-    if (cleaned.length < 6) {
-      showToast(
-        isBn ? 'সঠিক ফোন নাম্বার লিখুন' : 'Please enter a valid phone number'
-      );
-      return;
-    }
-    if (regPassword.length < 6) {
-      showToast(
-        isBn
-          ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'
-          : 'Password must be at least 6 characters'
-      );
-      return;
-    }
-    if (regPassword !== regConfirm) {
-      showToast(isBn ? 'পাসওয়ার্ড মেলেনি' : 'Passwords do not match');
-      return;
-    }
-    if (!regAgree) {
-      showToast(
-        isBn
-          ? 'অনুগ্রহ করে প্রাইভেসি অ্যাগ্রিমেন্টে সম্মত হন'
-          : 'Please agree to the privacy agreement'
-      );
-      return;
-    }
+  const checkPhoneExists = (code: string, rawPhone: string): boolean => {
+    const cleaned = normalizePhone(rawPhone).replace(/^0+/, '');
+    if (!cleaned) return false;
+    return loadUsers().some((u) => {
+      const uCleaned = normalizePhone(u.phone || '').replace(/^0+/, '');
+      return u.countryCode === code && uCleaned === cleaned;
+    });
+  };
 
+  const handleRegisterSubmit = (payload: RegisterPayload): boolean => {
+    const cleaned = normalizePhone(payload.phone).replace(/^0+/, '');
     const users = loadUsers();
-    const exists = users.some(
-      (u) => u.phone === cleaned && u.countryCode === regCode
-    );
+    const exists = users.some((u) => {
+      const uCleaned = normalizePhone(u.phone || '').replace(/^0+/, '');
+      return u.countryCode === payload.countryCode && uCleaned === cleaned;
+    });
     if (exists) {
-      showToast(
-        isBn
-          ? 'এই নাম্বারটি ইতিমধ্যেই নিবন্ধিত'
-          : 'This phone number is already registered'
-      );
-      return;
+      return false;
     }
 
     const newUid = generateUniqueUid(users);
     const newNickname = generateRandomMemberName();
     const newVipLevel = 0;
+    const deviceId = getOrCreateDeviceId();
 
     const newProfile: ActiveProfile = {
       uid: newUid,
@@ -1157,10 +1243,10 @@ export function App() {
     saveUsers([
       ...users,
       {
-        countryCode: regCode,
+        countryCode: payload.countryCode,
         phone: cleaned,
-        password: regPassword,
-        inviteCode: regInvite.trim() || undefined,
+        password: payload.password,
+        inviteCode: payload.inviteCode.trim() || undefined,
         uid: newUid,
         nickname: newNickname,
         vipLevel: newVipLevel,
@@ -1173,6 +1259,7 @@ export function App() {
         firstDepositAmount: 0,
         avatar: DEFAULT_AVATAR,
         email: '',
+        deviceId,
       },
     ]);
 
@@ -1181,7 +1268,7 @@ export function App() {
       localStorage.setItem(
         REMEMBER_KEY,
         JSON.stringify({
-          countryCode: regCode,
+          countryCode: payload.countryCode,
           phone: cleaned,
           password: '',
           remember: true,
@@ -1191,23 +1278,23 @@ export function App() {
       // ignore storage error
     }
 
+    setUsersVersion((v) => v + 1);
     setActiveProfile(newProfile);
     setClaimedBonusTiers([]);
     updateBalance(0);
     setAnnouncementOpen(false);
     setFirstDepModalOpen(false);
-    setCountryCode(regCode);
+    setCountryCode(payload.countryCode);
     setPhone(cleaned);
     setPassword('');
-    setRegPhone('');
-    setRegPassword('');
-    setRegConfirm('');
+    setRegInvite('');
     setScreen('login');
     showToast(
       isBn
         ? 'রেজিস্ট্রেশন সফল হয়েছে! এখন লগইন করুন'
         : 'Account created! Please log in'
     );
+    return true;
   };
 
   const handleLogout = () => {
@@ -1491,11 +1578,11 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#ECEEF7] flex items-start md:items-center justify-center">
+    <div className="min-h-[100dvh] w-full bg-[#ECEEF7] flex items-stretch md:items-center justify-center md:py-3 md:px-4">
       {/* Mobile viewport shell */}
       <div
         ref={frameRef}
-        className="relative w-full max-w-[430px] h-[100dvh] bg-[#F7F8FF] overflow-hidden shadow-[0_12px_40px_rgba(24,29,56,0.12)]"
+        className="relative w-full max-w-[430px] h-[100dvh] md:h-[min(100dvh-24px,920px)] md:rounded-[28px] md:border md:border-[#DDE2EF] bg-[#F7F8FF] overflow-hidden shadow-[0_14px_44px_rgba(24,29,56,0.14)]"
       >
         {/* LOGIN PAGE — exact screenshot overlay */}
         {screen === 'login' && (
@@ -1619,10 +1706,7 @@ export function App() {
               <button
                 type="button"
                 aria-label="Register"
-                onClick={() => {
-                  setRegCode(countryCode);
-                  setScreen('register');
-                }}
+                onClick={() => setScreen('register')}
                 className="absolute left-[11.11%] top-[74.29%] w-[78.06%] h-[5.33%] rounded-full bg-transparent cursor-pointer active:bg-black/5"
               />
             </div>
@@ -1631,164 +1715,15 @@ export function App() {
 
         {/* REGISTER PAGE */}
         {screen === 'register' && (
-          <div className="w-full h-full overflow-y-auto bg-[#F7F8FF] flex flex-col">
-            <div className="bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white px-4 pt-3 pb-6 shrink-0">
-              <div className="flex items-center justify-between mb-4">
-                <button
-                  type="button"
-                  aria-label="Back to login"
-                  onClick={() => setScreen('login')}
-                  className="w-9 h-9 -ml-2 flex items-center justify-center rounded-full active:bg-white/15 cursor-pointer"
-                >
-                  <ChevronLeft size={24} />
-                </button>
-                <span className="font-extrabold italic tracking-wide text-[20px]">
-                  HGNICE
-                </span>
-                <span className="w-9" />
-              </div>
-              <h1 className="text-[20px] font-bold">
-                {isBn ? 'রেজিস্ট্রেশন' : 'Register'}
-              </h1>
-              <p className="text-[12.5px] text-white/90 mt-1">
-                {isBn
-                  ? 'ফোন নাম্বার দিয়ে রেজিস্ট্রেশন করুন'
-                  : 'Please register by phone number'}
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleRegister}
-              className="flex-1 px-5 py-6 flex flex-col gap-4"
-            >
-              <div>
-                <label className="block text-[14px] font-medium text-[#1E2637] mb-2">
-                  {isBn ? 'ফোন নাম্বার' : 'Phone number'}
-                </label>
-                <div className="flex gap-2.5">
-                  <select
-                    aria-label="Country code"
-                    value={regCode}
-                    onChange={(e) => setRegCode(e.target.value)}
-                    className="w-[96px] h-[48px] bg-white rounded-[10px] px-3 text-[15px] text-[#4B5565] outline-none border border-transparent focus:border-[#F95959]/40"
-                  >
-                    {COUNTRY_CODES.map((code) => (
-                      <option key={code} value={code}>
-                        {code}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="tel-national"
-                    placeholder={
-                      isBn ? 'ফোন নাম্বার লিখুন' : 'Please enter the phone number'
-                    }
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(normalizePhone(e.target.value))}
-                    className="flex-1 h-[48px] bg-white rounded-[10px] px-3.5 text-[15px] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border border-transparent focus:border-[#F95959]/40"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[14px] font-medium text-[#1E2637] mb-2">
-                  {isBn ? 'পাসওয়ার্ড সেট করুন' : 'Set password'}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showRegPass ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    placeholder={isBn ? 'পাসওয়ার্ড লিখুন' : 'Set password'}
-                    value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
-                    className="w-full h-[48px] bg-white rounded-[10px] pl-3.5 pr-11 text-[15px] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border border-transparent focus:border-[#F95959]/40"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showRegPass ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowRegPass((v) => !v)}
-                    className="absolute right-0 top-0 h-[48px] w-11 flex items-center justify-center text-[#B5BCCB] cursor-pointer"
-                  >
-                    {showRegPass ? <Eye size={19} /> : <EyeOff size={19} />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[14px] font-medium text-[#1E2637] mb-2">
-                  {isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm password'}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showRegConfirm ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    placeholder={
-                      isBn ? 'পুনরায় পাসওয়ার্ড লিখুন' : 'Confirm password'
-                    }
-                    value={regConfirm}
-                    onChange={(e) => setRegConfirm(e.target.value)}
-                    className="w-full h-[48px] bg-white rounded-[10px] pl-3.5 pr-11 text-[15px] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border border-transparent focus:border-[#F95959]/40"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showRegConfirm ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowRegConfirm((v) => !v)}
-                    className="absolute right-0 top-0 h-[48px] w-11 flex items-center justify-center text-[#B5BCCB] cursor-pointer"
-                  >
-                    {showRegConfirm ? <Eye size={19} /> : <EyeOff size={19} />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[14px] font-medium text-[#1E2637] mb-2">
-                  {isBn ? 'ইনভাইট কোড' : 'Invite code'}
-                </label>
-                <input
-                  type="text"
-                  placeholder={
-                    isBn
-                      ? 'ইনভাইট কোড লিখুন (ঐচ্ছিক)'
-                      : 'Please enter the invitation code (optional)'
-                  }
-                  value={regInvite}
-                  onChange={(e) => setRegInvite(e.target.value)}
-                  className="w-full h-[48px] bg-white rounded-[10px] px-3.5 text-[15px] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border border-transparent focus:border-[#F95959]/40"
-                />
-              </div>
-
-              <label className="flex items-center gap-2.5 text-[13px] text-[#768096] cursor-pointer select-none mt-1">
-                <input
-                  type="checkbox"
-                  checked={regAgree}
-                  onChange={(e) => setRegAgree(e.target.checked)}
-                  className="w-4 h-4 accent-[#F95959]"
-                />
-                <span>
-                  {isBn
-                    ? 'আমি প্রাইভেসি অ্যাগ্রিমেন্ট পড়েছি এবং সম্মত আছি'
-                    : 'I have read and agree to the Privacy Agreement'}
-                </span>
-              </label>
-
-              <button
-                type="submit"
-                className="w-full h-[46px] mt-3 rounded-full bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white font-semibold text-[16px] shadow-[0_6px_16px_rgba(249,89,89,0.28)] active:opacity-90 cursor-pointer"
-              >
-                {isBn ? 'রেজিস্টার' : 'Register'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScreen('login')}
-                className="w-full h-[46px] rounded-full bg-white border border-[#F95959] text-[#F95959] font-semibold text-[15px] active:bg-[#FFF5F5] cursor-pointer"
-              >
-                {isBn ? 'অ্যাকাউন্ট আছে? লগইন করুন' : 'I have an account? Log in'}
-              </button>
-            </form>
-          </div>
+          <RegisterView
+            lang={lang}
+            initialCountryCode={countryCode}
+            initialInviteCode={regInvite}
+            onSelectLang={handleSelectLang}
+            onCheckPhoneExists={checkPhoneExists}
+            onSubmit={handleRegisterSubmit}
+            onGoLogin={() => setScreen('login')}
+          />
         )}
 
         {/* HOME PAGE — exact stitched screenshots with fixed header & curved nav */}
@@ -1889,7 +1824,7 @@ export function App() {
                     type="button"
                     aria-label="Sports"
                     onClick={() => setHomeSection('sports')}
-                    className="absolute left-[3.2%] top-[17.82%] w-[31.6%] h-[6.11%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    className="absolute left-[3.2%] top-[17.80%] w-[31.6%] h-[4.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
                   {/* Casino (girl icon) -> DG / EVO / Sexy Casino */}
@@ -1897,7 +1832,7 @@ export function App() {
                     type="button"
                     aria-label="Casino"
                     onClick={() => setHomeSection('casino')}
-                    className="absolute left-[34.8%] top-[17.82%] w-[31.2%] h-[6.11%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    className="absolute left-[34.8%] top-[17.80%] w-[31.2%] h-[4.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
                   {/* Rummy / PVC (single card right after Casino) -> 365 Rummy */}
@@ -1905,7 +1840,23 @@ export function App() {
                     type="button"
                     aria-label="Rummy"
                     onClick={() => setHomeSection('rummy')}
-                    className="absolute left-[66.0%] top-[17.82%] w-[30.8%] h-[6.11%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    className="absolute left-[66.0%] top-[17.80%] w-[30.8%] h-[4.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Fishing (shark banner) -> Fishing games grid */}
+                  <button
+                    type="button"
+                    aria-label="Fishing"
+                    onClick={() => setHomeSection('fishing')}
+                    className="absolute left-[3.24%] top-[23.02%] w-[45.0%] h-[3.52%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Original (plane banner) -> Mini games grid */}
+                  <button
+                    type="button"
+                    aria-label="Original"
+                    onClick={() => setHomeSection('original')}
+                    className="absolute left-[51.85%] top-[23.02%] w-[44.9%] h-[3.52%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
                   {/* Win Go card hitbox */}
@@ -1932,10 +1883,12 @@ export function App() {
               ) : homeSection === 'slots' ||
                 homeSection === 'sports' ||
                 homeSection === 'casino' ||
-                homeSection === 'rummy' ? (
+                homeSection === 'rummy' ||
+                homeSection === 'fishing' ||
+                homeSection === 'original' ? (
                 <div className="w-full bg-[#F7F7FF] select-none">
-                  {/* Top shared banner + category selector slice from exact Lottery screenshot */}
-                  <div className="relative w-full aspect-[1080/1618] overflow-hidden bg-[#F7F7FF]">
+                  {/* Top shared banner + category selector slice from exact Lottery screenshot (cuts cleanly below Fishing | Original) */}
+                  <div className="relative w-full aspect-[1080/1512] overflow-hidden bg-[#F7F7FF]">
                     <img
                       src={HOME_LOTTERY_IMG}
                       alt="HGNICE Home Header Categories"
@@ -1945,7 +1898,7 @@ export function App() {
 
                     {/* Auto-rotating 5-banner carousel */}
                     <div
-                      className="absolute left-[3.33%] top-[1.11%] w-[93.33%] h-[28.43%] rounded-[12px] overflow-hidden shadow-[0_2px_10px_rgba(220,40,40,0.12)] cursor-pointer"
+                      className="absolute left-[3.33%] top-[1.19%] w-[93.33%] h-[30.42%] rounded-[12px] overflow-hidden shadow-[0_2px_10px_rgba(220,40,40,0.12)] cursor-pointer"
                       onClick={() =>
                         setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length)
                       }
@@ -1985,7 +1938,7 @@ export function App() {
                       type="button"
                       aria-label="Popular"
                       onClick={() => setHomeSection('popular')}
-                      className="absolute left-[3.24%] top-[35.91%] w-[32.96%] h-[22.99%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                      className="absolute left-[3.24%] top-[38.43%] w-[32.96%] h-[24.60%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
                     />
 
                     {/* Lottery hitbox */}
@@ -1993,7 +1946,7 @@ export function App() {
                       type="button"
                       aria-label="Lottery"
                       onClick={() => setHomeSection('lottery')}
-                      className="absolute left-[40.28%] top-[35.91%] w-[26.39%] h-[22.99%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                      className="absolute left-[40.28%] top-[38.43%] w-[26.39%] h-[24.60%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
                     />
 
                     {/* Slots hitbox */}
@@ -2001,7 +1954,7 @@ export function App() {
                       type="button"
                       aria-label="Slots"
                       onClick={() => setHomeSection('slots')}
-                      className="absolute left-[69.4%] top-[35.91%] w-[27.3%] h-[22.99%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                      className="absolute left-[69.4%] top-[38.43%] w-[27.3%] h-[24.60%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
                     />
 
                     {/* Sports hitbox (ball icon) */}
@@ -2009,7 +1962,7 @@ export function App() {
                       type="button"
                       aria-label="Sports"
                       onClick={() => setHomeSection('sports')}
-                      className="absolute left-[3.2%] top-[61.62%] w-[31.6%] h-[21.14%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                      className="absolute left-[3.2%] top-[65.87%] w-[31.6%] h-[16.67%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                     />
 
                     {/* Casino hitbox (girl icon) */}
@@ -2017,7 +1970,7 @@ export function App() {
                       type="button"
                       aria-label="Casino"
                       onClick={() => setHomeSection('casino')}
-                      className="absolute left-[34.8%] top-[61.62%] w-[31.2%] h-[21.14%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                      className="absolute left-[34.8%] top-[65.87%] w-[31.2%] h-[16.67%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                     />
 
                     {/* Rummy / PVC hitbox (single card right after Casino) */}
@@ -2025,7 +1978,23 @@ export function App() {
                       type="button"
                       aria-label="Rummy"
                       onClick={() => setHomeSection('rummy')}
-                      className="absolute left-[66.0%] top-[61.62%] w-[30.8%] h-[21.14%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                      className="absolute left-[66.0%] top-[65.87%] w-[30.8%] h-[16.67%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    />
+
+                    {/* Fishing hitbox (left banner) */}
+                    <button
+                      type="button"
+                      aria-label="Fishing"
+                      onClick={() => setHomeSection('fishing')}
+                      className="absolute left-[3.24%] top-[85.32%] w-[45.0%] h-[12.63%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    />
+
+                    {/* Original hitbox (right banner) */}
+                    <button
+                      type="button"
+                      aria-label="Original"
+                      onClick={() => setHomeSection('original')}
+                      className="absolute left-[51.85%] top-[85.32%] w-[44.9%] h-[12.63%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                     />
                   </div>
 
@@ -2057,6 +2026,7 @@ export function App() {
                           src={HOME_SLOTS_GRID_IMG}
                           alt="Slots Games"
                           draggable={false}
+                          decoding="async"
                           className="block w-full h-auto pointer-events-none select-none"
                         />
                       </div>
@@ -2078,6 +2048,7 @@ export function App() {
                         src={HOME_SPORTS_GRID_IMG}
                         alt="Sports Games"
                         draggable={false}
+                        decoding="async"
                         className="block w-full h-auto pointer-events-none select-none"
                       />
                     </div>
@@ -2098,6 +2069,7 @@ export function App() {
                         src={HOME_CASINO_GRID_IMG}
                         alt="Casino Games"
                         draggable={false}
+                        decoding="async"
                         className="block w-full h-auto pointer-events-none select-none"
                       />
                     </div>
@@ -2118,10 +2090,56 @@ export function App() {
                         src={HOME_RUMMY_GRID_IMG}
                         alt="PVC Rummy Game"
                         draggable={false}
+                        decoding="async"
                         className="block w-full h-auto pointer-events-none select-none"
                       />
                     </div>
                   )}
+
+                  {homeSection === 'fishing' && (
+                    <div
+                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
+                      onClick={() =>
+                        showToast(
+                          isBn
+                            ? 'ফিশিং গেম শীঘ্রই চালু হবে!'
+                            : 'Fishing games coming soon!'
+                        )
+                      }
+                    >
+                      <img
+                        src={HOME_FISHING_GRID_IMG}
+                        alt="Fishing Games"
+                        draggable={false}
+                        decoding="async"
+                        className="block w-full h-auto pointer-events-none select-none"
+                      />
+                    </div>
+                  )}
+
+                  {homeSection === 'original' && (
+                    <div
+                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
+                      onClick={() =>
+                        showToast(
+                          isBn
+                            ? 'মিনি গেম শীঘ্রই চালু হবে!'
+                            : 'Mini games coming soon!'
+                        )
+                      }
+                    >
+                      <img
+                        src={HOME_ORIGINAL_GRID_IMG}
+                        alt="Mini Games"
+                        draggable={false}
+                        decoding="async"
+                        className="block w-full h-auto pointer-events-none select-none"
+                      />
+                    </div>
+                  )}
+
+                  {/* Live Winning information section below ALL 6 category grids */}
+                  <ExactWinningInfo inline latestUserWin={latestUserWin} />
                 </div>
               ) : (
                 <div className="relative w-full aspect-[1080/7085] bg-[#F7F7FF] select-none">
@@ -2203,7 +2221,7 @@ export function App() {
                     type="button"
                     aria-label="Sports"
                     onClick={() => setHomeSection('sports')}
-                    className="absolute left-[3.2%] top-[14.07%] w-[31.6%] h-[4.83%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    className="absolute left-[3.2%] top-[14.06%] w-[31.6%] h-[3.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
                   {/* Casino (girl icon) -> DG / EVO / Sexy Casino */}
@@ -2211,7 +2229,7 @@ export function App() {
                     type="button"
                     aria-label="Casino"
                     onClick={() => setHomeSection('casino')}
-                    className="absolute left-[34.8%] top-[14.07%] w-[31.2%] h-[4.83%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    className="absolute left-[34.8%] top-[14.06%] w-[31.2%] h-[3.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
                   {/* Rummy / PVC (single card right after Casino) -> 365 Rummy */}
@@ -2219,7 +2237,23 @@ export function App() {
                     type="button"
                     aria-label="Rummy"
                     onClick={() => setHomeSection('rummy')}
-                    className="absolute left-[66.0%] top-[14.07%] w-[30.8%] h-[4.83%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                    className="absolute left-[66.0%] top-[14.06%] w-[30.8%] h-[3.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Fishing (shark banner) -> Fishing games grid */}
+                  <button
+                    type="button"
+                    aria-label="Fishing"
+                    onClick={() => setHomeSection('fishing')}
+                    className="absolute left-[3.24%] top-[18.18%] w-[45.0%] h-[2.78%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
+                  {/* Original (plane banner) -> Mini games grid */}
+                  <button
+                    type="button"
+                    aria-label="Original"
+                    onClick={() => setHomeSection('original')}
+                    className="absolute left-[51.85%] top-[18.18%] w-[44.9%] h-[2.78%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
                   {/* Exact-size live rotating Winning information (syncs real user wins immediately!) */}
@@ -2528,7 +2562,9 @@ export function App() {
           <DepositCashierView
             lang={lang}
             record={cashierTarget}
+            usedTrxIds={usedTrxIds}
             onConfirmTrx={handleConfirmCashierTrx}
+            onFailedTrx={handleFailedTrx}
             onBack={() => {
               setCashierTarget(null);
               setScreen('deposit');
@@ -2579,7 +2615,9 @@ export function App() {
           <SubmitReceiptView
             lang={lang}
             record={receiptTarget}
+            usedTrxIds={usedTrxIds}
             onConfirm={handleConfirmReceipt}
+            onFailedTrx={handleFailedTrx}
             onBack={() => setScreen('deposit')}
             onToast={showToast}
           />
@@ -2692,6 +2730,20 @@ export function App() {
           />
         )}
 
+        {/* ACTIVITY PAGE (Bottom nav tab #2) */}
+        {screen === 'activity' && (
+          <ActivityView
+            lang={lang}
+            todayBonus={activityTodayBonus}
+            totalBonus={activityTotalBonus}
+            onOpenGifts={() => setScreen('gifts')}
+            onOpenVip={() => setScreen('vip')}
+            onOpenDeposit={() => openDepositFrom('activity')}
+            onBottomNav={(t) => handleBottomNav(t, 'activity')}
+            onToast={showToast}
+          />
+        )}
+
         {/* PLATFORM NAME CHANGE ANNOUNCEMENT POPUP (3533bc9d.jpg) */}
         {announcementOpen && screen === 'home' && (
           <AnnouncementModal
@@ -2709,14 +2761,15 @@ export function App() {
           (screen === 'home' ||
             screen === 'account' ||
             screen === 'wallet' ||
-            screen === 'promotion') && (
+            screen === 'promotion' ||
+            screen === 'activity') && (
             <FirstDepositBonusModal
               lang={lang}
               claimedTiers={claimedBonusTiers}
               firstDepositAmount={activeProfile.firstDepositAmount}
               onClaimTier={handleClaimBonusTier}
               onDepositClick={() => openDepositFrom(screen)}
-              onActivityClick={() => setScreen('gifts')}
+              onActivityClick={() => setScreen('activity')}
               onClose={(dontShowFor24h) => {
                 if (dontShowFor24h) {
                   dismissFirstDepositPopupToday(activeProfile.uid);

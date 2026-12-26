@@ -114,10 +114,12 @@ function makeWinner(seed: number, existingNames: string[] = []): WinnerRow {
 }
 
 interface ExactWinningInfoProps {
-  /** Top offset % relative to parent scrollable image */
-  topPercent: string;
-  /** Height % relative to parent scrollable image (covers the 4 winning cards exactly) */
-  heightPercent: string;
+  /** Top offset % relative to parent scrollable image (overlay mode) */
+  topPercent?: string;
+  /** Height % relative to parent scrollable image (overlay mode) */
+  heightPercent?: string;
+  /** Render as a normal-flow section with | Winning information heading */
+  inline?: boolean;
   /** Optional real user wins to push immediately to the top of the live feed */
   latestUserWin?: UserWinItem | null;
 }
@@ -129,6 +131,7 @@ interface ExactWinningInfoProps {
 export const ExactWinningInfo: React.FC<ExactWinningInfoProps> = ({
   topPercent,
   heightPercent,
+  inline = false,
   latestUserWin,
 }) => {
   const [rows, setRows] = useState<WinnerRow[]>(() => {
@@ -176,50 +179,75 @@ export const ExactWinningInfo: React.FC<ExactWinningInfoProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
+  const cards = rows.map((item) => (
+    <div
+      key={item.uid}
+      className={`w-full ${
+        inline ? 'h-[62px]' : 'h-[22.2%]'
+      } bg-white rounded-[8px] px-[2.4%] flex items-center justify-between shadow-[0_1px_4px_rgba(30,38,55,0.03)] ${
+        item.isFresh ? 'animate-winner-in' : ''
+      }`}
+    >
+      {/* Left: exact tiny circular avatar + masked ID */}
+      <div className="flex items-center gap-[8px] min-w-0 w-[40%]">
+        <img
+          src={item.avatar}
+          alt=""
+          draggable={false}
+          decoding="async"
+          className="w-[clamp(30px,9.6vw,41px)] h-[clamp(30px,9.6vw,41px)] rounded-full object-cover shrink-0"
+        />
+        <span className="text-[clamp(11px,3.1vw,13.5px)] font-medium text-[#1E2637] truncate">
+          {item.name}
+        </span>
+      </div>
+
+      {/* Center: exact Win Go ball thumbnail */}
+      <img
+        src={WINGO_THUMB}
+        alt=""
+        draggable={false}
+        decoding="async"
+        className={`w-[19.8%] ${
+          inline ? 'h-[42px]' : 'h-[68%]'
+        } rounded-[6px] object-cover shrink-0`}
+      />
+
+      {/* Right: exact Receive amount + subtitle */}
+      <div className="w-[34%] flex flex-col items-start justify-center leading-tight pl-2.5">
+        <span className="text-[clamp(11px,3.15vw,13.5px)] font-bold text-[#1E2637] whitespace-nowrap">
+          Receive ৳{formatBDT(item.amount)}
+        </span>
+        <span className="text-[clamp(9.5px,2.5vw,11px)] text-[#8A92A6] whitespace-nowrap mt-[2px]">
+          Winning amount
+        </span>
+      </div>
+    </div>
+  ));
+
+  if (inline) {
+    return (
+      <section className="w-full bg-[#F7F7FF] px-[3.15%] pt-3 pb-2 select-none pointer-events-none">
+        <div className="flex items-center gap-2 pb-2.5">
+          <span
+            aria-hidden="true"
+            className="w-[3.5px] h-[16px] rounded-full bg-[#FA6160]"
+          />
+          <h3 className="text-[16px] font-bold text-[#1E2637] leading-none">
+            Winning information
+          </h3>
+        </div>
+        <div className="flex flex-col gap-[8px]">{cards}</div>
+      </section>
+    );
+  }
+
   return (
     <div
       style={{ top: topPercent, height: heightPercent }}
       className="absolute inset-x-0 bg-[#F7F7FF] px-[3.15%] flex flex-col justify-between overflow-hidden pointer-events-none select-none"
     >
-      {rows.map((item) => (
-        <div
-          key={item.uid}
-          className={`w-full h-[22.2%] bg-white rounded-[8px] px-[2.4%] flex items-center justify-between shadow-[0_1px_4px_rgba(30,38,55,0.03)] ${
-            item.isFresh ? 'animate-winner-in' : ''
-          }`}
-        >
-          {/* Left: exact tiny circular avatar + masked ID */}
-          <div className="flex items-center gap-[8px] min-w-0 w-[40%]">
-            <img
-              src={item.avatar}
-              alt=""
-              draggable={false}
-              className="w-[clamp(30px,9.6vw,41px)] h-[clamp(30px,9.6vw,41px)] rounded-full object-cover shrink-0"
-            />
-            <span className="text-[clamp(11px,3.1vw,13.5px)] font-medium text-[#1E2637] truncate">
-              {item.name}
-            </span>
-          </div>
-
-          {/* Center: exact Win Go ball thumbnail */}
-          <img
-            src={WINGO_THUMB}
-            alt=""
-            draggable={false}
-            className="w-[19.8%] h-[68%] rounded-[6px] object-cover shrink-0"
-          />
-
-          {/* Right: exact Receive amount + subtitle */}
-          <div className="w-[34%] flex flex-col items-start justify-center leading-tight pl-2.5">
-            <span className="text-[clamp(11px,3.15vw,13.5px)] font-bold text-[#1E2637] whitespace-nowrap">
-              Receive ৳{formatBDT(item.amount)}
-            </span>
-            <span className="text-[clamp(9.5px,2.5vw,11px)] text-[#8A92A6] whitespace-nowrap mt-[2px]">
-              Winning amount
-            </span>
-          </div>
-        </div>
-      ))}
+      {cards}
     </div>
   );
 };

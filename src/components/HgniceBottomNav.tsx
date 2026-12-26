@@ -47,6 +47,12 @@ export const HgniceBottomNav: React.FC<HgniceBottomNavProps> = ({
         draggable={false}
         className="block w-full h-full object-fill pointer-events-none select-none"
       />
+      {active === 'activity' && (
+        <span
+          aria-hidden="true"
+          className="absolute left-[26.8%] bottom-[7%] w-[6.4%] h-[4px] rounded-full bg-[#FA6160] pointer-events-none"
+        />
+      )}
 
       {/* Exact 5-tab interactive hitboxes directly over the screenshot icons & labels */}
       <div className="absolute inset-x-0 bottom-0 h-[66%] grid grid-cols-5 pointer-events-auto">

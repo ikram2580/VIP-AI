@@ -53,7 +53,7 @@ const METHODS: Array<{
 }> = [
   { id: 'nagad', label: 'Nagad', icon: PAY_NAGAD_IMG, iconClass: 'w-[44px] h-[44px]' },
   { id: 'bkash', label: 'bKash', icon: PAY_BKASH_IMG, iconClass: 'w-[40px] h-[40px]' },
-  { id: 'usdt', label: 'USDT BONUS', icon: PAY_USDT_IMG, iconClass: 'w-[60px] h-[44px] ml-2 -mt-0.5' },
+  { id: 'usdt', label: 'USDT BONUS', icon: PAY_USDT_IMG, iconClass: 'w-[58px] h-[42px]' },
 ];
 
 /** Exact 12 Nagad channels matching exact-deposit-scroll.jpg */
@@ -350,18 +350,19 @@ export const DepositView: React.FC<DepositViewProps> = ({
                 key={m.id}
                 type="button"
                 onClick={() => handleSelectMethod(m.id)}
-                className={`relative h-[92px] rounded-[10px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-all overflow-visible ${
+                className={`relative h-[92px] rounded-[10px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-all overflow-hidden ${
                   active
                     ? 'bg-gradient-to-b from-[#FF847A] to-[#F95959] text-white shadow-[0_6px_14px_rgba(249,89,89,0.22)]'
                     : 'bg-white text-[#6C7589] shadow-[0_2px_8px_rgba(30,38,55,0.03)]'
                 }`}
               >
-                <div className="h-[46px] flex items-center justify-center">
+                <div className="w-full h-[46px] flex items-center justify-center overflow-hidden">
                   <img
                     src={m.icon}
                     alt={m.label}
                     draggable={false}
-                    className={`${m.iconClass} object-contain pointer-events-none select-none`}
+                    decoding="async"
+                    className={`${m.iconClass} max-w-full max-h-full object-contain pointer-events-none select-none`}
                   />
                 </div>
                 <span className="text-[11.5px] font-medium leading-none whitespace-nowrap">
@@ -595,10 +596,10 @@ export const DepositView: React.FC<DepositViewProps> = ({
       <div className="shrink-0 bg-white border-t border-[#ECEEF5] px-4 py-3 flex items-center justify-between gap-3 z-30">
         <div className="min-w-0 leading-snug">
           <div className="text-[12.5px] text-[#333B4A] truncate">
-            পেমেন্ট মাধ্যম · {currentMethodLabel}
+            {isBn ? 'পেমেন্ট মাধ্যম' : 'Payment method'} · {currentMethodLabel}
           </div>
           <div className="text-[13.5px] font-bold text-[#1E2637] truncate">
-            চ্যানেল · {channel}
+            {isBn ? 'চ্যানেল' : 'Channel'} · {channel}
           </div>
         </div>
         <button

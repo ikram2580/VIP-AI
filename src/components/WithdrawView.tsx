@@ -1399,14 +1399,14 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
             {/* Header */}
             <div className="relative px-4 pt-1 pb-3 flex items-center justify-between border-b border-[#F2F3F8]">
               <div className="flex items-center gap-2.5">
-                <span className="w-[34px] h-[34px] rounded-full bg-gradient-to-br from-[#FFF0F0] to-[#FFE0DF] border border-[#FFD1CF] flex items-center justify-center shrink-0">
-                  <ShieldCheck size={18} strokeWidth={2.2} className="text-[#F95959]" />
+                <span className="w-[36px] h-[36px] rounded-full bg-gradient-to-br from-[#FA6160] to-[#FF8E7E] flex items-center justify-center shrink-0 shadow-[0_3px_10px_rgba(250,97,96,0.28)]">
+                  <ShieldCheck size={18} strokeWidth={2.2} className="text-white" />
                 </span>
                 <div>
                   <h3 className="text-[15.5px] font-semibold text-[#1E2637] leading-tight">
                     {isBn ? 'নিরাপত্তা যাচাই' : 'Security Verification'}
                   </h3>
-                  <p className="text-[11px] text-[#8A92A6] leading-tight mt-0.5">
+                  <p className="text-[11px] text-[#7A8499] leading-tight mt-0.5">
                     {isBn
                       ? 'উইথড্র অনুমোদনের জন্য লগইন পাসওয়ার্ড দিন'
                       : 'Authorize payout with your login password'}
@@ -1429,13 +1429,13 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
               className="px-4 pt-3.5 pb-6 space-y-4"
             >
               {/* Payout Summary Card */}
-              <div className="rounded-[12px] bg-[#F7F8FC] border border-[#ECEEF6] px-3.5 py-3 flex items-center justify-between gap-3">
+              <div className="rounded-[12px] bg-[#FFF7F6] border border-[#FCDAD8] px-3.5 py-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img
                     src={activeMethod.channel === 'usdt' ? REAL_USDT_ICON : REAL_EWALLET_ICON}
                     alt=""
                     draggable={false}
-                    className="w-[34px] h-[34px] rounded-[8px] object-contain shrink-0 bg-white p-0.5 shadow-sm"
+                    className="w-[36px] h-[36px] rounded-[8px] object-contain shrink-0 bg-white p-0.5 shadow-[0_1px_4px_rgba(30,38,55,0.06)]"
                   />
                   <div className="min-w-0">
                     <div className="text-[13px] font-semibold text-[#1E2637] leading-tight">
@@ -1450,7 +1450,7 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                   <div className="text-[10.5px] text-[#8A92A6] leading-tight">
                     {isBn ? 'উত্তোলন পরিমাণ' : 'Withdraw amount'}
                   </div>
-                  <div className="text-[19px] font-bold text-[#F95959] tabular-nums leading-tight mt-0.5">
+                  <div className="text-[19px] font-bold text-[#F5A84E] tabular-nums leading-tight mt-0.5">
                     ৳{formatMoney(numericAmount)}
                   </div>
                 </div>
@@ -1471,17 +1471,17 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                           : 'Please contact Customer Service to reset password'
                       )
                     }
-                    className="text-[11.5px] font-medium text-[#F95959] cursor-pointer active:opacity-70"
+                    className="text-[11.5px] font-medium text-[#FA6B68] cursor-pointer active:opacity-70"
                   >
                     {isBn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}
                   </button>
                 </div>
 
                 <div
-                  className={`flex items-center h-[48px] rounded-[10px] border bg-white px-3.5 transition-all ${
+                  className={`flex items-center h-[48px] rounded-[10px] border bg-[#F9FAFD] px-3.5 transition-all ${
                     pwdError
-                      ? 'border-[#F04438] ring-2 ring-[#F04438]/15'
-                      : 'border-[#DDE2EC] focus-within:border-[#F95959] focus-within:ring-2 focus-within:ring-[#F95959]/15'
+                      ? 'border-[#FA6160] bg-[#FFF8F8] ring-2 ring-[#FA6160]/15'
+                      : 'border-[#E3E7F0] focus-within:border-[#FA6B68] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#FA6B68]/15'
                   }`}
                 >
                   <Lock size={16} className="text-[#8A92A6] shrink-0 mr-2.5" />
@@ -1510,13 +1510,13 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                 </div>
 
                 {pwdError ? (
-                  <div className="mt-2 flex items-start gap-1.5 text-[12px] text-[#E02D3C] font-medium">
+                  <div className="mt-2 flex items-start gap-1.5 text-[12px] text-[#E8524F] font-medium">
                     <AlertCircle size={14} className="shrink-0 mt-[1px]" />
                     <span>{pwdError}</span>
                   </div>
                 ) : (
-                  <p className="mt-2 text-[11px] text-[#9BA3B4] flex items-center gap-1.5">
-                    <Lock size={11} className="shrink-0" />
+                  <p className="mt-2 text-[11px] text-[#8A92A6] flex items-center gap-1.5">
+                    <Lock size={11} className="shrink-0 text-[#F5A84E]" />
                     <span>
                       {isBn
                         ? 'আপনার তথ্য সম্পূর্ণ এনক্রিপ্টেড ও সুরক্ষিত রাখা হয়।'
@@ -1532,22 +1532,18 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                   type="button"
                   disabled={pwdVerifying}
                   onClick={closePwdModal}
-                  className="col-span-2 h-[46px] rounded-full border border-[#D4D9E4] bg-white text-[#5E677A] text-[14px] font-medium cursor-pointer active:bg-[#F5F6FA] disabled:opacity-50"
+                  className="col-span-2 h-[46px] rounded-full border border-[#DDE2EC] bg-white text-[#5E677A] text-[14px] font-medium cursor-pointer active:bg-[#F5F6FA] disabled:opacity-50"
                 >
                   {isBn ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={pwdVerifying || confirmPwd.length === 0}
-                  className={`col-span-3 h-[46px] rounded-full text-white text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-all ${
+                  className={`col-span-3 h-[46px] rounded-full text-white text-[14.5px] font-semibold flex items-center justify-center gap-2 transition-all bg-gradient-to-r from-[#FA6160] to-[#FF8E7E] ${
                     pwdVerifying || confirmPwd.length === 0
-                      ? 'opacity-65 cursor-not-allowed'
-                      : 'cursor-pointer shadow-[0_4px_14px_rgba(249,89,89,0.3)] active:opacity-90'
+                      ? 'opacity-60 cursor-not-allowed'
+                      : 'cursor-pointer shadow-[0_4px_14px_rgba(250,97,96,0.28)] active:opacity-90'
                   }`}
-                  style={{
-                    background:
-                      'linear-gradient(90deg, #F95959 0%, #FF8272 100%)',
-                  }}
                 >
                   {pwdVerifying && (
                     <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />

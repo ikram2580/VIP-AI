@@ -83,7 +83,6 @@ export const WinGoResultPopup: React.FC<WinGoResultPopupProps> = ({
   onClose,
 }) => {
   const [autoClose, setAutoClose] = useState(true);
-  const [countdown, setCountdown] = useState(AUTO_CLOSE_SECONDS);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const isBn = lang === 'bn';
@@ -121,32 +120,21 @@ export const WinGoResultPopup: React.FC<WinGoResultPopupProps> = ({
     });
   }, [data?.isWin, burstKey]);
 
-  // Reset checkmark ON and countdown to 3s on every new popup
+  // Reset checkmark ON on every new popup
   useEffect(() => {
     if (!hasData) return;
     setAutoClose(true);
-    setCountdown(AUTO_CLOSE_SECONDS);
   }, [hasData, burstKey]);
 
-  // Bulletproof wall-clock 3s auto-close timer (independent of parent re-renders)
+  // Silent 3s auto-close timer (label stays locked at 3s without ticking on screen)
   // Auto-closes BOTH Win and Loss popups after 3s ONLY when checked; stays open indefinitely if unchecked
   useEffect(() => {
     if (!hasData || !autoClose) return;
-    const deadline = Date.now() + AUTO_CLOSE_SECONDS * 1000;
-    setCountdown(AUTO_CLOSE_SECONDS);
+    const id = window.setTimeout(() => {
+      onCloseRef.current();
+    }, AUTO_CLOSE_SECONDS * 1000);
 
-    const id = window.setInterval(() => {
-      const remainingMs = deadline - Date.now();
-      if (remainingMs <= 0) {
-        window.clearInterval(id);
-        setCountdown(0);
-        onCloseRef.current();
-      } else {
-        setCountdown(Math.ceil(remainingMs / 1000));
-      }
-    }, 150);
-
-    return () => window.clearInterval(id);
+    return () => window.clearTimeout(id);
   }, [hasData, burstKey, autoClose]);
 
   if (!data) return null;
@@ -296,13 +284,7 @@ export const WinGoResultPopup: React.FC<WinGoResultPopupProps> = ({
           {/* Interactive 3s Auto-Close Checkbox — exact mapped band y=89.3%, left=10.6% */}
           <button
             type="button"
-            onClick={() => {
-              setAutoClose((prev) => {
-                const next = !prev;
-                if (next) setCountdown(AUTO_CLOSE_SECONDS);
-                return next;
-              });
-            }}
+            onClick={() => setAutoClose((prev) => !prev)}
             className="absolute left-[10.6%] top-[89.3%] -translate-y-1/2 flex items-center gap-2 text-[clamp(11px,3.1vw,12.5px)] font-medium cursor-pointer text-white whitespace-nowrap"
           >
             <span
@@ -317,13 +299,7 @@ export const WinGoResultPopup: React.FC<WinGoResultPopupProps> = ({
               )}
             </span>
             <span>
-              {autoClose
-                ? isBn
-                  ? `${Math.max(1, countdown)} সেকেন্ডে স্বয়ংক্রিয় বন্ধ`
-                  : `${Math.max(1, countdown)} ${
-                      Math.max(1, countdown) === 1 ? 'second' : 'seconds'
-                    } auto close`
-                : isBn
+              {isBn
                 ? '3 সেকেন্ডে স্বয়ংক্রিয় বন্ধ'
                 : '3 seconds auto close'}
             </span>
