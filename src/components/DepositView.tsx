@@ -109,7 +109,7 @@ export const DepositView: React.FC<DepositViewProps> = ({
   onBack,
   onToast,
 }) => {
-  const isBn = lang === 'bn';
+  const isBn = true;
   const historyRef = useRef<HTMLDivElement>(null);
 
   const [method, setMethod] = useState<PayMethodId>('nagad');
@@ -595,10 +595,10 @@ export const DepositView: React.FC<DepositViewProps> = ({
       <div className="shrink-0 bg-white border-t border-[#ECEEF5] px-4 py-3 flex items-center justify-between gap-3 z-30">
         <div className="min-w-0 leading-snug">
           <div className="text-[12.5px] text-[#333B4A] truncate">
-            Recharge Method · {currentMethodLabel}
+            পেমেন্ট মাধ্যম · {currentMethodLabel}
           </div>
           <div className="text-[13.5px] font-bold text-[#1E2637] truncate">
-            Channel · {channel}
+            চ্যানেল · {channel}
           </div>
         </div>
         <button

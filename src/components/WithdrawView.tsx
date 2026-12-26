@@ -5,7 +5,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Eye,
+  EyeOff,
+  Lock,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import type { Lang } from './WinGoView';
 
@@ -44,6 +48,7 @@ interface WithdrawViewProps {
   initialView?: WithdrawSubView;
   onAddMethod: (method: Omit<SavedWithdrawMethod, 'id' | 'createdAt'>) => SavedWithdrawMethod;
   onSubmitWithdraw: (method: SavedWithdrawMethod, amount: number) => void;
+  onVerifyPassword: (password: string) => boolean;
   onBack: () => void;
   onToast: (msg: string) => void;
 }
@@ -95,6 +100,7 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
   initialView = 'main',
   onAddMethod,
   onSubmitWithdraw,
+  onVerifyPassword,
   onBack,
   onToast,
 }) => {
@@ -103,6 +109,12 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
   const [tab, setTab] = useState<WithdrawTab>('ewallet');
   const [amountRaw, setAmountRaw] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+
+  // Login password confirmation modal state before entering Pending
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [pwdError, setPwdError] = useState('');
 
   // Locked payout full name from the first saved E-Wallet account
   const lockedEWalletName = useMemo(
@@ -267,6 +279,30 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
       onToast(isBn ? 'পর্যাপ্ত ব্যালেন্স নেই' : 'Insufficient balance');
       return;
     }
+    setConfirmPwd('');
+    setPwdError('');
+    setShowConfirmPwd(false);
+    setPwdModalOpen(true);
+  };
+
+  const handleConfirmWithdrawPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeMethod) return;
+    if (!confirmPwd) {
+      setPwdError(
+        isBn ? 'আপনার লগইন পাসওয়ার্ড লিখুন' : 'Please enter your login password'
+      );
+      return;
+    }
+    if (!onVerifyPassword(confirmPwd)) {
+      setPwdError(
+        isBn ? 'লগইন পাসওয়ার্ড সঠিক নয়' : 'Incorrect login password'
+      );
+      return;
+    }
+    setPwdModalOpen(false);
+    setConfirmPwd('');
+    setPwdError('');
     onSubmitWithdraw(activeMethod, numericAmount);
     setAmountRaw('');
   };
@@ -728,7 +764,7 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
               className="w-full h-[38px] rounded-[8px] bg-white pl-3 pr-8 text-[13px] text-[#333B4A] appearance-none outline-none shadow-[0_1px_4px_rgba(30,38,55,0.03)] cursor-pointer"
             >
               <option value="all">{isBn ? 'সব স্ট্যাটাস' : 'All'}</option>
-              <option value="processing">{isBn ? 'প্রসেসিং' : 'Processing'}</option>
+              <option value="processing">{isBn ? 'পেন্ডিং' : 'Pending'}</option>
               <option value="completed">{isBn ? 'সম্পন্ন' : 'Completed'}</option>
               <option value="rejected">{isBn ? 'বাতিল' : 'Rejected'}</option>
             </select>
@@ -770,12 +806,13 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
           ) : (
             <>
               {filteredHistory.map((item) => {
+                const isPending = item.status === 'processing';
                 const statusColor =
                   item.status === 'completed'
-                    ? 'text-[#18B160]'
+                    ? 'text-[#18B660]'
                     : item.status === 'rejected'
                     ? 'text-[#F95959]'
-                    : 'text-[#F2994A]';
+                    : 'text-[#FA6160]';
                 const statusText =
                   item.status === 'completed'
                     ? isBn
@@ -786,27 +823,27 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                       ? 'বাতিল'
                       : 'Rejected'
                     : isBn
-                    ? 'প্রসেসিং'
-                    : 'Processing';
+                    ? 'পেন্ডিং'
+                    : 'Pending';
                 return (
                   <div
                     key={item.id}
                     className="bg-white rounded-[10px] px-3.5 py-3 shadow-[0_1px_6px_rgba(30,38,55,0.04)]"
                   >
                     <div className="flex items-center justify-between pb-2.5 border-b border-[#F2F3F8]">
-                      <span className="inline-flex items-center justify-center h-[24px] px-3 rounded-[5px] bg-[#F96B6B] text-white text-[12px] font-medium">
+                      <span className="inline-flex items-center justify-center h-[26px] px-4 rounded-[5px] bg-[#FA6160] text-white text-[12.5px] font-medium">
                         {isBn ? 'উইথড্র' : 'Withdraw'}
                       </span>
-                      <span className={`text-[13px] font-medium ${statusColor}`}>
+                      <span className={`text-[13.5px] font-medium ${statusColor}`}>
                         {statusText}
                       </span>
                     </div>
-                    <div className="pt-2.5 space-y-2 text-[12.5px]">
+                    <div className="pt-2.5 space-y-2 text-[13px]">
                       <div className="flex items-center justify-between">
                         <span className="text-[#8A92A6]">
                           {isBn ? 'পরিমাণ' : 'Balance'}
                         </span>
-                        <span className="text-[#F59E0B] font-semibold tabular-nums">
+                        <span className="text-[#F5A84E] font-medium tabular-nums">
                           ৳{formatMoney(item.amount)}
                         </span>
                       </div>
@@ -815,7 +852,7 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                           {isBn ? 'ধরন' : 'Type'}
                         </span>
                         <span className="text-[#6C7589]">
-                          {item.channel === 'usdt' ? 'USDT' : `E-Wallet (${item.methodType})`}
+                          {item.channel === 'usdt' ? 'USDT' : 'E-Wallet'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
@@ -836,17 +873,34 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                           className="flex items-center gap-1.5 text-[#6C7589] tabular-nums truncate cursor-pointer active:opacity-70"
                         >
                           <span className="truncate">{item.orderNumber}</span>
-                          <Copy size={13} className="shrink-0 text-[#9BA3B4]" />
+                          <Copy size={14} className="shrink-0 text-[#9BA3B4]" />
                         </button>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#8A92A6]">
-                          {isBn ? 'মন্তব্য' : 'Remarks'}
-                        </span>
-                        <span className="text-[#6C7589]">
-                          {item.remarks || item.accountMasked}
-                        </span>
-                      </div>
+                      {!isPending && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#8A92A6]">
+                            {isBn ? 'মন্তব্য' : 'Remarks'}
+                          </span>
+                          <span className="text-[#6C7589]">
+                            {item.remarks || ''}
+                          </span>
+                        </div>
+                      )}
+                      {isPending && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onToast(
+                              isBn
+                                ? 'অর্ডার দ্রুত প্রসেস করার অনুরোধ পাঠানো হয়েছে'
+                                : 'Urgent processing request sent'
+                            )
+                          }
+                          className="mt-1.5 w-full h-[38px] rounded-[6px] bg-[#FA6160]/55 text-white text-[14px] font-medium cursor-pointer active:opacity-85"
+                        >
+                          {isBn ? 'অর্ডার দ্রুত করুন (Urge Order)' : 'Urge Order'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1200,62 +1254,95 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
               </span>
             </div>
           ) : (
-            <div className="space-y-2">
-              {withdrawals.slice(0, 3).map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-white rounded-[10px] px-3.5 py-2.5 shadow-[0_1px_4px_rgba(30,38,55,0.03)] text-[12px] space-y-1.5"
-                >
-                  <div className="flex items-center justify-between pb-1.5 border-b border-[#F2F3F8]">
-                    <span className="inline-flex h-[22px] px-2.5 items-center rounded-[5px] bg-[#F96B6B] text-white font-medium text-[11.5px]">
-                      {isBn ? 'উইথড্র' : 'Withdraw'}
-                    </span>
-                    <span
-                      className={`font-medium ${
-                        item.status === 'completed'
-                          ? 'text-[#18B160]'
+            <div className="space-y-2.5">
+              {withdrawals.slice(0, 3).map((item) => {
+                const isPending = item.status === 'processing';
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-[10px] px-3.5 py-3 shadow-[0_1px_4px_rgba(30,38,55,0.03)] text-[12.5px] space-y-2"
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-[#F2F3F8]">
+                      <span className="inline-flex h-[25px] px-4 items-center rounded-[5px] bg-[#FA6160] text-white font-medium text-[12px]">
+                        {isBn ? 'উইথড্র' : 'Withdraw'}
+                      </span>
+                      <span
+                        className={`text-[13px] font-medium ${
+                          item.status === 'completed'
+                            ? 'text-[#18B660]'
+                            : item.status === 'rejected'
+                            ? 'text-[#F95959]'
+                            : 'text-[#FA6160]'
+                        }`}
+                      >
+                        {item.status === 'completed'
+                          ? isBn
+                            ? 'সম্পন্ন'
+                            : 'Completed'
                           : item.status === 'rejected'
-                          ? 'text-[#F95959]'
-                          : 'text-[#F2994A]'
-                      }`}
-                    >
-                      {item.status === 'completed'
-                        ? isBn
-                          ? 'সম্পন্ন'
-                          : 'Completed'
-                        : item.status === 'rejected'
-                        ? isBn
-                          ? 'বাতিল'
-                          : 'Rejected'
-                        : isBn
-                        ? 'প্রসেসিং'
-                        : 'Processing'}
-                    </span>
+                          ? isBn
+                            ? 'বাতিল'
+                            : 'Rejected'
+                          : isBn
+                          ? 'পেন্ডিং'
+                          : 'Pending'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#8A92A6]">
+                        {isBn ? 'পরিমাণ' : 'Balance'}
+                      </span>
+                      <span className="text-[#F5A84E] font-medium tabular-nums">
+                        ৳{formatMoney(item.amount)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#8A92A6]">
+                        {isBn ? 'ধরন' : 'Type'}
+                      </span>
+                      <span className="text-[#6C7589]">
+                        {item.channel === 'usdt' ? 'USDT' : 'E-Wallet'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#8A92A6]">
+                        {isBn ? 'সময়' : 'Time'}
+                      </span>
+                      <span className="text-[#6C7589] tabular-nums">
+                        {item.createdAt}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#8A92A6] shrink-0">
+                        {isBn ? 'অর্ডার নাম্বার' : 'Order number'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(item.orderNumber)}
+                        className="flex items-center gap-1.5 text-[#6C7589] tabular-nums truncate cursor-pointer active:opacity-70"
+                      >
+                        <span className="truncate">{item.orderNumber}</span>
+                        <Copy size={13} className="shrink-0 text-[#9BA3B4]" />
+                      </button>
+                    </div>
+                    {isPending && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onToast(
+                            isBn
+                              ? 'অর্ডার দ্রুত প্রসেস করার অনুরোধ পাঠানো হয়েছে'
+                              : 'Urgent processing request sent'
+                          )
+                        }
+                        className="mt-1 w-full h-[36px] rounded-[6px] bg-[#FA6160]/55 text-white text-[13.5px] font-medium cursor-pointer active:opacity-85"
+                      >
+                        {isBn ? 'অর্ডার দ্রুত করুন (Urge Order)' : 'Urge Order'}
+                      </button>
+                    )}
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#8A92A6]">
-                      {isBn ? 'পরিমাণ' : 'Balance'}
-                    </span>
-                    <span className="text-[#F59E0B] font-semibold tabular-nums">
-                      ৳{formatMoney(item.amount)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#8A92A6]">
-                      {isBn ? 'ধরন' : 'Type'}
-                    </span>
-                    <span className="text-[#6C7589]">{item.methodType}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#8A92A6]">
-                      {isBn ? 'সময়' : 'Time'}
-                    </span>
-                    <span className="text-[#6C7589] tabular-nums">
-                      {item.createdAt}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -1268,6 +1355,109 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Login Password Verification Modal before Withdrawal enters Pending */}
+      {pwdModalOpen && (
+        <div className="absolute inset-0 z-50 bg-black/50 flex flex-col items-center justify-center px-5">
+          <div className="w-full max-w-[346px] rounded-[14px] bg-[#FA6460] p-2.5 shadow-2xl">
+            <div className="flex items-center justify-center gap-3 pt-1 pb-2.5 px-2">
+              <span className="flex-1 h-[1px] bg-white/55" />
+              <span className="text-white text-[17px] font-semibold whitespace-nowrap">
+                {isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Verify Login Password'}
+              </span>
+              <span className="flex-1 h-[1px] bg-white/55" />
+            </div>
+
+            <form
+              onSubmit={handleConfirmWithdrawPassword}
+              className="rounded-[10px] bg-white px-4 pt-5 pb-5 space-y-4"
+            >
+              <div className="text-center">
+                <div className="text-[12.5px] text-[#7A8499]">
+                  {isBn ? 'উত্তোলনের পরিমাণ' : 'Withdrawal amount'}
+                </div>
+                <div className="text-[22px] font-bold text-[#F5A84E] tabular-nums mt-0.5">
+                  ৳{formatMoney(numericAmount)}
+                </div>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-2 text-[14px] font-medium text-[#1E2637] mb-2">
+                  <Lock size={15} className="text-[#FA6160]" />
+                  <span>
+                    {isBn ? 'লগইন পাসওয়ার্ড দিন' : 'Enter login password'}
+                  </span>
+                </label>
+                <div className="flex items-center h-[44px] rounded-[8px] bg-[#F5F6FA] px-3.5">
+                  <input
+                    type={showConfirmPwd ? 'text' : 'password'}
+                    autoFocus
+                    value={confirmPwd}
+                    onChange={(e) => {
+                      setConfirmPwd(e.target.value);
+                      if (pwdError) setPwdError('');
+                    }}
+                    placeholder={
+                      isBn ? 'লগইন পাসওয়ার্ড লিখুন' : 'Login password'
+                    }
+                    className="flex-1 min-w-0 bg-transparent text-[14.5px] text-[#1E2637] outline-none"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showConfirmPwd ? 'Hide' : 'Show'}
+                    onClick={() => setShowConfirmPwd((p) => !p)}
+                    className="text-[#9BA3B4] cursor-pointer ml-2"
+                  >
+                    {showConfirmPwd ? <Eye size={18} /> : <EyeOff size={18} />}
+                  </button>
+                </div>
+                {pwdError && (
+                  <p className="mt-1.5 text-[12px] text-[#EE2F2F] font-medium">
+                    {pwdError}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPwdModalOpen(false);
+                    setConfirmPwd('');
+                    setPwdError('');
+                  }}
+                  className="h-[42px] rounded-full border border-[#D4D9E4] text-[#6C7589] text-[14.5px] font-medium cursor-pointer"
+                >
+                  {isBn ? 'বাতিল' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  className="h-[42px] rounded-full text-white text-[14.5px] font-semibold cursor-pointer active:opacity-90"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, #FA6160 0%, #FF8E7E 100%)',
+                  }}
+                >
+                  {isBn ? 'নিশ্চিত করুন' : 'Confirm'}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => {
+              setPwdModalOpen(false);
+              setConfirmPwd('');
+              setPwdError('');
+            }}
+            className="mt-4 w-[30px] h-[30px] rounded-full border-[1.5px] border-white flex items-center justify-center text-white cursor-pointer"
+          >
+            <X size={17} strokeWidth={2} />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -24,6 +24,7 @@ import {
   type FirstDepositTier,
 } from './components/FirstDepositBonusModal';
 import { SettingsView } from './components/SettingsView';
+import { GameStatsView } from './components/GameStatsView';
 import { WalletView } from './components/WalletView';
 import { PromotionView, type ReferralStats } from './components/PromotionView';
 import {
@@ -51,11 +52,12 @@ type Screen =
   | 'receipt'
   | 'language'
   | 'gifts'
+  | 'gamestats'
   | 'settings'
   | 'wallet'
   | 'promotion'
   | 'notification';
-type HomeSection = 'lottery' | 'popular';
+type HomeSection = 'lottery' | 'popular' | 'slots';
 
 interface StoredUser {
   countryCode: string;
@@ -68,6 +70,8 @@ interface StoredUser {
   turnoverRequired?: number;
   firstDepositBonusClaimed?: boolean;
   firstDepositAmount?: number;
+  avatar?: string;
+  email?: string;
 }
 
 interface ActiveProfile {
@@ -77,6 +81,8 @@ interface ActiveProfile {
   turnoverRequired: number;
   firstDepositBonusClaimed: boolean;
   firstDepositAmount: number;
+  avatar: string;
+  email: string;
 }
 
 const USERS_KEY = 'hgnice_users_v1';
@@ -100,10 +106,19 @@ const LOGIN_IMG = `${BASE}assets/aistudio/Screenshot_____-__-__-__-__-__-____org
 const HOME_HEADER_IMG = `${BASE}assets/hgnice-home-header.jpg`;
 const HOME_LOTTERY_IMG = `${BASE}assets/hgnice-home-lottery-scroll.jpg`;
 const HOME_POPULAR_IMG = `${BASE}assets/hgnice-home-popular-scroll.jpg`;
+const HOME_SLOTS_GRID_IMG = `${BASE}assets/home-slots-grid.jpg`;
 const HOME_BANNERS = [
   {
     src: `${BASE}assets/banner-platform.jpg`,
     alt: 'HGNICE Largest Online Entertainment Platform',
+  },
+  {
+    src: `${BASE}assets/banner-welcome-bn.jpg`,
+    alt: 'HGNICE প্লেয়াটাইফর্মে স্বাগতম',
+  },
+  {
+    src: `${BASE}assets/banner-aviator.jpg`,
+    alt: 'HGNICE Aviator Multiplier Rewards',
   },
   {
     src: `${BASE}assets/banner-youtube.jpg`,
@@ -118,6 +133,7 @@ const ACCOUNT_SCROLL_IMG = `${BASE}assets/hgnice-account-scroll-clean.jpg`;
 const ACCOUNT_REFRESH_IMG = `${BASE}assets/hgnice-account-refresh.png`;
 const VIP0_BADGE_IMG = `${BASE}assets/vip0-badge-exact.png`;
 const VIP2_BADGE_IMG = `${BASE}assets/vip2-badge-exact.png`;
+const DEFAULT_AVATAR = `${BASE}assets/avatars/av-01.jpg`;
 const NOTIFICATIONS_KEY = 'hgnice_notifications_v1';
 const CLAIMED_TIERS_KEY = 'hgnice_claimed_bonus_tiers_v1';
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -229,6 +245,8 @@ function saveActiveProfileToUsers(profile: ActiveProfile) {
       turnoverRequired: profile.turnoverRequired,
       firstDepositBonusClaimed: profile.firstDepositBonusClaimed,
       firstDepositAmount: profile.firstDepositAmount,
+      avatar: profile.avatar,
+      email: profile.email,
     };
     saveUsers(users);
   } catch {
@@ -258,11 +276,14 @@ function ensureProfileForSession(): ActiveProfile {
         const firstDepositBonusClaimed = !!u.firstDepositBonusClaimed;
         const firstDepositAmount =
           typeof u.firstDepositAmount === 'number' ? u.firstDepositAmount : 0;
+        const avatar = u.avatar || DEFAULT_AVATAR;
+        const email = u.email || '';
         if (
           !u.uid ||
           !u.nickname ||
           typeof u.vipLevel !== 'number' ||
-          typeof u.turnoverRequired !== 'number'
+          typeof u.turnoverRequired !== 'number' ||
+          !u.avatar
         ) {
           users[idx] = {
             ...u,
@@ -272,6 +293,8 @@ function ensureProfileForSession(): ActiveProfile {
             turnoverRequired,
             firstDepositBonusClaimed,
             firstDepositAmount,
+            avatar,
+            email,
           };
           saveUsers(users);
         }
@@ -282,6 +305,8 @@ function ensureProfileForSession(): ActiveProfile {
           turnoverRequired,
           firstDepositBonusClaimed,
           firstDepositAmount,
+          avatar,
+          email,
         };
       }
     }
@@ -295,6 +320,8 @@ function ensureProfileForSession(): ActiveProfile {
     turnoverRequired: 0,
     firstDepositBonusClaimed: false,
     firstDepositAmount: 0,
+    avatar: DEFAULT_AVATAR,
+    email: '',
   };
 }
 
@@ -847,6 +874,16 @@ export function App() {
   const handleClaimBonusTier = (tier: FirstDepositTier) => {
     if (claimedBonusTiers.includes(tier.deposit)) return;
     if (activeProfile.firstDepositAmount < tier.deposit) return;
+    if (withdrawMethods.length === 0) {
+      setFirstDepModalOpen(false);
+      openWithdrawFrom(screen, 'addMethod');
+      showToast(
+        isBn
+          ? 'ডিপোজিট বোনাস নেওয়ার জন্য প্রথমে ওয়ালেট নাম্বার অ্যাড করুন'
+          : 'Please add a withdrawal wallet number first to claim bonus'
+      );
+      return;
+    }
     const nextTiers = [...claimedBonusTiers, tier.deposit];
     setClaimedBonusTiers(nextTiers);
     saveClaimedBonusTiers(activeProfile.uid, nextTiers);
@@ -939,7 +976,15 @@ export function App() {
     const matched = users.find(
       (u) => u.phone === cleaned && u.countryCode === countryCode
     );
-    if (users.length > 0 && matched && matched.password !== password) {
+    if (!matched) {
+      showToast(
+        isBn
+          ? 'এই নাম্বারটি রেজিস্ট্রেশন করা নেই, আগে রেজিস্ট্রেশন করুন'
+          : 'Account not found. Please register first'
+      );
+      return;
+    }
+    if (matched.password !== password) {
       showToast(isBn ? 'ভুল পাসওয়ার্ড' : 'Incorrect password');
       return;
     }
@@ -1026,6 +1071,8 @@ export function App() {
       turnoverRequired: 0,
       firstDepositBonusClaimed: false,
       firstDepositAmount: 0,
+      avatar: DEFAULT_AVATAR,
+      email: '',
     };
 
     saveUsers([
@@ -1041,26 +1088,22 @@ export function App() {
         turnoverRequired: 0,
         firstDepositBonusClaimed: false,
         firstDepositAmount: 0,
+        avatar: DEFAULT_AVATAR,
+        email: '',
       },
     ]);
 
     try {
+      localStorage.removeItem(SESSION_KEY);
       localStorage.setItem(
         REMEMBER_KEY,
         JSON.stringify({
           countryCode: regCode,
           phone: cleaned,
-          password: regPassword,
+          password: '',
           remember: true,
         })
       );
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({ countryCode: regCode, phone: cleaned })
-      );
-      const ts = formatNowTimestamp();
-      localStorage.setItem(LAST_LOGIN_KEY, ts);
-      setLastLogin(ts);
     } catch {
       // ignore storage error
     }
@@ -1068,13 +1111,20 @@ export function App() {
     setActiveProfile(newProfile);
     setClaimedBonusTiers([]);
     updateBalance(0);
-    setAnnouncementOpen(true);
+    setAnnouncementOpen(false);
     setFirstDepModalOpen(false);
     setCountryCode(regCode);
     setPhone(cleaned);
-    setPassword(regPassword);
-    setScreen('home');
-    showToast(isBn ? 'অ্যাকাউন্ট তৈরি হয়েছে' : 'Account created');
+    setPassword('');
+    setRegPhone('');
+    setRegPassword('');
+    setRegConfirm('');
+    setScreen('login');
+    showToast(
+      isBn
+        ? 'রেজিস্ট্রেশন সফল হয়েছে! এখন লগইন করুন'
+        : 'Account created! Please log in'
+    );
   };
 
   const handleLogout = () => {
@@ -1104,6 +1154,73 @@ export function App() {
     setActiveProfile(nextProfile);
     saveActiveProfileToUsers(nextProfile);
     showToast(isBn ? 'নাম পরিবর্তন সফল হয়েছে' : 'Nickname updated');
+  };
+
+  const handleSaveAvatar = (nextAvatar: string) => {
+    const nextProfile: ActiveProfile = {
+      ...activeProfile,
+      avatar: nextAvatar,
+    };
+    setActiveProfile(nextProfile);
+    saveActiveProfileToUsers(nextProfile);
+    showToast(isBn ? 'অ্যাভাটার পরিবর্তন সফল হয়েছে' : 'Avatar updated');
+  };
+
+  const handleBindEmail = (nextEmail: string) => {
+    const nextProfile: ActiveProfile = {
+      ...activeProfile,
+      email: nextEmail,
+    };
+    setActiveProfile(nextProfile);
+    saveActiveProfileToUsers(nextProfile);
+    showToast(isBn ? 'মেইলবক্স যুক্ত হয়েছে' : 'Mailbox bound successfully');
+  };
+
+  const handleChangePassword = (oldPass: string, newPass: string): boolean => {
+    try {
+      const sessionRaw = localStorage.getItem(SESSION_KEY);
+      const users = loadUsers();
+      if (sessionRaw) {
+        const session = JSON.parse(sessionRaw) as {
+          countryCode?: string;
+          phone?: string;
+        };
+        const idx = users.findIndex(
+          (u) =>
+            u.phone === session?.phone && u.countryCode === session?.countryCode
+        );
+        if (idx >= 0) {
+          if (users[idx].password !== oldPass) {
+            showToast(
+              isBn
+                ? 'বর্তমান পাসওয়ার্ড সঠিক নয়'
+                : 'Current login password is incorrect'
+            );
+            return false;
+          }
+          users[idx] = { ...users[idx], password: newPass };
+          saveUsers(users);
+        }
+      }
+      const remRaw = localStorage.getItem(REMEMBER_KEY);
+      if (remRaw) {
+        const rem = JSON.parse(remRaw);
+        localStorage.setItem(
+          REMEMBER_KEY,
+          JSON.stringify({ ...rem, password: newPass })
+        );
+      }
+      setPassword(newPass);
+      showToast(
+        isBn
+          ? 'লগইন পাসওয়ার্ড পরিবর্তন হয়েছে'
+          : 'Login password updated successfully'
+      );
+      return true;
+    } catch {
+      showToast(isBn ? 'পাসওয়ার্ড আপডেট ব্যর্থ হয়েছে' : 'Failed to update password');
+      return false;
+    }
   };
 
   const handleBetPlaced = (wagerAmount: number) => {
@@ -1574,6 +1691,14 @@ export function App() {
                     className="absolute left-[40.28%] top-[10.39%] w-[26.39%] h-[6.65%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
+                  {/* Slots card -> shows all 9 real Slots provider cards */}
+                  <button
+                    type="button"
+                    aria-label="Slots"
+                    onClick={() => setHomeSection('slots')}
+                    className="absolute left-[69.4%] top-[10.39%] w-[27.3%] h-[6.65%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
                   {/* Win Go card hitbox */}
                   <button
                     type="button"
@@ -1594,6 +1719,109 @@ export function App() {
 
                   {/* Exact-size daily-rotating Top 9 Earnings chart (keeps original crowns/podium) */}
                   <ExactEarningsChart topOffsetPx={4044} parentHeightPx={5594} />
+                </div>
+              ) : homeSection === 'slots' ? (
+                <div className="w-full bg-[#F7F7FF] select-none">
+                  {/* Top shared banner + category selector slice from exact Lottery screenshot */}
+                  <div className="relative w-full aspect-[1080/1618] overflow-hidden bg-[#F7F7FF]">
+                    <img
+                      src={HOME_LOTTERY_IMG}
+                      alt="HGNICE Home Header Categories"
+                      draggable={false}
+                      className="block w-full h-auto pointer-events-none select-none"
+                    />
+
+                    {/* Auto-rotating 5-banner carousel */}
+                    <div
+                      className="absolute left-[3.33%] top-[1.11%] w-[93.33%] h-[28.43%] rounded-[12px] overflow-hidden shadow-[0_2px_10px_rgba(220,40,40,0.12)] cursor-pointer"
+                      onClick={() =>
+                        setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length)
+                      }
+                    >
+                      <div
+                        className="flex w-full h-full transition-transform duration-500 ease-out"
+                        style={{
+                          transform: `translateX(-${bannerIndex * 100}%)`,
+                        }}
+                      >
+                        {HOME_BANNERS.map((b) => (
+                          <img
+                            key={b.src}
+                            src={b.src}
+                            alt={b.alt}
+                            draggable={false}
+                            className="w-full h-full shrink-0 object-cover select-none"
+                          />
+                        ))}
+                      </div>
+                      <div className="absolute bottom-[6px] inset-x-0 flex items-center justify-center gap-1.5 pointer-events-none">
+                        {HOME_BANNERS.map((b, idx) => (
+                          <span
+                            key={b.src}
+                            className={`h-[4px] rounded-full transition-all duration-300 ${
+                              idx === bannerIndex
+                                ? 'w-[12px] bg-white/95'
+                                : 'w-[4px] bg-white/45'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Popular hitbox */}
+                    <button
+                      type="button"
+                      aria-label="Popular"
+                      onClick={() => setHomeSection('popular')}
+                      className="absolute left-[3.24%] top-[35.91%] w-[32.96%] h-[22.99%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                    />
+
+                    {/* Lottery hitbox */}
+                    <button
+                      type="button"
+                      aria-label="Lottery"
+                      onClick={() => setHomeSection('lottery')}
+                      className="absolute left-[40.28%] top-[35.91%] w-[26.39%] h-[22.99%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                    />
+
+                    {/* Slots hitbox */}
+                    <button
+                      type="button"
+                      aria-label="Slots"
+                      onClick={() => setHomeSection('slots')}
+                      className="absolute left-[69.4%] top-[35.91%] w-[27.3%] h-[22.99%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                    />
+                  </div>
+
+                  {/* | Slots heading */}
+                  <div className="px-3.5 pt-2 pb-2.5 flex items-center gap-2 bg-[#F7F7FF]">
+                    <span
+                      aria-hidden="true"
+                      className="w-[3.5px] h-[16px] rounded-full bg-[#FA6160]"
+                    />
+                    <span className="text-[16px] font-bold text-[#1E2637] leading-none">
+                      Slots
+                    </span>
+                  </div>
+
+                  {/* Exact cropped 9-card Slots grid (JILI, JDB, CQ9, Evolution, INOUT, BGAMING, TURBO GAMES, G9, M GAME) */}
+                  <div
+                    className="w-full bg-[#F7F7FF] cursor-pointer"
+                    onClick={() =>
+                      showToast(
+                        isBn
+                          ? 'গেমটি শীঘ্রই চালু হবে, Win Go খেলুন!'
+                          : 'Coming soon — try Win Go!'
+                      )
+                    }
+                  >
+                    <img
+                      src={HOME_SLOTS_GRID_IMG}
+                      alt="Slots Games"
+                      draggable={false}
+                      className="block w-full h-auto pointer-events-none select-none"
+                    />
+                  </div>
                 </div>
               ) : (
                 <div className="relative w-full aspect-[1080/7085] bg-[#F7F7FF] select-none">
@@ -1662,6 +1890,14 @@ export function App() {
                     className="absolute left-[40.28%] top-[8.20%] w-[26.39%] h-[5.25%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
                   />
 
+                  {/* Slots card -> shows all 9 real Slots provider cards */}
+                  <button
+                    type="button"
+                    aria-label="Slots"
+                    onClick={() => setHomeSection('slots')}
+                    className="absolute left-[69.4%] top-[8.20%] w-[27.3%] h-[5.25%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
+                  />
+
                   {/* Exact-size live rotating Winning information (syncs real user wins immediately!) */}
                   <ExactWinningInfo
                     topPercent="64.59%"
@@ -1703,6 +1939,21 @@ export function App() {
                   className="block w-full h-full object-fill pointer-events-none select-none"
                 />
 
+                {/* Live circular avatar overlay on Account header */}
+                <button
+                  type="button"
+                  aria-label="Change avatar"
+                  onClick={() => setScreen('settings')}
+                  className="absolute left-[4.44%] top-[2.52%] w-[18.70%] h-[5.95%] rounded-full overflow-hidden bg-white cursor-pointer"
+                >
+                  <img
+                    src={activeProfile.avatar || DEFAULT_AVATAR}
+                    alt="Profile avatar"
+                    draggable={false}
+                    className="w-full h-full object-cover select-none pointer-events-none"
+                  />
+                </button>
+
                 {/* Seamless live Account header: unique nickname, VIP0 silver badge, unique UID pill */}
                 <div
                   className="absolute left-[24.2%] top-[2.30%] w-[75.8%] h-[4.70%] flex flex-col justify-center gap-[7px] pl-[1.26%] pr-3"
@@ -1720,17 +1971,17 @@ export function App() {
                         src={VIP0_BADGE_IMG}
                         alt="VIP0"
                         draggable={false}
-                        className="h-[clamp(23px,6.5vw,27px)] w-auto shrink-0 object-contain pointer-events-none select-none"
+                        className="h-[clamp(20px,5.7vw,24px)] w-auto shrink-0 object-contain pointer-events-none select-none"
                       />
                     ) : activeProfile.vipLevel === 2 ? (
                       <img
                         src={VIP2_BADGE_IMG}
                         alt="VIP2"
                         draggable={false}
-                        className="h-[clamp(23px,6.5vw,27px)] w-auto shrink-0 object-contain pointer-events-none select-none"
+                        className="h-[clamp(20px,5.7vw,24px)] w-auto shrink-0 object-contain pointer-events-none select-none"
                       />
                     ) : (
-                      <span className="shrink-0 inline-flex items-center h-[clamp(22px,6.2vw,25px)] px-2.5 rounded-full bg-gradient-to-r from-[#F9B256] to-[#E98A28] text-white text-[clamp(10.5px,2.9vw,12px)] font-bold shadow-sm">
+                      <span className="shrink-0 inline-flex items-center h-[clamp(19px,5.4vw,22px)] px-2.5 rounded-full bg-gradient-to-r from-[#F9B256] to-[#E98A28] text-white text-[clamp(10px,2.75vw,11.5px)] font-bold shadow-sm">
                         VIP{activeProfile.vipLevel}
                       </span>
                     )}
@@ -1871,6 +2122,14 @@ export function App() {
                   className="absolute left-[3.24%] top-[53.70%] w-[93.43%] h-[4.55%] bg-transparent cursor-pointer active:bg-black/5"
                 />
 
+                {/* Game statistics row hitbox (directly above Language) */}
+                <button
+                  type="button"
+                  aria-label="Game statistics"
+                  onClick={() => setScreen('gamestats')}
+                  className="absolute left-[3.24%] top-[63.04%] w-[93.43%] h-[4.44%] bg-transparent cursor-pointer active:bg-black/5"
+                />
+
                 {/* Language value overlay (only swaps "English" -> "বাংলা" when Bengali active) */}
                 {lang === 'bn' && (
                   <div
@@ -1989,6 +2248,27 @@ export function App() {
             initialView={withdrawInitialView}
             onAddMethod={handleAddWithdrawMethod}
             onSubmitWithdraw={handleSubmitWithdraw}
+            onVerifyPassword={(inputPwd) => {
+              try {
+                const sessionRaw = localStorage.getItem(SESSION_KEY);
+                const users = loadUsers();
+                if (sessionRaw) {
+                  const session = JSON.parse(sessionRaw) as {
+                    countryCode?: string;
+                    phone?: string;
+                  };
+                  const matched = users.find(
+                    (u) =>
+                      u.phone === session?.phone &&
+                      u.countryCode === session?.countryCode
+                  );
+                  if (matched) return matched.password === inputPwd;
+                }
+              } catch {
+                // fallback below
+              }
+              return false;
+            }}
             onBack={() => setScreen(returnScreen)}
             onToast={showToast}
           />
@@ -2026,15 +2306,28 @@ export function App() {
           />
         )}
 
-        {/* SETTINGS PAGE (Editable Nickname + Read-only UID/VIP) */}
+        {/* GAME STATISTICS PAGE */}
+        {screen === 'gamestats' && (
+          <GameStatsView
+            lang={lang}
+            onBack={() => setScreen('account')}
+          />
+        )}
+
+        {/* SETTINGS CENTER PAGE */}
         {screen === 'settings' && (
           <SettingsView
             lang={lang}
             uid={activeProfile.uid}
             nickname={activeProfile.nickname}
             vipLevel={activeProfile.vipLevel}
-            avatarSrc={`${BASE}assets/exact-avatars/av-girl.jpg`}
+            avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
+            email={activeProfile.email}
             onSaveNickname={handleSaveNickname}
+            onSaveAvatar={handleSaveAvatar}
+            onChangePassword={handleChangePassword}
+            onBindEmail={handleBindEmail}
+            onForgotPassword={handleSupportClick}
             onCopyUid={handleCopyUid}
             onBack={() => setScreen('account')}
             onToast={showToast}

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ChevronLeft, HelpCircle, ImagePlus, Video } from 'lucide-react';
 import type { DepositRecord } from './DepositView';
+import { validateTrxId } from './DepositCashierView';
 import type { Lang } from './WinGoView';
 
 interface SubmitReceiptViewProps {
@@ -56,16 +57,12 @@ export const SubmitReceiptView: React.FC<SubmitReceiptViewProps> = ({
   };
 
   const handleSubmit = () => {
-    const cleanTrx = trxId.trim();
-    if (!cleanTrx) {
-      onToast(
-        isBn
-          ? 'অনুগ্রহ করে Transaction ID / TRX ID লিখুন'
-          : 'Please enter Transaction ID / TRX ID'
-      );
+    const res = validateTrxId(trxId, record.method);
+    if (!res.ok) {
+      onToast(res.errorBn);
       return;
     }
-    onConfirm(record.id, cleanTrx);
+    onConfirm(record.id, res.cleaned);
   };
 
   return (
