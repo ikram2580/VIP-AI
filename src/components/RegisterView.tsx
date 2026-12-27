@@ -373,7 +373,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     aria-label="Country code"
                     value={countryCode}
                     onChange={(e) => setCountryCode(e.target.value)}
-                    className="w-full h-[46px] rounded-[10px] bg-white pl-[14px] pr-[28px] text-[14.5px] text-[#768096] appearance-none outline-none cursor-pointer focus:ring-1 focus:ring-[#FA6B68]/40"
+                    className="w-full h-[46px] rounded-[10px] bg-white pl-[14px] pr-[28px] text-[14.5px] text-[#768096] appearance-none outline-none focus:outline-none focus:ring-0 border border-transparent focus:border-[#D8DCE6] cursor-pointer"
                   >
                     {COUNTRY_CODES.map((code) => (
                       <option key={code} value={code}>
@@ -400,7 +400,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                       ? 'শূন্য ছাড়া ফোন নাম্বার লিখুন'
                       : 'Please enter the phone number'
                   }
-                  className="flex-1 min-w-0 h-[46px] rounded-[10px] bg-white px-[14px] text-[14.5px] text-[#1E2637] placeholder:text-[#969EAC] outline-none focus:ring-1 focus:ring-[#FA6B68]/45"
+                  className="flex-1 min-w-0 h-[46px] rounded-[10px] bg-white px-[14px] text-[14.5px] text-[#1E2637] placeholder:text-[#969EAC] outline-none focus:outline-none focus:ring-0 border border-transparent focus:border-[#D8DCE6]"
                 />
               </div>
             </div>
@@ -426,7 +426,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   value={password}
                   onChange={(e) => handlePasswordChange(e.target.value)}
                   placeholder={isBn ? 'পাসওয়ার্ড সেট করুন' : 'Set password'}
-                  className="w-full h-[46px] rounded-[10px] bg-white pl-[14px] pr-[46px] text-[14.5px] text-[#1E2637] placeholder:text-[#B8BEC9] outline-none focus:ring-1 focus:ring-[#FA6B68]/45"
+                  className="w-full h-[46px] rounded-[10px] bg-white pl-[14px] pr-[46px] text-[14.5px] text-[#1E2637] placeholder:text-[#B8BEC9] outline-none focus:outline-none focus:ring-0 border border-transparent focus:border-[#D8DCE6]"
                 />
                 <button
                   type="button"
@@ -479,7 +479,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   placeholder={
                     isBn ? 'পুনরায় পাসওয়ার্ড লিখুন' : 'Confirm password'
                   }
-                  className="w-full h-[46px] rounded-[10px] bg-white pl-[14px] pr-[46px] text-[14.5px] text-[#1E2637] placeholder:text-[#B8BEC9] outline-none focus:ring-1 focus:ring-[#FA6B68]/45"
+                  className="w-full h-[46px] rounded-[10px] bg-white pl-[14px] pr-[46px] text-[14.5px] text-[#1E2637] placeholder:text-[#B8BEC9] outline-none focus:outline-none focus:ring-0 border border-transparent focus:border-[#D8DCE6]"
                 />
                 <button
                   type="button"
@@ -535,7 +535,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     ? 'ইনভাইট কোড লিখুন (ঐচ্ছিক)'
                     : 'Please enter the invitation code'
                 }
-                className="w-full h-[46px] rounded-[10px] bg-white px-[14px] text-[14.5px] text-[#1E2637] placeholder:text-[#B8BEC9] outline-none focus:ring-1 focus:ring-[#FA6B68]/45 tabular-nums"
+                className="w-full h-[46px] rounded-[10px] bg-white px-[14px] text-[14.5px] text-[#1E2637] placeholder:text-[#B8BEC9] outline-none focus:outline-none focus:ring-0 border border-transparent focus:border-[#D8DCE6] tabular-nums"
               />
             </div>
 

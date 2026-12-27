@@ -48,6 +48,8 @@ import {
 } from './data/vipConfig';
 import { RegisterView, type RegisterPayload } from './components/RegisterView';
 import { ActivityView } from './components/ActivityView';
+import { SelfServiceView } from './components/SelfServiceView';
+import { ForgotPasswordView } from './components/ForgotPasswordView';
 
 type Screen =
   | 'login'
@@ -67,7 +69,9 @@ type Screen =
   | 'promotion'
   | 'notification'
   | 'vip'
-  | 'activity';
+  | 'activity'
+  | 'support'
+  | 'forgot';
 type HomeSection =
   | 'lottery'
   | 'popular'
@@ -126,6 +130,7 @@ const GIFTS_KEY = 'hgnice_gifts_v1';
 const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
 const DEVICE_ID_KEY = 'hgnice_device_id_v1';
+const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v1';
 
 const DEFAULT_BALANCE = 16.92;
 const COUNTRY_CODES = ['+880', '+91', '+92', '+977', '+62', '+63', '+66'];
@@ -576,12 +581,20 @@ export function App() {
   const [lastLogin, setLastLogin] = useState<string>(loadLastLogin);
   const [latestUserWin, setLatestUserWin] = useState<UserWinItem | null>(null);
 
-  // Login form state
+  // Login form state — remember defaults to false; only saved when user explicitly checks it
   const [countryCode, setCountryCode] = useState('+880');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(false);
+  const [supportReturnScreen, setSupportReturnScreen] = useState<Screen>('home');
+  const [hasDownloadedApp, setHasDownloadedApp] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(DOWNLOADED_APP_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   // Register invite code (optional URL prefill) & live user registry trigger
   const [regInvite, setRegInvite] = useState(() => {
@@ -653,10 +666,14 @@ export function App() {
       const saved = localStorage.getItem(REMEMBER_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed?.countryCode) setCountryCode(parsed.countryCode);
-        if (parsed?.phone) setPhone(parsed.phone);
-        if (parsed?.password) setPassword(parsed.password);
-        if (typeof parsed?.remember === 'boolean') setRemember(parsed.remember);
+        if (parsed?.remember === true && parsed?.phone && parsed?.password) {
+          if (parsed.countryCode) setCountryCode(parsed.countryCode);
+          setPhone(parsed.phone);
+          setPassword(parsed.password);
+          setRemember(true);
+        } else {
+          localStorage.removeItem(REMEMBER_KEY);
+        }
       }
     } catch {
       // ignore invalid saved state
@@ -865,10 +882,55 @@ export function App() {
   };
 
   const handleSupportClick = () => {
+    if (screen !== 'support') {
+      setSupportReturnScreen(screen === 'forgot' ? 'login' : screen);
+      setScreen('support');
+    }
+  };
+
+  const handleOpenForgotPassword = () => {
+    if (screen !== 'forgot') {
+      setSupportReturnScreen(screen);
+      setScreen('forgot');
+    }
+  };
+
+  const handleDownloadAppOnce = () => {
+    if (hasDownloadedApp) return;
+    setHasDownloadedApp(true);
+    try {
+      localStorage.setItem(DOWNLOADED_APP_KEY, '1');
+    } catch {
+      // ignore storage error
+    }
+    fetch(`${BASE}downloads/hgnice-standalone.txt`)
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error('missing'))))
+      .then((htmlText) => {
+        const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'HGNICE.html';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      })
+      .catch(() => {
+        const blob = new Blob([document.documentElement.outerHTML], {
+          type: 'text/html;charset=utf-8',
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'HGNICE.html';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      });
     showToast(
-      isBn
-        ? 'কাস্টমার সার্ভিস: ২৪/৭ লাইভ চ্যাট চালু আছে'
-        : 'Customer Service: live chat available 24/7'
+      isBn ? 'সম্পূর্ণ HTML অ্যাপ ডাউনলোড শুরু হয়েছে!' : 'Downloading HGNICE.html...'
     );
   };
 
@@ -1265,15 +1327,6 @@ export function App() {
 
     try {
       localStorage.removeItem(SESSION_KEY);
-      localStorage.setItem(
-        REMEMBER_KEY,
-        JSON.stringify({
-          countryCode: payload.countryCode,
-          phone: cleaned,
-          password: '',
-          remember: true,
-        })
-      );
     } catch {
       // ignore storage error
     }
@@ -1284,9 +1337,10 @@ export function App() {
     updateBalance(0);
     setAnnouncementOpen(false);
     setFirstDepModalOpen(false);
-    setCountryCode(payload.countryCode);
-    setPhone(cleaned);
+    // Keep Login fields empty unless the user explicitly checks Remember password on Login
+    setPhone('');
     setPassword('');
+    setRemember(false);
     setRegInvite('');
     setScreen('login');
     showToast(
@@ -1297,11 +1351,69 @@ export function App() {
     return true;
   };
 
+  const handleResetPassword = (
+    code: string,
+    rawPhone: string,
+    newPassword: string
+  ): boolean => {
+    const cleaned = normalizePhone(rawPhone).replace(/^0+/, '');
+    const users = loadUsers();
+    const idx = users.findIndex((u) => {
+      const uCleaned = normalizePhone(u.phone || '').replace(/^0+/, '');
+      return u.countryCode === code && uCleaned === cleaned;
+    });
+    if (idx < 0) return false;
+    users[idx] = { ...users[idx], password: newPassword };
+    saveUsers(users);
+    try {
+      const saved = localStorage.getItem(REMEMBER_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const pClean = normalizePhone(parsed?.phone || '').replace(/^0+/, '');
+        if (parsed?.countryCode === code && pClean === cleaned) {
+          localStorage.removeItem(REMEMBER_KEY);
+        }
+      }
+    } catch {
+      // ignore storage error
+    }
+    setPassword('');
+    setRemember(false);
+    setScreen('login');
+    showToast(
+      isBn
+        ? 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে! নতুন পাসওয়ার্ড দিয়ে লগইন করুন'
+        : 'Password reset successful! Please log in'
+    );
+    return true;
+  };
+
   const handleLogout = () => {
     try {
       localStorage.removeItem(SESSION_KEY);
+      const saved = localStorage.getItem(REMEMBER_KEY);
+      if (!saved) {
+        setPhone('');
+        setPassword('');
+        setRemember(false);
+      } else {
+        const parsed = JSON.parse(saved);
+        if (parsed?.remember === true && parsed?.phone && parsed?.password) {
+          setCountryCode(parsed.countryCode || '+880');
+          setPhone(parsed.phone);
+          setPassword(parsed.password);
+          setRemember(true);
+        } else {
+          localStorage.removeItem(REMEMBER_KEY);
+          setPhone('');
+          setPassword('');
+          setRemember(false);
+        }
+      }
     } catch {
-      // ignore storage error
+      setPhone('');
+      setPassword('');
+      setRemember(false);
     }
     setScreen('login');
   };
@@ -1694,6 +1806,14 @@ export function App() {
                   )}
                 </button>
 
+                {/* Forgot password? hitbox */}
+                <button
+                  type="button"
+                  aria-label="Forgot password"
+                  onClick={handleOpenForgotPassword}
+                  className="absolute left-[66.5%] top-[59.10%] w-[29.5%] h-[3.80%] bg-transparent cursor-pointer active:bg-black/5 rounded-md"
+                />
+
                 {/* Log in button hitbox */}
                 <button
                   type="submit"
@@ -1729,14 +1849,37 @@ export function App() {
         {/* HOME PAGE — exact stitched screenshots with fixed header & curved nav */}
         {screen === 'home' && (
           <div className="relative w-full h-full flex flex-col bg-[#F7F7FF]">
-            {/* Fixed exact HGNICE top header */}
-            <div className="w-full aspect-[1080/143] shrink-0 bg-white z-20 select-none">
+            {/* Fixed exact HGNICE top header with Notification + single-use Download */}
+            <div className="relative w-full aspect-[1080/143] shrink-0 bg-white z-20 select-none">
               <img
                 src={HOME_HEADER_IMG}
                 alt="HGNICE"
                 draggable={false}
                 className="block w-full h-full object-fill pointer-events-none select-none"
               />
+
+              {/* Pink Envelope -> opens Notification */}
+              <button
+                type="button"
+                aria-label="Notifications"
+                onClick={() => setScreen('notification')}
+                className="absolute left-[80.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+              />
+
+              {/* Single-use Download button — hides permanently once clicked */}
+              {!hasDownloadedApp ? (
+                <button
+                  type="button"
+                  aria-label="Download App"
+                  onClick={handleDownloadAppOnce}
+                  className="absolute left-[89.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="absolute left-[89.8%] top-[4%] w-[9.2%] h-[88%] bg-white pointer-events-none"
+                />
+              )}
             </div>
 
             {/* Scrollable Home content */}
@@ -2665,7 +2808,7 @@ export function App() {
             onSaveAvatar={handleSaveAvatar}
             onChangePassword={handleChangePassword}
             onBindEmail={handleBindEmail}
-            onForgotPassword={handleSupportClick}
+            onForgotPassword={handleOpenForgotPassword}
             onCopyUid={handleCopyUid}
             onBack={() => setScreen('account')}
             onToast={showToast}
@@ -2744,6 +2887,37 @@ export function App() {
           />
         )}
 
+        {/* SELF SERVICE CUSTOMER SERVICE CENTER (c3cf5272.jpg) */}
+        {screen === 'support' && (
+          <SelfServiceView
+            lang={lang}
+            onSelectLang={handleSelectLang}
+            onChangePassword={() => {
+              setSupportReturnScreen('support');
+              setScreen('forgot');
+            }}
+            onBack={() =>
+              setScreen(supportReturnScreen === 'support' ? 'home' : supportReturnScreen)
+            }
+            onToast={showToast}
+          />
+        )}
+
+        {/* FORGOT PASSWORD PAGE (c252471c.jpg & 59ff90f4.jpg) */}
+        {screen === 'forgot' && (
+          <ForgotPasswordView
+            lang={lang}
+            initialCountryCode={countryCode}
+            onSelectLang={handleSelectLang}
+            onCheckPhoneExists={checkPhoneExists}
+            onResetPassword={handleResetPassword}
+            onBack={() =>
+              setScreen(supportReturnScreen === 'forgot' ? 'login' : supportReturnScreen)
+            }
+            onToast={showToast}
+          />
+        )}
+
         {/* PLATFORM NAME CHANGE ANNOUNCEMENT POPUP (3533bc9d.jpg) */}
         {announcementOpen && screen === 'home' && (
           <AnnouncementModal
@@ -2779,18 +2953,20 @@ export function App() {
             />
           )}
 
-        {/* Draggable original HGNICE support icon across all screens */}
-        <SupportButton
-          key={screen === 'login' ? 'support-login' : 'support-app'}
-          containerRef={frameRef}
-          initialClassName={
-            screen === 'login'
-              ? 'left-[82.54%] bottom-[12%]'
-              : 'right-2 bottom-[13%]'
-          }
-          sizeClassName="w-[14.5%] aspect-square max-w-[62px] max-h-[62px]"
-          onClick={handleSupportClick}
-        />
+        {/* Draggable original HGNICE support icon (hidden on Self Service & Forgot Password) */}
+        {screen !== 'support' && screen !== 'forgot' && (
+          <SupportButton
+            key={screen === 'login' ? 'support-login' : 'support-app'}
+            containerRef={frameRef}
+            initialClassName={
+              screen === 'login'
+                ? 'left-[82.54%] bottom-[12%]'
+                : 'right-2 bottom-[13%]'
+            }
+            sizeClassName="w-[14.5%] aspect-square max-w-[62px] max-h-[62px]"
+            onClick={handleSupportClick}
+          />
+        )}
 
         {/* Minimal transient feedback toast */}
         {toast && (
