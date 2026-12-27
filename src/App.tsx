@@ -51,7 +51,7 @@ import { ActivityView } from './components/ActivityView';
 import { SelfServiceView } from './components/SelfServiceView';
 import { ForgotPasswordView } from './components/ForgotPasswordView';
 import { FloatingHomeDock } from './components/FloatingHomeDock';
-import { DownloadPageView } from './components/DownloadPageView';
+import { DownloadPageView, type DownloadButtonKind } from './components/DownloadPageView';
 import {
   TransactionHistoryView,
   type TransactionFilter,
@@ -158,7 +158,7 @@ const GIFTS_KEY = 'hgnice_gifts_v1';
 const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
 const DEVICE_ID_KEY = 'hgnice_device_id_v1';
-const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v1';
+const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v2';
 const TRANSACTIONS_KEY = 'hgnice_transactions_v1';
 const BONUS_STATE_KEY = 'hgnice_bonus_state_v1';
 const ATTENDANCE_KEY = 'hgnice_attendance_v1';
@@ -759,6 +759,9 @@ export function App() {
       return false;
     }
   });
+  const [isDownloadingApp, setIsDownloadingApp] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadingKind, setDownloadingKind] = useState<DownloadButtonKind | null>(null);
   const [transactions, setTransactions] = useState<TransactionItem[]>(loadTransactions);
   const [txFilter, setTxFilter] = useState<TransactionFilter>('all');
   const [txReturnScreen, setTxReturnScreen] = useState<Screen>('account');
@@ -879,9 +882,12 @@ export function App() {
     return () => window.clearInterval(id);
   }, [screen]);
 
-  // Non-blocking preload of critical images so switching pages/categories feels instant
+  // Staggered idle preloading across all screens so images never break or flicker on slow networks
   useEffect(() => {
-    const urls = [
+    const priorityBatch = [
+      HOME_HEADER_IMG,
+      HOME_LOTTERY_IMG,
+      HOME_POPULAR_IMG,
       HOME_SLOTS_GRID_IMG,
       HOME_SPORTS_GRID_IMG,
       HOME_CASINO_GRID_IMG,
@@ -889,22 +895,124 @@ export function App() {
       HOME_FISHING_GRID_IMG,
       HOME_ORIGINAL_GRID_IMG,
       ...HOME_BANNERS.map((b) => b.src),
-      `${BASE}assets/real-balance-card-deposit-bg.jpg`,
-      `${BASE}assets/pay-nagad-clean.png`,
-      `${BASE}assets/pay-bkash-clean.png`,
-      `${BASE}assets/pay-usdt-clean.png`,
-      `${BASE}assets/real-ewallet-tile.jpg`,
-      `${BASE}assets/real-usdt-tile.jpg`,
+      `${BASE}assets/download/download-banner.jpg`,
+      `${BASE}assets/hgnice-support-icon.png`,
+      `${BASE}assets/home-float/desktop-app-icon.png`,
+      `${BASE}assets/home-float/gift-promo-btn.png`,
     ];
-    const timer = window.setTimeout(() => {
-      urls.forEach((src) => {
+    const secondaryBatches: string[][] = [
+      [
+        `${BASE}assets/hgnice-account-scroll-clean.jpg`,
+        `${BASE}assets/real-balance-card-bg.jpg`,
+        `${BASE}assets/real-balance-card-deposit-bg.jpg`,
+        `${BASE}assets/pay-nagad-clean.png`,
+        `${BASE}assets/pay-bkash-clean.png`,
+        `${BASE}assets/pay-usdt-clean.png`,
+      ],
+      [
+        `${BASE}assets/real-ewallet-tile.jpg`,
+        `${BASE}assets/real-usdt-tile.jpg`,
+        `${BASE}assets/wallet-act-deposit.jpg`,
+        `${BASE}assets/wallet-act-withdraw.jpg`,
+        `${BASE}assets/wallet-act-dephist.jpg`,
+        `${BASE}assets/wallet-act-withhist.jpg`,
+        `${BASE}assets/withdraw-empty.jpg`,
+      ],
+      [
+        `${BASE}assets/activity/act-award.jpg`,
+        `${BASE}assets/activity/act-rebate.jpg`,
+        `${BASE}assets/activity/act-jackpot.jpg`,
+        `${BASE}assets/activity/act-firstgift.jpg`,
+        `${BASE}assets/activity/card-gifts.jpg`,
+        `${BASE}assets/activity/card-attendance.jpg`,
+      ],
+      [
+        `${BASE}assets/bonus/activity-award-banner.jpg`,
+        `${BASE}assets/bonus/super-jackpot-banner.jpg`,
+        `${BASE}assets/bonus/super-jackpot-empty.jpg`,
+        `${BASE}assets/bonus/first-gift-banner.jpg`,
+        `${BASE}assets/bonus/attendance-coin.jpg`,
+        `${BASE}assets/bonus/attendance-gift.jpg`,
+      ],
+      [
+        `${BASE}assets/activity/banner-aviator-act.jpg`,
+        `${BASE}assets/activity/banner-checkin-act.jpg`,
+        `${BASE}assets/activity/banner-lucky10.jpg`,
+        `${BASE}assets/activity/banner-mysterious.jpg`,
+        `${BASE}assets/activity/banner-streak.jpg`,
+        `${BASE}assets/activity/banner-youtube-act.jpg`,
+      ],
+      [
+        `${BASE}assets/wingo-ball-0.png`,
+        `${BASE}assets/wingo-ball-1.png`,
+        `${BASE}assets/wingo-ball-2.png`,
+        `${BASE}assets/wingo-ball-3.png`,
+        `${BASE}assets/wingo-ball-4.png`,
+        `${BASE}assets/wingo-ball-5.png`,
+      ],
+      [
+        `${BASE}assets/wingo-ball-6.png`,
+        `${BASE}assets/wingo-ball-7.png`,
+        `${BASE}assets/wingo-ball-8.png`,
+        `${BASE}assets/wingo-ball-9.png`,
+        `${BASE}assets/popup-win-clean.png`,
+        `${BASE}assets/popup-loss-clean.png`,
+      ],
+      [
+        `${BASE}assets/wingo-clock-active-hd.png`,
+        `${BASE}assets/wingo-clock-inactive-hd.png`,
+        `${BASE}assets/wingo-detail-flame-hd.png`,
+        `${BASE}assets/wingo-wallet-hd.png`,
+        `${BASE}assets/wingo-refresh-hd.png`,
+        `${BASE}assets/wingo-speaker-hd.png`,
+        `${BASE}assets/support/cs-banner.jpg`,
+        `${BASE}assets/support/cs-home.png`,
+        `${BASE}assets/popup-recharge-bonus.jpg`,
+        `${BASE}assets/popup-usdt-bonus.jpg`,
+      ],
+    ];
+
+    let cancelled = false;
+    const timers: number[] = [];
+
+    const preloadBatch = (list: string[]) => {
+      if (cancelled) return;
+      list.forEach((src) => {
         const img = new Image();
         img.decoding = 'async';
         img.src = src;
       });
-    }, 300);
-    return () => window.clearTimeout(timer);
+    };
+
+    const scheduleIdle = (fn: () => void, delayMs: number) => {
+      const id = window.setTimeout(() => {
+        if (cancelled) return;
+        const win = window as unknown as {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        };
+        if (typeof win.requestIdleCallback === 'function') {
+          win.requestIdleCallback(() => {
+            if (!cancelled) fn();
+          }, { timeout: 1200 });
+        } else {
+          fn();
+        }
+      }, delayMs);
+      timers.push(id);
+    };
+
+    scheduleIdle(() => preloadBatch(priorityBatch), 180);
+    secondaryBatches.forEach((batch, idx) => {
+      scheduleIdle(() => preloadBatch(batch), 650 + idx * 420);
+    });
+
+    return () => {
+      cancelled = true;
+      timers.forEach((id) => window.clearTimeout(id));
+    };
   }, []);
+
+
 
   useEffect(() => {
     try {
@@ -1147,46 +1255,100 @@ export function App() {
     }
   };
 
-  const handleDownloadAppOnce = () => {
+  const handleDownloadAppOnce = async (kind: DownloadButtonKind = 'complete') => {
     const isStandaloneHtml =
       typeof window !== 'undefined' &&
       Boolean((window as unknown as Record<string, unknown>).__HGNICE_IS_STANDALONE__);
-    if (hasDownloadedApp || isStandaloneHtml) return;
-    setHasDownloadedApp(true);
-    try {
-      localStorage.setItem(DOWNLOADED_APP_KEY, '1');
-    } catch {
-      // ignore storage error
-    }
-    fetch(`${BASE}downloads/hgnice-standalone.txt`)
-      .then((res) => (res.ok ? res.text() : Promise.reject(new Error('missing'))))
-      .then((htmlText) => {
-        const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'HGNICE.html';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-      })
-      .catch(() => {
-        const blob = new Blob([document.documentElement.outerHTML], {
-          type: 'text/html;charset=utf-8',
-        });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'HGNICE.html';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-      });
+    if (hasDownloadedApp || isStandaloneHtml || isDownloadingApp) return;
+
+    setIsDownloadingApp(true);
+    setDownloadingKind(kind);
+    setDownloadProgress(5);
     showToast(
-      isBn ? 'সম্পূর্ণ HTML অ্যাপ ডাউনলোড শুরু হয়েছে!' : 'Downloading HGNICE.html...'
+      isBn ? 'অফলাইন HTML প্রস্তুত হচ্ছে...' : 'Preparing offline HGNICE.html...'
     );
+
+    try {
+      const res = await fetch(`${BASE}downloads/hgnice-standalone.txt`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      let htmlText = '';
+      const totalBytes = Number(res.headers.get('content-length') || 0);
+
+      if (res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let received = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value);
+            received += value.byteLength;
+            if (totalBytes > 0) {
+              setDownloadProgress(Math.min(96, Math.max(8, Math.round((received / totalBytes) * 100))));
+            } else {
+              // Smooth fallback progress when content-length isn't sent (e.g. gzip proxy)
+              setDownloadProgress((p) => Math.min(92, p + 6));
+            }
+          }
+        }
+
+        const merged = new Uint8Array(received);
+        let offset = 0;
+        for (const chunk of chunks) {
+          merged.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        htmlText = new TextDecoder('utf-8').decode(merged);
+      } else {
+        htmlText = await res.text();
+      }
+
+      if (!htmlText || !htmlText.includes('__HGNICE_IS_STANDALONE__')) {
+        throw new Error('Invalid standalone bundle');
+      }
+
+      setDownloadProgress(100);
+      const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'HGNICE.html';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      // Keep object URL alive longer so mobile browsers/download managers finish saving cleanly
+      window.setTimeout(() => URL.revokeObjectURL(url), 15000);
+
+      // Lock ONLY after the real bundle download has successfully triggered
+      setHasDownloadedApp(true);
+      try {
+        localStorage.setItem(DOWNLOADED_APP_KEY, '1');
+      } catch {
+        // ignore storage error
+      }
+      showToast(
+        isBn
+          ? 'HGNICE.html সফলভাবে ডাউনলোড শুরু হয়েছে!'
+          : 'HGNICE.html download started!'
+      );
+    } catch {
+      // Do NOT lock the user out on a failed/slow network attempt
+      showToast(
+        isBn
+          ? 'ডাউনলোড ব্যর্থ হয়েছে, নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।'
+          : 'Download failed. Please check your connection and try again.'
+      );
+    } finally {
+      setIsDownloadingApp(false);
+      setDownloadingKind(null);
+      setDownloadProgress(0);
+    }
   };
 
   const handleAddToDesktop = () => {
@@ -3626,10 +3788,14 @@ export function App() {
           <DownloadPageView
             lang={lang}
             hasDownloadedApp={hasDownloadedApp}
+            isDownloading={isDownloadingApp}
+            downloadProgress={downloadProgress}
+            downloadingKind={downloadingKind}
             onDownloadOnce={handleDownloadAppOnce}
             onBack={() => setScreen('home')}
           />
         )}
+
 
         {/* LOGOUT CONFIRMATION MODAL (exact match to 972b80e9.jpg) */}
         {logoutConfirmOpen && (
