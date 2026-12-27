@@ -45,7 +45,7 @@ import {
   getVipTier,
   type VipHistoryItem,
   type VipTierConfig,
-} from './data/vipConfig';
+} from './lib/vipConfig';
 import { RegisterView, type RegisterPayload } from './components/RegisterView';
 import { ActivityView } from './components/ActivityView';
 import { SelfServiceView } from './components/SelfServiceView';
@@ -153,7 +153,7 @@ function getOrCreateDeviceId(): string {
 }
 
 const BASE = import.meta.env.BASE_URL;
-const LOGIN_IMG = `${BASE}assets/aistudio/Screenshot_____-__-__-__-__-__-____org.telegram.messenger_04cbeb25.png`;
+const LOGIN_IMG = `${BASE}assets/login-screen.jpg`;
 const HOME_HEADER_IMG = `${BASE}assets/hgnice-home-header.jpg`;
 const HOME_LOTTERY_IMG = `${BASE}assets/hgnice-home-lottery-scroll.jpg`;
 const HOME_POPULAR_IMG = `${BASE}assets/hgnice-home-popular-scroll.jpg`;

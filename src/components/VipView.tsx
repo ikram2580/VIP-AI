@@ -8,7 +8,7 @@ import {
   getVipTier,
   type VipHistoryItem,
   type VipTierConfig,
-} from '../data/vipConfig';
+} from '../lib/vipConfig';
 
 const BASE = import.meta.env.BASE_URL;
 const VIP0_BADGE_IMG = `${BASE}assets/vip0-badge-exact.png`;
