@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { WinGoResultPopup, WinGoResultData } from './WinGoResultPopup';
+import { WinGoEnergyBoost } from './WinGoEnergyBoost';
 
 export type Lang = 'en' | 'bn';
 
@@ -67,6 +68,7 @@ interface WinGoViewProps {
   onBalanceChange: (next: number) => void;
   onWinRecorded?: (amount: number) => void;
   onBetPlaced?: (amount: number) => void;
+  onBalanceSettled?: (finalBalance: number, hasPendingBets: boolean) => void;
   onBack: () => void;
   onOpenDeposit: () => void;
   onSupport: () => void;
@@ -431,6 +433,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   onBalanceChange,
   onWinRecorded,
   onBetPlaced,
+  onBalanceSettled,
   onBack,
   onOpenDeposit,
   onSupport,
@@ -446,7 +449,18 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   const [myPage, setMyPage] = useState(1);
   const [expandedBetId, setExpandedBetId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [soundOn, setSoundOn] = useState(true);
+  const [soundOn, setSoundOn] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('hgnice_wingo_sound_v1');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const beepAudioRef = useRef<HTMLAudioElement | null>(null);
+  const beepEndAudioRef = useRef<HTMLAudioElement | null>(null);
+  const lastBeepKeyRef = useRef<string>('');
+  const prevPeriodRef = useRef<string>('');
   const tabBarRef = useRef<HTMLDivElement | null>(null);
 
   // Bet sheet state
@@ -504,6 +518,28 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
     onBetPlacedRef.current = onBetPlaced;
   }, [onBetPlaced]);
 
+  const onBalanceSettledRef = useRef(onBalanceSettled);
+  useEffect(() => {
+    onBalanceSettledRef.current = onBalanceSettled;
+  }, [onBalanceSettled]);
+
+  // Energy Boost round state
+  const [energyEarned, setEnergyEarned] = useState(0);
+  const [energySpent, setEnergySpent] = useState(0);
+  const [energyUnlocked, setEnergyUnlocked] = useState(false);
+  const [energyBackedNums, setEnergyBackedNums] = useState<number[]>([]);
+  const [userBoosts, setUserBoosts] = useState<number[]>(() =>
+    Array.from({ length: 10 }, () => 0)
+  );
+  const [lastRoundBoosts, setLastRoundBoosts] = useState<number[]>(() =>
+    Array.from({ length: 10 }, () => 0)
+  );
+  const energyTop3Ref = useRef<[number, number, number]>([0, 1, 2]);
+  const energySnapshotsRef = useRef<
+    Record<string, { spent: number; top3: [number, number, number] }>
+  >({});
+  const energyPeriodKeyRef = useRef<string>('');
+
   // Keep active tab scrolled smoothly into view (matching 3-visible horizontal tab bar)
   useEffect(() => {
     const bar = tabBarRef.current;
@@ -524,6 +560,56 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   const history = useMemo(
     () => buildRecentHistory(mode, nowMs, 100),
     [mode, round.period] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  // Reset Energy Boost state cleanly on each new round & snapshot previous round for bonus payout
+  useEffect(() => {
+    const key = `${mode}::${round.period}`;
+    if (energyPeriodKeyRef.current && energyPeriodKeyRef.current !== key) {
+      energySnapshotsRef.current[energyPeriodKeyRef.current] = {
+        spent: energySpent,
+        top3: energyTop3Ref.current,
+      };
+      if (userBoosts.some((v) => v > 0)) {
+        setLastRoundBoosts([...userBoosts]);
+      }
+      setEnergyEarned(0);
+      setEnergySpent(0);
+      setEnergyUnlocked(false);
+      setEnergyBackedNums([]);
+      setUserBoosts(Array.from({ length: 10 }, () => 0));
+    }
+    energyPeriodKeyRef.current = key;
+  }, [mode, round.period]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSpendEnergy = useCallback(
+    (deltas: number[]) => {
+      const spendSum = deltas.reduce((a, b) => a + b, 0);
+      if (spendSum <= 0) return;
+      setUserBoosts((prev) => prev.map((v, i) => v + (deltas[i] || 0)));
+      setEnergySpent((prev) => {
+        const nextSpent = prev + spendSum;
+        const key = `${mode}::${round.period}`;
+        energySnapshotsRef.current[key] = {
+          spent: nextSpent,
+          top3: energyTop3Ref.current,
+        };
+        return nextSpent;
+      });
+    },
+    [mode, round.period]
+  );
+
+  const handleEnergyTop3Change = useCallback(
+    (top3: [number, number, number]) => {
+      energyTop3Ref.current = top3;
+      const key = `${mode}::${round.period}`;
+      energySnapshotsRef.current[key] = {
+        spent: energySpent,
+        top3,
+      };
+    },
+    [mode, round.period, energySpent]
   );
 
   useEffect(() => {
@@ -581,12 +667,33 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
       }
 
       if (winAmt > 0) {
-        payoutSum = Number((payoutSum + winAmt).toFixed(2));
+        let bonusExtra = 0;
+        const snap = energySnapshotsRef.current[groupKey];
+        const isNumBet = /^[0-9]$/.test(b.select);
+        if (snap && snap.spent >= 1 && isNumBet) {
+          const betNum = Number(b.select);
+          if (betNum === resNum) {
+            const rankIdx = snap.top3.indexOf(resNum);
+            const rate =
+              rankIdx === 0 ? 1.0 : rankIdx === 1 ? 0.8 : rankIdx === 2 ? 0.5 : 0;
+            if (rate > 0) {
+              bonusExtra = Number((b.afterTax * rate).toFixed(2));
+            }
+          }
+        }
+        const totalLineWin = Number((winAmt + bonusExtra).toFixed(2));
+        payoutSum = Number((payoutSum + totalLineWin).toFixed(2));
+        if (bonusExtra > 0) {
+          const prevGrp = grouped.get(groupKey);
+          if (prevGrp) {
+            prevGrp.totalWin = Number((prevGrp.totalWin + bonusExtra).toFixed(2));
+          }
+        }
         return {
           ...b,
           status: 'win' as const,
           resultNumber: resNum,
-          winAmount: winAmt,
+          winAmount: totalLineWin,
         };
       }
       return {
@@ -601,12 +708,15 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
     setBets(nextBets);
     saveBets(nextBets);
 
+    let settledBalance = balanceRef.current;
     if (payoutSum > 0) {
-      const nextBal = Number((balanceRef.current + payoutSum).toFixed(2));
-      balanceRef.current = nextBal;
-      onBalanceChange(nextBal);
+      settledBalance = Number((balanceRef.current + payoutSum).toFixed(2));
+      balanceRef.current = settledBalance;
+      onBalanceChange(settledBalance);
       if (onWinRecordedRef.current) onWinRecordedRef.current(payoutSum);
     }
+    const hasPendingLeft = nextBets.some((b) => b.status === 'pending');
+    onBalanceSettledRef.current?.(settledBalance, hasPendingLeft);
 
     // Update active strategy profit/loss & martingale sizing when its bet settles
     const strat = activeStrategyRef.current;
@@ -745,6 +855,102 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   const ss = pad2(secs);
   const locked = round.remaining <= 5;
   const [sheetClosing, setSheetClosing] = useState(false);
+
+  // Persist sound toggle preference
+  useEffect(() => {
+    try {
+      localStorage.setItem('hgnice_wingo_sound_v1', soundOn ? '1' : '0');
+    } catch {
+      // ignore storage error
+    }
+  }, [soundOn]);
+
+  // Preload exact countdown beep clips extracted from user video & unlock on first interaction
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL;
+    const beep = new Audio(`${base}assets/sounds/wingo-beep.mp3`);
+    beep.preload = 'auto';
+    beep.volume = 0.85;
+    const beepEnd = new Audio(`${base}assets/sounds/wingo-beep-end.mp3`);
+    beepEnd.preload = 'auto';
+    beepEnd.volume = 0.9;
+    beepAudioRef.current = beep;
+    beepEndAudioRef.current = beepEnd;
+
+    const unlock = () => {
+      try {
+        [beep, beepEnd].forEach((el) => {
+          const prevMuted = el.muted;
+          el.muted = true;
+          const p = el.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              el.pause();
+              el.currentTime = 0;
+              el.muted = prevMuted;
+            }).catch(() => {
+              el.muted = prevMuted;
+            });
+          } else {
+            el.muted = prevMuted;
+          }
+        });
+      } catch {
+        // ignore unlock failure
+      }
+      window.removeEventListener('pointerdown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      beep.pause();
+      beepEnd.pause();
+      beepAudioRef.current = null;
+      beepEndAudioRef.current = null;
+    };
+  }, []);
+
+  // Play exact countdown beep every second during last 5 seconds (5, 4, 3, 2, 1) and on round draw
+  useEffect(() => {
+    const prevPeriod = prevPeriodRef.current;
+    prevPeriodRef.current = round.period;
+
+    if (!soundOn) return;
+
+    // Rollover into new round after previous countdown ended -> play final beep
+    if (prevPeriod && prevPeriod !== round.period) {
+      const endKey = `end-${round.period}`;
+      if (lastBeepKeyRef.current !== endKey) {
+        lastBeepKeyRef.current = endKey;
+        const endEl = beepEndAudioRef.current;
+        if (endEl) {
+          try {
+            endEl.currentTime = 0;
+            void endEl.play().catch(() => {});
+          } catch {
+            // ignore playback failure
+          }
+        }
+      }
+      return;
+    }
+
+    if (round.remaining >= 1 && round.remaining <= 5) {
+      const tickKey = `${mode}-${round.period}-${round.remaining}`;
+      if (lastBeepKeyRef.current === tickKey) return;
+      lastBeepKeyRef.current = tickKey;
+      const el = beepAudioRef.current;
+      if (el) {
+        try {
+          el.currentTime = 0;
+          void el.play().catch(() => {});
+        } catch {
+          // ignore playback failure
+        }
+      }
+    }
+  }, [round.remaining, round.period, mode, soundOn]);
 
   // Automatically slide down & close the trade sheet when the last 5 seconds countdown starts
   useEffect(() => {
@@ -892,6 +1098,23 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
     balanceRef.current = nextBal;
     onBalanceChange(nextBal);
     onBetPlacedRef.current?.(total);
+
+    // Earn Energy Boost points: +10 on 1st bet per number this round + 1 per ৳50 wagered (max 100/round)
+    const wagerEnergy = Math.floor(total / 50);
+    if (/^[0-9]$/.test(activeSelect)) {
+      const betNum = Number(activeSelect);
+      const isFirstOnNum = !energyBackedNums.includes(betNum);
+      if (isFirstOnNum) {
+        setEnergyBackedNums((prev) => [...prev, betNum]);
+      }
+      setEnergyUnlocked(true);
+      const gain = (isFirstOnNum ? 10 : 0) + wagerEnergy;
+      if (gain > 0) {
+        setEnergyEarned((prev) => Math.min(100, prev + gain));
+      }
+    } else if (wagerEnergy > 0) {
+      setEnergyEarned((prev) => Math.min(100, prev + wagerEnergy));
+    }
 
     const next = [bet, ...betsRef.current].slice(0, 50);
     betsRef.current = next;
@@ -2741,6 +2964,23 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* FLOATING ENERGY BOOST BADGE + INTERACTIVE SHEET + 4-STEP TOUR */}
+      <WinGoEnergyBoost
+        lang={lang}
+        modeLabel={MODE_META[mode].label}
+        period={round.period}
+        remaining={round.remaining}
+        energyAvailable={Math.max(0, Math.min(100, energyEarned) - energySpent)}
+        energyEarned={energyEarned}
+        energySpent={energySpent}
+        unlocked={energyUnlocked}
+        userBoosts={userBoosts}
+        lastRoundBoosts={lastRoundBoosts}
+        onSpendEnergy={handleSpendEnergy}
+        onTop3Change={handleEnergyTop3Change}
+        onToast={onToast}
+      />
 
       {/* ANIMATED WIN / LOSS RESULT POPUP */}
       <WinGoResultPopup

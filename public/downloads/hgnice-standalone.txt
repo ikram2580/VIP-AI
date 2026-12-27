@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-  <base href="https://ais-pre-odudmpyclilv64tijpabrk-100951564919.asia-southeast1.run.app/">
+    <base href="https://ais-pre-odudmpyclilv64tijpabrk-100951564919.asia-southeast1.run.app/">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>HGNICE</title>
@@ -11541,6 +11541,32 @@ var createLucideIcon = (iconName, iconNode) => {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ArrowDown = createLucideIcon("arrow-down", [["path", {
+	d: "M12 5v14",
+	key: "s699le"
+}], ["path", {
+	d: "m19 12-7 7-7-7",
+	key: "1idqje"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ArrowUp = createLucideIcon("arrow-up", [["path", {
+	d: "m5 12 7-7 7 7",
+	key: "hav0vg"
+}], ["path", {
+	d: "M12 19V5",
+	key: "x0mq9r"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Check = createLucideIcon("check", [["path", {
 	d: "M20 6 9 17l-5-5",
 	key: "1gmf2c"
@@ -11702,6 +11728,63 @@ var Crown = createLucideIcon("crown", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Dices = createLucideIcon("dices", [
+	["rect", {
+		width: "12",
+		height: "12",
+		x: "2",
+		y: "10",
+		rx: "2",
+		ry: "2",
+		key: "6agr2n"
+	}],
+	["path", {
+		d: "m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6",
+		key: "1o487t"
+	}],
+	["path", {
+		d: "M6 18h.01",
+		key: "uhywen"
+	}],
+	["path", {
+		d: "M10 14h.01",
+		key: "ssrbsk"
+	}],
+	["path", {
+		d: "M15 6h.01",
+		key: "cblpky"
+	}],
+	["path", {
+		d: "M18 9h.01",
+		key: "2061c0"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Download = createLucideIcon("download", [
+	["path", {
+		d: "M12 15V3",
+		key: "m9g1x1"
+	}],
+	["path", {
+		d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+		key: "ih7n3h"
+	}],
+	["path", {
+		d: "m7 10 5 5 5-5",
+		key: "brsn70"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var EyeOff = createLucideIcon("eye-off", [
 	["path", {
 		d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
@@ -11763,6 +11846,16 @@ var FileText = createLucideIcon("file-text", [
 		key: "z1uh3a"
 	}]
 ]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Flame = createLucideIcon("flame", [["path", {
+	d: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
+	key: "1slcih"
+}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -11973,6 +12066,30 @@ var RefreshCw = createLucideIcon("refresh-cw", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Repeat2 = createLucideIcon("repeat-2", [
+	["path", {
+		d: "m2 9 3-3 3 3",
+		key: "1ltn5i"
+	}],
+	["path", {
+		d: "M13 18H7a2 2 0 0 1-2-2V6",
+		key: "1r6tfw"
+	}],
+	["path", {
+		d: "m22 15-3 3-3-3",
+		key: "4rnwn2"
+	}],
+	["path", {
+		d: "M11 6h6a2 2 0 0 1 2 2v10",
+		key: "2f72bc"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var RotateCw = createLucideIcon("rotate-cw", [["path", {
 	d: "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8",
 	key: "1p45f6"
@@ -11993,6 +12110,62 @@ var ShieldCheck = createLucideIcon("shield-check", [["path", {
 	d: "m9 12 2 2 4-4",
 	key: "dzmm74"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Snowflake = createLucideIcon("snowflake", [
+	["path", {
+		d: "m10 20-1.25-2.5L6 18",
+		key: "18frcb"
+	}],
+	["path", {
+		d: "M10 4 8.75 6.5 6 6",
+		key: "7mghy3"
+	}],
+	["path", {
+		d: "m14 20 1.25-2.5L18 18",
+		key: "1chtki"
+	}],
+	["path", {
+		d: "m14 4 1.25 2.5L18 6",
+		key: "1b4wsy"
+	}],
+	["path", {
+		d: "m17 21-3-6h-4",
+		key: "15hhxa"
+	}],
+	["path", {
+		d: "m17 3-3 6 1.5 3",
+		key: "11697g"
+	}],
+	["path", {
+		d: "M2 12h6.5L10 9",
+		key: "kv9z4n"
+	}],
+	["path", {
+		d: "m20 10-1.5 2 1.5 2",
+		key: "1swlpi"
+	}],
+	["path", {
+		d: "M22 12h-6.5L14 15",
+		key: "1mxi28"
+	}],
+	["path", {
+		d: "m4 10 1.5 2L4 14",
+		key: "k9enpj"
+	}],
+	["path", {
+		d: "m7 21 3-6-1.5-3",
+		key: "j8hb9u"
+	}],
+	["path", {
+		d: "m7 3 3 6h4",
+		key: "1otusx"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -12146,6 +12319,16 @@ var X = createLucideIcon("x", [["path", {
 	d: "m6 6 12 12",
 	key: "d8bk6v"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Zap = createLucideIcon("zap", [["path", {
+	d: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
+	key: "1xq2db"
+}]]);
 // node_modules/react/cjs/react-jsx-runtime.production.js
 /**
 * @license React
@@ -12244,12 +12427,12 @@ function SupportButton({ containerRef, initialClassName = "right-2.5 bottom-[92p
 			left: `${pos.x}px`,
 			top: `${pos.y}px`
 		} : void 0,
-		className: `absolute ${pos ? "" : initialClassName} ${sizeClassName} rounded-full p-0 flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing z-40 outline-none focus-visible:ring-2 focus-visible:ring-[#F95959]`,
+		className: `absolute ${pos ? "" : initialClassName} ${sizeClassName} rounded-full bg-white p-[6px] shadow-[0_3px_12px_rgba(30,41,59,0.10)] flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing z-40 outline-none focus-visible:ring-2 focus-visible:ring-[#F95959]`,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 			src: `./assets/hgnice-support-icon.png`,
 			alt: "Customer support",
 			draggable: false,
-			className: "w-full h-full object-contain block pointer-events-none select-none rounded-full drop-shadow-[0_4px_12px_rgba(249,89,89,0.28)]"
+			className: "w-full h-full object-contain block pointer-events-none select-none rounded-full"
 		})
 	});
 }
@@ -12471,6 +12654,788 @@ var WinGoResultPopup = ({ data, lang, onClose }) => {
 			]
 		})
 	}, burstKey);
+};
+// src/components/WinGoEnergyBoost.tsx
+var BASE$19 = "./";
+var BALL_SRCS = Array.from({ length: 10 }, (_, n) => `${BASE$19}assets/wingo-ball-${n}.png`);
+var JACKPOT_WINNERS = [
+	{
+		name: "OI2A****QYN",
+		amount: "1,465,874.00"
+	},
+	{
+		name: "NCMD****861",
+		amount: "783,103.00"
+	},
+	{
+		name: "YY0S****BAF",
+		amount: "1,150,753.00"
+	},
+	{
+		name: "KPLR****392",
+		amount: "942,510.00"
+	}
+];
+var TOUR_STORAGE_KEY = "hgnice_energy_tour_seen_v1";
+var STEP_OPTIONS = [
+	1,
+	3,
+	5,
+	10
+];
+function seededRand$1(seed) {
+	const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+	return x - Math.floor(x);
+}
+function getBaseWeights(period) {
+	let hash = 0;
+	for (let i = 0; i < period.length; i++) hash = hash * 31 + period.charCodeAt(i) >>> 0;
+	return Array.from({ length: 10 }, (_, n) => {
+		const r = seededRand$1(hash + n * 17 + 3);
+		return Math.round(5 + r * 14);
+	});
+}
+var LightningSvg = ({ size = 24, className = "" }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+	width: size,
+	height: size,
+	viewBox: "0 0 32 32",
+	fill: "none",
+	xmlns: "http://www.w3.org/2000/svg",
+	className,
+	"aria-hidden": "true",
+	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+		id: "hgBoltFill",
+		x1: "6",
+		y1: "3",
+		x2: "26",
+		y2: "29",
+		gradientUnits: "userSpaceOnUse",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+				offset: "0%",
+				stopColor: "#FFF07C"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+				offset: "50%",
+				stopColor: "#FFD000"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+				offset: "100%",
+				stopColor: "#F59E0B"
+			})
+		]
+	}) }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+		d: "M19.8 2.5L6.2 17.6H15.3L12.2 29.5L25.8 14.4H16.7L19.8 2.5Z",
+		fill: "url(#hgBoltFill)",
+		stroke: "#D97706",
+		strokeWidth: "0.9",
+		strokeLinejoin: "round"
+	})]
+});
+var MedalIcon = ({ rank, size = 22, className = "" }) => {
+	const palette = rank === 1 ? {
+		rim: "#E29E1B",
+		top: "#FFE680",
+		mid: "#F5B727",
+		ribbon: "#E03E36",
+		txt: "#7C4200"
+	} : rank === 2 ? {
+		rim: "#6B7280",
+		top: "#F3F4F6",
+		mid: "#B6C0CC",
+		ribbon: "#3B5998",
+		txt: "#334155"
+	} : {
+		rim: "#8C5324",
+		top: "#F0BC8E",
+		mid: "#C77F45",
+		ribbon: "#8B4513",
+		txt: "#4A2508"
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+		width: size,
+		height: size,
+		viewBox: "0 0 28 30",
+		fill: "none",
+		xmlns: "http://www.w3.org/2000/svg",
+		className,
+		"aria-hidden": "true",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M9 17L5.5 28L11.5 25L14 29L14 17H9Z",
+				fill: palette.ribbon
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M19 17L22.5 28L16.5 25L14 29L14 17H19Z",
+				fill: palette.ribbon,
+				opacity: "0.88"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "14",
+				cy: "11.5",
+				r: "9.5",
+				fill: palette.rim
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "14",
+				cy: "11.5",
+				r: "7.8",
+				fill: palette.mid
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "14",
+				cy: "11.5",
+				r: "6.2",
+				fill: palette.top,
+				opacity: "0.55"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "14",
+				y: "15",
+				textAnchor: "middle",
+				fontSize: "10",
+				fontWeight: "900",
+				fill: palette.txt,
+				fontFamily: "system-ui, -apple-system, sans-serif",
+				children: rank
+			})
+		]
+	});
+};
+var WinGoEnergyBoost = ({ lang, modeLabel, period, remaining, energyAvailable, energyEarned, energySpent, unlocked, userBoosts, lastRoundBoosts, onSpendEnergy, onTop3Change, onToast }) => {
+	const isBn = lang === "bn";
+	const [open, setOpen] = (0, import_react.useState)(false);
+	const [tourStep, setTourStep] = (0, import_react.useState)(null);
+	const [stepIdx, setStepIdx] = (0, import_react.useState)(0);
+	const [jackpotIdx, setJackpotIdx] = (0, import_react.useState)(0);
+	const [pulseBoosts, setPulseBoosts] = (0, import_react.useState)(() => Array.from({ length: 10 }, () => 0));
+	const [rankDeltas, setRankDeltas] = (0, import_react.useState)(() => Array.from({ length: 10 }, () => 0));
+	const stepAmount = STEP_OPTIONS[stepIdx];
+	(0, import_react.useEffect)(() => {
+		if (!open) return;
+		const t = window.setInterval(() => {
+			setJackpotIdx((i) => (i + 1) % JACKPOT_WINNERS.length);
+		}, 5e3);
+		return () => window.clearInterval(t);
+	}, [open]);
+	(0, import_react.useEffect)(() => {
+		setPulseBoosts(Array.from({ length: 10 }, () => 0));
+		setRankDeltas(Array.from({ length: 10 }, () => 0));
+	}, [period]);
+	(0, import_react.useEffect)(() => {
+		if (remaining <= 0) return;
+		const id = window.setInterval(() => {
+			setPulseBoosts((prev) => {
+				const next = [...prev];
+				const idx = Math.floor(Math.random() * 10);
+				next[idx] = Math.min(28, next[idx] + Math.floor(1 + Math.random() * 4));
+				return next;
+			});
+		}, 3500);
+		return () => window.clearInterval(id);
+	}, [remaining > 0]);
+	const baseWeights = (0, import_react.useMemo)(() => getBaseWeights(period), [period]);
+	const rankingData = (0, import_react.useMemo)(() => {
+		const scores = baseWeights.map((w, n) => w + pulseBoosts[n] + (userBoosts[n] || 0) * 3);
+		const total = Math.max(1, scores.reduce((a, b) => a + b, 0));
+		const percentages = scores.map((s) => Math.max(4, Math.round(s / total * 100)));
+		const sorted = scores.map((s, n) => ({
+			n,
+			s
+		})).sort((a, b) => b.s - a.s || a.n - b.n);
+		const rankMap = {};
+		if (sorted[0]) rankMap[sorted[0].n] = 1;
+		if (sorted[1]) rankMap[sorted[1].n] = 2;
+		if (sorted[2]) rankMap[sorted[2].n] = 3;
+		return {
+			scores,
+			percentages,
+			rankMap,
+			top3: [
+				sorted[0]?.n ?? 0,
+				sorted[1]?.n ?? 1,
+				sorted[2]?.n ?? 2
+			]
+		};
+	}, [
+		baseWeights,
+		pulseBoosts,
+		userBoosts
+	]);
+	const top3Key = rankingData.top3.join("-");
+	(0, import_react.useEffect)(() => {
+		onTop3Change?.(rankingData.top3);
+	}, [top3Key]);
+	const prevTopKeyRef = import_react.useRef("");
+	(0, import_react.useEffect)(() => {
+		if (prevTopKeyRef.current && prevTopKeyRef.current !== top3Key) {
+			const oldOrder = prevTopKeyRef.current.split("-").map(Number);
+			setRankDeltas((prev) => {
+				const next = [...prev];
+				rankingData.top3.forEach((n, idx) => {
+					const oldIdx = oldOrder.indexOf(n);
+					if (oldIdx === -1) next[n] = Math.max(1, 3 - idx);
+					else if (oldIdx > idx) next[n] = oldIdx - idx;
+					else if (oldIdx < idx) next[n] = oldIdx - idx;
+				});
+				return next;
+			});
+		}
+		prevTopKeyRef.current = top3Key;
+	}, [top3Key, rankingData.top3]);
+	const handleOpen = () => {
+		setOpen(true);
+		try {
+			if (localStorage.getItem(TOUR_STORAGE_KEY) !== "1") setTourStep(1);
+		} catch {}
+	};
+	const closeTour = () => {
+		setTourStep(null);
+		try {
+			localStorage.setItem(TOUR_STORAGE_KEY, "1");
+		} catch {}
+	};
+	const canBoostNow = unlocked && energyAvailable > 0 && remaining > 0;
+	const isFinalBoost = remaining <= 10;
+	const ensureCanBoost = () => {
+		if (!unlocked) {
+			onToast(isBn ? "বুস্ট আনলক করতে একটি নাম্বারে বেট করুন" : "Bet on a number to unlock boosting");
+			return false;
+		}
+		if (energyAvailable <= 0) {
+			onToast(isBn ? "পর্যাপ্ত এনার্জি নেই, আরও বেট করে এনার্জি অর্জন করুন" : "Not enough energy. Place bets on numbers to earn energy.");
+			return false;
+		}
+		if (remaining <= 0) {
+			onToast(isBn ? "রাউন্ড শেষ হচ্ছে" : "Round closing");
+			return false;
+		}
+		return true;
+	};
+	const handleBoostSingle = (num) => {
+		if (!ensureCanBoost()) return;
+		const spend = Math.min(energyAvailable, stepAmount);
+		const deltas = Array.from({ length: 10 }, () => 0);
+		deltas[num] = spend;
+		onSpendEnergy(deltas);
+		onToast(isBn ? `নাম্বার ${num}-এ +${spend} এনার্জি বুস্ট করা হয়েছে` : `Boosted #${num} with +${spend} energy`);
+	};
+	const handleRandom5 = () => {
+		if (!ensureCanBoost()) return;
+		const pool = [
+			0,
+			1,
+			2,
+			3,
+			4,
+			5,
+			6,
+			7,
+			8,
+			9
+		];
+		for (let i = pool.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[pool[i], pool[j]] = [pool[j], pool[i]];
+		}
+		const chosen = pool.slice(0, 5);
+		let left = Math.min(energyAvailable, stepAmount * 5);
+		const deltas = Array.from({ length: 10 }, () => 0);
+		let idx = 0;
+		while (left > 0) {
+			deltas[chosen[idx % chosen.length]] += 1;
+			left -= 1;
+			idx += 1;
+		}
+		onSpendEnergy(deltas);
+		onToast(isBn ? `র‍্যান্ডম ৫টি নাম্বারে এনার্জি বুস্ট করা হয়েছে` : `Boosted 5 random numbers`);
+	};
+	const handleRepeat = () => {
+		if (!ensureCanBoost()) return;
+		if (lastRoundBoosts.reduce((a, b) => a + b, 0) <= 0) return;
+		let left = energyAvailable;
+		const deltas = Array.from({ length: 10 }, () => 0);
+		for (let n = 0; n < 10 && left > 0; n++) if (lastRoundBoosts[n] > 0) {
+			const take = Math.min(left, lastRoundBoosts[n]);
+			deltas[n] = take;
+			left -= take;
+		}
+		onSpendEnergy(deltas);
+		onToast(isBn ? "আগের রাউন্ডের বুস্ট পুনরায় প্রয়োগ করা হয়েছে" : "Repeated previous round boost");
+	};
+	const handleHot3 = () => {
+		if (!ensureCanBoost()) return;
+		const hot = [...rankingData.top3];
+		let left = Math.min(energyAvailable, stepAmount * 3);
+		const deltas = Array.from({ length: 10 }, () => 0);
+		let idx = 0;
+		while (left > 0) {
+			deltas[hot[idx % hot.length]] += 1;
+			left -= 1;
+			idx += 1;
+		}
+		onSpendEnergy(deltas);
+		onToast(isBn ? `টপ ৩ হট নাম্বারে এনার্জি বুস্ট করা হয়েছে` : `Boosted Hot 3 numbers (${hot.join(", ")})`);
+	};
+	const handleCold3 = () => {
+		if (!ensureCanBoost()) return;
+		const cold = rankingData.scores.map((s, n) => ({
+			n,
+			s
+		})).sort((a, b) => a.s - b.s || a.n - b.n).slice(0, 3).map((x) => x.n);
+		let left = Math.min(energyAvailable, stepAmount * 3);
+		const deltas = Array.from({ length: 10 }, () => 0);
+		let idx = 0;
+		while (left > 0) {
+			deltas[cold[idx % cold.length]] += 1;
+			left -= 1;
+			idx += 1;
+		}
+		onSpendEnergy(deltas);
+		onToast(isBn ? `কোল্ড ৩টি নাম্বারে এনার্জি বুস্ট করা হয়েছে` : `Boosted Cold 3 numbers (${cold.join(", ")})`);
+	};
+	const hasLastBoosts = lastRoundBoosts.reduce((a, b) => a + b, 0) > 0;
+	const jackpot = JACKPOT_WINNERS[jackpotIdx];
+	const renderBall = (n, pctPosition) => {
+		const rank = rankingData.rankMap[n];
+		const pct = rankingData.percentages[n];
+		const delta = rankDeltas[n];
+		const isTop = Boolean(rank);
+		const ringClass = rank === 1 ? "ring-[2.5px] ring-[#F5C542] shadow-[0_0_10px_rgba(245,197,66,0.5)]" : rank === 2 ? "ring-[2.5px] ring-[#B6C0CC] shadow-[0_0_8px_rgba(148,163,184,0.45)]" : rank === 3 ? "ring-[2.5px] ring-[#C77F45] shadow-[0_0_8px_rgba(199,127,69,0.4)]" : "";
+		const pctRow = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex items-center justify-center gap-[3px] min-h-[19px]",
+			children: [
+				!isTop && delta > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "inline-flex items-center gap-[1px] px-[4px] py-[1px] rounded-full bg-[#DCFCE7] text-[#16A34A] text-[9.5px] font-bold leading-none",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowUp, {
+						size: 8,
+						strokeWidth: 3
+					}), delta]
+				}),
+				!isTop && delta < 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "inline-flex items-center gap-[1px] px-[4px] py-[1px] rounded-full bg-[#FEE2E2] text-[#DC2626] text-[9.5px] font-bold leading-none",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowDown, {
+						size: 8,
+						strokeWidth: 3
+					}), Math.abs(delta)]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: `tabular-nums leading-none ${rank === 1 ? "text-[#D69E14] font-extrabold text-[15px]" : isTop ? "text-[#1E2430] font-extrabold text-[14.5px]" : "text-[#6B7280] font-semibold text-[12px]"}`,
+					children: [pct, "%"]
+				})
+			]
+		});
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			type: "button",
+			onClick: () => handleBoostSingle(n),
+			className: "flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition-transform outline-none",
+			children: [
+				pctPosition === "above" && pctRow,
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `relative w-[50px] h-[50px] rounded-full flex items-center justify-center ${ringClass}`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+							src: BALL_SRCS[n],
+							alt: `${n}`,
+							draggable: false,
+							className: "w-[46px] h-[46px] object-contain pointer-events-none select-none"
+						}),
+						rank && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "absolute -top-1.5 -right-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.28)] pointer-events-none",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MedalIcon, {
+								rank,
+								size: 23
+							})
+						}),
+						userBoosts[n] > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "absolute -bottom-1 left-1/2 -translate-x-1/2 px-[5px] py-[1px] rounded-full bg-[#F95959] text-white text-[9px] font-bold leading-none shadow-sm",
+							children: ["+", userBoosts[n]]
+						})
+					]
+				}),
+				pctPosition === "below" && pctRow
+			]
+		}, n);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+		type: "button",
+		"aria-label": "Energy Boost",
+		onClick: handleOpen,
+		className: "absolute right-[9px] bottom-[calc(13%+68px)] z-30 w-[56px] h-[56px] rounded-full p-0 flex items-center justify-center active:scale-95 transition-transform cursor-pointer outline-none",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "relative w-full h-full rounded-full bg-white/95 p-[3px] shadow-[0_4px_14px_rgba(249,89,89,0.34)]",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative w-full h-full rounded-full bg-gradient-to-b from-[#F9A4A2] to-[#F38180] flex items-center justify-center overflow-hidden",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+					viewBox: "0 0 64 64",
+					className: "absolute inset-0 w-full h-full pointer-events-none",
+					"aria-hidden": "true",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "32",
+						cy: "32",
+						r: "26",
+						fill: "none",
+						stroke: "#FDD485",
+						strokeWidth: "3.2",
+						strokeDasharray: "24 16.8",
+						strokeDashoffset: "12",
+						strokeLinecap: "butt"
+					})
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "relative z-10 drop-shadow-[2px_3px_2px_rgba(120,32,32,0.38)] -rotate-12",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LightningSvg, { size: 32 })
+				})]
+			})
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "absolute -top-0.5 -right-0.5 min-w-[20px] h-[20px] px-1 rounded-full bg-[#F95252] text-white text-[11px] font-bold leading-none flex items-center justify-center shadow-[0_2px_6px_rgba(249,82,82,0.4)] border border-white/70 tabular-nums",
+			children: energyAvailable
+		})]
+	}), open && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "absolute inset-0 z-50 flex flex-col justify-end",
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-label": "Energy Boost",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				onClick: () => {
+					if (tourStep === null) setOpen(false);
+				},
+				className: `absolute inset-0 transition-colors ${tourStep !== null ? "bg-black/62" : "bg-black/48"}`
+			}),
+			tourStep !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-50 mx-3 mb-4 rounded-[18px] bg-[#FA6D6D] p-[6px] shadow-[0_10px_28px_rgba(0,0,0,0.3)] flex items-center gap-2",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						disabled: tourStep === 1,
+						onClick: () => setTourStep((s) => s && s > 1 ? s - 1 : 1),
+						className: `flex-1 h-[38px] rounded-[13px] font-semibold text-[14px] transition-colors cursor-pointer ${tourStep === 1 ? "bg-white/60 text-[#FA6D6D]/70 cursor-default" : "bg-white text-[#1E2430] active:scale-[0.98]"}`,
+						children: isBn ? "আগে" : "Prev"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "min-w-[44px] h-[34px] px-2 rounded-full border border-white/55 text-white text-[12.5px] font-semibold flex items-center justify-center tabular-nums",
+						children: [tourStep, " / 4"]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => {
+							if (tourStep < 4) setTourStep(tourStep + 1);
+							else closeTour();
+						},
+						className: "flex-1 h-[38px] rounded-[13px] bg-white text-[#F24B4B] font-bold text-[14px] active:scale-[0.98] cursor-pointer",
+						children: tourStep === 4 ? isBn ? "সম্পন্ন" : "Done" : isBn ? "পরবর্তী" : "Next"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: closeTour,
+						className: "px-2 text-white font-semibold text-[13px] active:opacity-80 cursor-pointer shrink-0",
+						children: isBn ? "স্কিপ" : "Skip"
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-40 w-full max-h-[84%] rounded-t-[18px] bg-[#F7F8FC] overflow-hidden shadow-[0_-8px_28px_rgba(0,0,0,0.22)] flex flex-col",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "shrink-0 h-[50px] bg-gradient-to-r from-[#FF7673] to-[#FF8E8A] px-3.5 flex items-center justify-between",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2 min-w-0",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LightningSvg, {
+								size: 22,
+								className: "shrink-0 -rotate-12"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-white font-bold text-[17.5px] leading-none tracking-[0.01em] truncate",
+								children: isBn ? "এনার্জি বুস্ট" : "Energy Boost"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-white/85 text-[12.5px] font-medium truncate",
+								children: modeLabel
+							})
+						]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2.5 shrink-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"aria-label": "How Energy Boost works",
+							onClick: () => setTourStep(1),
+							className: "w-[29px] h-[29px] rounded-full bg-white/22 text-white flex items-center justify-center active:bg-white/35 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleQuestionMark, {
+								size: 18,
+								strokeWidth: 2.2
+							})
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"aria-label": "Close",
+							onClick: () => {
+								setTourStep(null);
+								setOpen(false);
+							},
+							className: "w-[29px] h-[29px] rounded-full bg-white/22 text-white flex items-center justify-center active:bg-white/35 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+								size: 18,
+								strokeWidth: 2.4
+							})
+						})]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "relative flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-2.5",
+					children: [
+						tourStep !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-0 bg-black/52 z-20 pointer-events-none" }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `relative rounded-[12px] bg-white px-3.5 py-2.5 shadow-[0_1px_6px_rgba(15,23,42,0.05)] ${tourStep === 1 ? "z-30 ring-[2px] ring-[#F9B916] shadow-[0_0_0_3px_rgba(255,255,255,0.9)]" : ""}`,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-baseline flex-wrap gap-x-2 gap-y-0.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[#EE7828] font-bold text-[14.5px] tabular-nums",
+										children: isBn ? `এনার্জি: ${energyAvailable}` : `Energy: ${energyAvailable}`
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[#DF9358] text-[11.5px] font-medium",
+										children: isBn ? "প্রতি নাম্বারে ১ম বেট +১০ · প্রতি ৳৫০ বাজিতে +১" : "1st bet per number +10 · Every ৳50 wagered +1"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "mt-1 flex items-center justify-between text-[12px]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[#6B7280] font-medium",
+										children: energySpent > 0 ? isBn ? `ব্যবহৃত: ${energySpent} (বোনাসের জন্য যোগ্য)` : `Used: ${energySpent} (Qualified)` : ""
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[#1F2937] font-medium tabular-nums",
+										children: isBn ? `এই রাউন্ড ${Math.min(100, energyEarned)}/100` : `This round ${Math.min(100, energyEarned)}/100`
+									})]
+								}),
+								tourStep === 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "absolute left-0 right-0 top-[calc(100%+10px)] z-40 rounded-[14px] bg-white px-4 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.28)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5 text-[#EE7828] font-bold text-[14px]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-[6px] h-[6px] rounded-full bg-[#EE7828]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "এনার্জি অর্জন করুন" : "Earn energy" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "mt-1 text-[#1E2430] text-[13px] leading-snug",
+										children: isBn ? "প্রতি নাম্বারে ১ম বেট +১০ · প্রতি ৳৫০ বাজিতে +১ · প্রতি রাউন্ডে সর্বোচ্চ ১০০।" : "1st bet per number +10 · Every ৳50 wagered +1 · max 100 per round."
+									})]
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `relative rounded-[12px] px-3 py-2.5 border flex items-center justify-between gap-2 ${isFinalBoost ? "bg-gradient-to-r from-[#FFF6E6] to-[#FFECD3] border-[#F6B26B]" : "bg-[#FFF9F0] border-[#EED3AE]"} ${tourStep === 2 ? "z-30 ring-[2px] ring-[#F9B916] shadow-[0_0_0_3px_rgba(255,255,255,0.9)]" : ""}`,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-2.5 min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: `w-[30px] h-[30px] rounded-full flex items-center justify-center shrink-0 ${isFinalBoost ? "bg-gradient-to-b from-[#FFBA38] to-[#F97316]" : "bg-gradient-to-b from-[#FFE266] to-[#F5B014]"}`,
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LightningSvg, { size: 17 })
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "min-w-0",
+										children: [isFinalBoost && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-[12.5px] font-bold text-[#1E2430] leading-tight",
+											children: isBn ? "ফাইনাল বুস্ট" : "Final boost"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: `leading-tight truncate ${isFinalBoost ? "text-[11.5px] text-[#6B7280] font-medium" : "text-[13px] text-[#1E2430] font-bold"}`,
+											children: unlocked ? isBn ? "যেকোনো নাম্বারে ট্যাপ করে এনার্জি বুস্ট করুন" : "Tap a number or quick action to boost" : isBn ? "বুস্টিং আনলক করতে একটি নাম্বারে বেট করুন" : "Bet on a number to unlock boosting"
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: `shrink-0 min-w-[44px] h-[26px] px-2 rounded-[7px] text-white text-[13px] font-bold flex items-center justify-center tabular-nums shadow-sm ${isFinalBoost ? "bg-[#F97316]" : "bg-[#F97B76]"}`,
+									children: [remaining, "s"]
+								}),
+								tourStep === 2 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "absolute left-0 right-0 top-[calc(100%+10px)] z-40 rounded-[14px] bg-white px-4 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.28)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5 text-[#EE7828] font-bold text-[14px]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-[6px] h-[6px] rounded-full bg-[#EE7828]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "বেট এবং বুস্ট" : "Bet and boost" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "mt-1 text-[#1E2430] text-[13px] leading-snug",
+										children: isBn ? "একটি নাম্বারে বেট করে আনলক করুন, তারপর আপনার পছন্দের নাম্বারে এনার্জি ব্যবহার করুন।" : "Bet on a number to unlock it, then spend energy on the numbers you back."
+									})]
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `relative rounded-[14px] bg-white px-3 pt-3 pb-3.5 shadow-[0_1px_8px_rgba(15,23,42,0.06)] ${tourStep === 3 ? "z-30 shadow-[0_0_0_2px_rgba(255,255,255,0.92)]" : ""}`,
+							children: [
+								tourStep === 3 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "absolute left-0 right-0 bottom-[calc(100%+10px)] z-40 rounded-[14px] bg-white px-4 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.28)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5 text-[#EE7828] font-bold text-[14px]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-[6px] h-[6px] rounded-full bg-[#EE7828]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "টপ ৩ + জয় = বোনাস" : "Top 3 + win = bonus" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "mt-1 text-[#1E2430] text-[13px] leading-snug",
+										children: isBn ? "গোল্ড, সিলভার ও ব্রোঞ্জ নির্ধারিত হারে বোনাস দেয়। র‍্যাংকিং কখনো ড্র-কে প্রভাবিত করে না।" : "Gold, silver and bronze pay the bonus at the set rates. Ranking never affects the draw."
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "leading-snug mb-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[15px] font-bold text-[#181D27] mr-1.5",
+										children: isBn ? "এনার্জি র‍্যাংকিং" : "Energy Ranking"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[11.5px] text-[#6B7280] font-medium",
+										children: isBn ? "টপ ৩ + জয় = বোনাস · র‍্যাংকিং ড্র প্রভাবিত করে না" : "Top 3 + win = bonus · Ranking never affects the draw"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-5 gap-1",
+									children: [
+										0,
+										1,
+										2,
+										3,
+										4
+									].map((n) => renderBall(n, "below"))
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "my-3.5 grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center gap-1.5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: handleRandom5,
+											className: `h-[30px] rounded-[7px] border text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer active:scale-95 transition-transform ${canBoostNow ? "bg-white border-[#F56C6C] text-[#F24B4B]" : "bg-[#FFF5F5] border-[#F8A8A8] text-[#E66060]"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dices, {
+												size: 13,
+												strokeWidth: 2.2
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "truncate",
+												children: isBn ? "র‍্যান্ডম ৫" : "Random 5"
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											disabled: !hasLastBoosts,
+											onClick: handleRepeat,
+											className: `h-[30px] rounded-[7px] border text-[11px] font-semibold flex items-center justify-center gap-1 transition-transform ${hasLastBoosts && canBoostNow ? "bg-white border-[#F56C6C] text-[#F24B4B] cursor-pointer active:scale-95" : "bg-[#F3F4F6] border-[#E5E7EB] text-[#9CA3AF] cursor-default"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Repeat2, {
+												size: 13,
+												strokeWidth: 2.2
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "truncate",
+												children: isBn ? "রিপিট" : "Repeat"
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											title: "Tap to change boost step",
+											onClick: () => setStepIdx((i) => (i + 1) % STEP_OPTIONS.length),
+											className: "min-w-[26px] h-[30px] px-1 rounded-[6px] text-[#F24B4B] font-extrabold text-[15px] flex items-center justify-center tabular-nums cursor-pointer active:bg-red-50",
+											children: stepAmount
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: handleHot3,
+											className: `h-[30px] rounded-[7px] border text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer active:scale-95 transition-transform ${canBoostNow ? "bg-white border-[#F56C6C] text-[#F24B4B]" : "bg-[#FFF5F5] border-[#F8A8A8] text-[#E66060]"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flame, {
+												size: 13,
+												strokeWidth: 2.2
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "truncate",
+												children: isBn ? "হট ৩" : "Hot 3"
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: handleCold3,
+											className: `h-[30px] rounded-[7px] border text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer active:scale-95 transition-transform ${canBoostNow ? "bg-white border-[#F56C6C] text-[#F24B4B]" : "bg-[#FFF5F5] border-[#F8A8A8] text-[#E66060]"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Snowflake, {
+												size: 13,
+												strokeWidth: 2.2
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "truncate",
+												children: isBn ? "কোল্ড ৩" : "Cold 3"
+											})]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-5 gap-1",
+									children: [
+										5,
+										6,
+										7,
+										8,
+										9
+									].map((n) => renderBall(n, "above"))
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: `relative mt-4 grid grid-cols-3 gap-2 rounded-[10px] ${tourStep === 4 ? "z-40 bg-white p-1.5 -mx-1.5 shadow-[0_0_0_2px_rgba(255,255,255,0.95)]" : ""}`,
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "h-[34px] rounded-[7px] bg-[#FCE8A8] flex items-center justify-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MedalIcon, {
+												rank: 1,
+												size: 20
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[#D49711] font-extrabold text-[14px] tabular-nums",
+												children: "+100%"
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "h-[34px] rounded-[7px] bg-[#E1E5EB] flex items-center justify-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MedalIcon, {
+												rank: 2,
+												size: 20
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[#64748B] font-extrabold text-[14px] tabular-nums",
+												children: "+80%"
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "h-[34px] rounded-[7px] bg-[#DFC3A6] flex items-center justify-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MedalIcon, {
+												rank: 3,
+												size: 20
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[#8B5323] font-extrabold text-[14px] tabular-nums",
+												children: "+50%"
+											})]
+										}),
+										tourStep === 4 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "absolute left-0 right-0 bottom-[calc(100%+12px)] z-50 rounded-[14px] bg-white px-4 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.28)]",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-1.5 text-[#EE7828] font-bold text-[14px]",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-[6px] h-[6px] rounded-full bg-[#EE7828]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "যোগ্য হতে একবার এনার্জি ব্যবহার করুন" : "Use energy once to qualify" })]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "mt-1 text-[#1E2430] text-[13px] leading-snug",
+												children: isBn ? "এই রাউন্ডে কমপক্ষে ১ এনার্জি ব্যবহার করুন। বিজয়ী নাম্বার টপ ৩-এ থাকলে বোনাস পাবেন।" : "Use at least 1 energy this round. If the winning number is top 3, you get the bonus. Boosting other numbers still counts."
+											})]
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "mt-4 pt-3 border-t border-[#F1F5F9] relative",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "inline-block -ml-3 px-2.5 py-[3px] rounded-r-[6px] bg-[#FA6666] text-white text-[11px] font-semibold leading-none",
+											children: isBn ? "আজকের জ্যাকপট" : "Today's Jackpot"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "mt-2 text-center text-[13.5px] font-medium text-[#181D27] tabular-nums",
+											children: [
+												isBn ? "অভিনন্দন " : "Congrats ",
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-semibold",
+													children: jackpot.name
+												}),
+												isBn ? " জিতেছেন " : " won ",
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "font-bold text-[#E14A42]",
+													children: ["৳", jackpot.amount]
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "mt-1.5 text-center text-[11.5px] text-[#6B7280] leading-snug px-2",
+											children: isBn ? "বিজয়ী নাম্বারে আপনার বেটের ভিত্তিতে বোনাস দেওয়া হয় (ফি বাদে)" : "Bonus is based on your bet on the winning number (fee deducted)"
+										})
+									]
+								})
+							]
+						})
+					]
+				})]
+			})
+		]
+	})] });
 };
 // src/components/WinGoView.tsx
 var BETS_KEY$1 = "hgnice_wingo_bets_v3";
@@ -12781,7 +13746,7 @@ function getBetSheetTheme(s) {
 		solid: "#27B963"
 	};
 }
-var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRecorded, onBetPlaced, onBack, onOpenDeposit, onSupport, onToast }) => {
+var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRecorded, onBetPlaced, onBalanceSettled, onBack, onOpenDeposit, onSupport, onToast }) => {
 	const isBn = lang === "bn";
 	const [mode, setMode] = (0, import_react.useState)("30s");
 	const [tab, setTab] = (0, import_react.useState)(initialTab);
@@ -12792,7 +13757,18 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 	const [myPage, setMyPage] = (0, import_react.useState)(1);
 	const [expandedBetId, setExpandedBetId] = (0, import_react.useState)(null);
 	const [refreshing, setRefreshing] = (0, import_react.useState)(false);
-	const [soundOn, setSoundOn] = (0, import_react.useState)(true);
+	const [soundOn, setSoundOn] = (0, import_react.useState)(() => {
+		try {
+			const saved = localStorage.getItem("hgnice_wingo_sound_v1");
+			return saved === null ? true : saved === "1";
+		} catch {
+			return true;
+		}
+	});
+	const beepAudioRef = (0, import_react.useRef)(null);
+	const beepEndAudioRef = (0, import_react.useRef)(null);
+	const lastBeepKeyRef = (0, import_react.useRef)("");
+	const prevPeriodRef = (0, import_react.useRef)("");
 	const tabBarRef = (0, import_react.useRef)(null);
 	const [activeSelect, setActiveSelect] = (0, import_react.useState)(null);
 	const [sheetBaseAmount, setSheetBaseAmount] = (0, import_react.useState)(1);
@@ -12831,6 +13807,23 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 	(0, import_react.useEffect)(() => {
 		onBetPlacedRef.current = onBetPlaced;
 	}, [onBetPlaced]);
+	const onBalanceSettledRef = (0, import_react.useRef)(onBalanceSettled);
+	(0, import_react.useEffect)(() => {
+		onBalanceSettledRef.current = onBalanceSettled;
+	}, [onBalanceSettled]);
+	const [energyEarned, setEnergyEarned] = (0, import_react.useState)(0);
+	const [energySpent, setEnergySpent] = (0, import_react.useState)(0);
+	const [energyUnlocked, setEnergyUnlocked] = (0, import_react.useState)(false);
+	const [energyBackedNums, setEnergyBackedNums] = (0, import_react.useState)([]);
+	const [userBoosts, setUserBoosts] = (0, import_react.useState)(() => Array.from({ length: 10 }, () => 0));
+	const [lastRoundBoosts, setLastRoundBoosts] = (0, import_react.useState)(() => Array.from({ length: 10 }, () => 0));
+	const energyTop3Ref = (0, import_react.useRef)([
+		0,
+		1,
+		2
+	]);
+	const energySnapshotsRef = (0, import_react.useRef)({});
+	const energyPeriodKeyRef = (0, import_react.useRef)("");
 	(0, import_react.useEffect)(() => {
 		const bar = tabBarRef.current;
 		if (!bar) return;
@@ -12847,6 +13840,48 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 	}, []);
 	const round = (0, import_react.useMemo)(() => getRoundInfo(mode, nowMs), [mode, nowMs]);
 	const history = (0, import_react.useMemo)(() => buildRecentHistory(mode, nowMs, 100), [mode, round.period]);
+	(0, import_react.useEffect)(() => {
+		const key = `${mode}::${round.period}`;
+		if (energyPeriodKeyRef.current && energyPeriodKeyRef.current !== key) {
+			energySnapshotsRef.current[energyPeriodKeyRef.current] = {
+				spent: energySpent,
+				top3: energyTop3Ref.current
+			};
+			if (userBoosts.some((v) => v > 0)) setLastRoundBoosts([...userBoosts]);
+			setEnergyEarned(0);
+			setEnergySpent(0);
+			setEnergyUnlocked(false);
+			setEnergyBackedNums([]);
+			setUserBoosts(Array.from({ length: 10 }, () => 0));
+		}
+		energyPeriodKeyRef.current = key;
+	}, [mode, round.period]);
+	const handleSpendEnergy = (0, import_react.useCallback)((deltas) => {
+		const spendSum = deltas.reduce((a, b) => a + b, 0);
+		if (spendSum <= 0) return;
+		setUserBoosts((prev) => prev.map((v, i) => v + (deltas[i] || 0)));
+		setEnergySpent((prev) => {
+			const nextSpent = prev + spendSum;
+			const key = `${mode}::${round.period}`;
+			energySnapshotsRef.current[key] = {
+				spent: nextSpent,
+				top3: energyTop3Ref.current
+			};
+			return nextSpent;
+		});
+	}, [mode, round.period]);
+	const handleEnergyTop3Change = (0, import_react.useCallback)((top3) => {
+		energyTop3Ref.current = top3;
+		const key = `${mode}::${round.period}`;
+		energySnapshotsRef.current[key] = {
+			spent: energySpent,
+			top3
+		};
+	}, [
+		mode,
+		round.period,
+		energySpent
+	]);
 	(0, import_react.useEffect)(() => {
 		return () => {
 			if (pillToastTimerRef.current) window.clearTimeout(pillToastTimerRef.current);
@@ -12884,12 +13919,27 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 				totalWin: winAmt
 			});
 			if (winAmt > 0) {
-				payoutSum = Number((payoutSum + winAmt).toFixed(2));
+				let bonusExtra = 0;
+				const snap = energySnapshotsRef.current[groupKey];
+				const isNumBet = /^[0-9]$/.test(b.select);
+				if (snap && snap.spent >= 1 && isNumBet) {
+					if (Number(b.select) === resNum) {
+						const rankIdx = snap.top3.indexOf(resNum);
+						const rate = rankIdx === 0 ? 1 : rankIdx === 1 ? .8 : rankIdx === 2 ? .5 : 0;
+						if (rate > 0) bonusExtra = Number((b.afterTax * rate).toFixed(2));
+					}
+				}
+				const totalLineWin = Number((winAmt + bonusExtra).toFixed(2));
+				payoutSum = Number((payoutSum + totalLineWin).toFixed(2));
+				if (bonusExtra > 0) {
+					const prevGrp = grouped.get(groupKey);
+					if (prevGrp) prevGrp.totalWin = Number((prevGrp.totalWin + bonusExtra).toFixed(2));
+				}
 				return {
 					...b,
 					status: "win",
 					resultNumber: resNum,
-					winAmount: winAmt
+					winAmount: totalLineWin
 				};
 			}
 			return {
@@ -12902,12 +13952,15 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 		betsRef.current = nextBets;
 		setBets(nextBets);
 		saveBets(nextBets);
+		let settledBalance = balanceRef.current;
 		if (payoutSum > 0) {
-			const nextBal = Number((balanceRef.current + payoutSum).toFixed(2));
-			balanceRef.current = nextBal;
-			onBalanceChange(nextBal);
+			settledBalance = Number((balanceRef.current + payoutSum).toFixed(2));
+			balanceRef.current = settledBalance;
+			onBalanceChange(settledBalance);
 			if (onWinRecordedRef.current) onWinRecordedRef.current(payoutSum);
 		}
+		const hasPendingLeft = nextBets.some((b) => b.status === "pending");
+		onBalanceSettledRef.current?.(settledBalance, hasPendingLeft);
 		const strat = activeStrategyRef.current;
 		if (strat && strat.lastBetId) {
 			const settled = nextBets.find((b) => b.id === strat.lastBetId);
@@ -13009,6 +14062,80 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 	const ss = pad2(secs);
 	const locked = round.remaining <= 5;
 	const [sheetClosing, setSheetClosing] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		try {
+			localStorage.setItem("hgnice_wingo_sound_v1", soundOn ? "1" : "0");
+		} catch {}
+	}, [soundOn]);
+	(0, import_react.useEffect)(() => {
+		const base = "./";
+		const beep = new Audio(`${base}assets/sounds/wingo-beep.mp3`);
+		beep.preload = "auto";
+		beep.volume = .85;
+		const beepEnd = new Audio(`${base}assets/sounds/wingo-beep-end.mp3`);
+		beepEnd.preload = "auto";
+		beepEnd.volume = .9;
+		beepAudioRef.current = beep;
+		beepEndAudioRef.current = beepEnd;
+		const unlock = () => {
+			try {
+				[beep, beepEnd].forEach((el) => {
+					const prevMuted = el.muted;
+					el.muted = true;
+					const p = el.play();
+					if (p && typeof p.then === "function") p.then(() => {
+						el.pause();
+						el.currentTime = 0;
+						el.muted = prevMuted;
+					}).catch(() => {
+						el.muted = prevMuted;
+					});
+					else el.muted = prevMuted;
+				});
+			} catch {}
+			window.removeEventListener("pointerdown", unlock);
+		};
+		window.addEventListener("pointerdown", unlock, { once: true });
+		return () => {
+			window.removeEventListener("pointerdown", unlock);
+			beep.pause();
+			beepEnd.pause();
+			beepAudioRef.current = null;
+			beepEndAudioRef.current = null;
+		};
+	}, []);
+	(0, import_react.useEffect)(() => {
+		const prevPeriod = prevPeriodRef.current;
+		prevPeriodRef.current = round.period;
+		if (!soundOn) return;
+		if (prevPeriod && prevPeriod !== round.period) {
+			const endKey = `end-${round.period}`;
+			if (lastBeepKeyRef.current !== endKey) {
+				lastBeepKeyRef.current = endKey;
+				const endEl = beepEndAudioRef.current;
+				if (endEl) try {
+					endEl.currentTime = 0;
+					endEl.play().catch(() => {});
+				} catch {}
+			}
+			return;
+		}
+		if (round.remaining >= 1 && round.remaining <= 5) {
+			const tickKey = `${mode}-${round.period}-${round.remaining}`;
+			if (lastBeepKeyRef.current === tickKey) return;
+			lastBeepKeyRef.current = tickKey;
+			const el = beepAudioRef.current;
+			if (el) try {
+				el.currentTime = 0;
+				el.play().catch(() => {});
+			} catch {}
+		}
+	}, [
+		round.remaining,
+		round.period,
+		mode,
+		soundOn
+	]);
 	(0, import_react.useEffect)(() => {
 		if (!locked) {
 			if (sheetClosing) setSheetClosing(false);
@@ -13114,6 +14241,15 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 		balanceRef.current = nextBal;
 		onBalanceChange(nextBal);
 		onBetPlacedRef.current?.(total);
+		const wagerEnergy = Math.floor(total / 50);
+		if (/^[0-9]$/.test(activeSelect)) {
+			const betNum = Number(activeSelect);
+			const isFirstOnNum = !energyBackedNums.includes(betNum);
+			if (isFirstOnNum) setEnergyBackedNums((prev) => [...prev, betNum]);
+			setEnergyUnlocked(true);
+			const gain = (isFirstOnNum ? 10 : 0) + wagerEnergy;
+			if (gain > 0) setEnergyEarned((prev) => Math.min(100, prev + gain));
+		} else if (wagerEnergy > 0) setEnergyEarned((prev) => Math.min(100, prev + wagerEnergy));
 		const next = [bet, ...betsRef.current].slice(0, 50);
 		betsRef.current = next;
 		setBets(next);
@@ -14744,6 +15880,21 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 					})]
 				})
 			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WinGoEnergyBoost, {
+				lang,
+				modeLabel: MODE_META[mode].label,
+				period: round.period,
+				remaining: round.remaining,
+				energyAvailable: Math.max(0, Math.min(100, energyEarned) - energySpent),
+				energyEarned,
+				energySpent,
+				unlocked: energyUnlocked,
+				userBoosts,
+				lastRoundBoosts,
+				onSpendEnergy: handleSpendEnergy,
+				onTop3Change: handleEnergyTop3Change,
+				onToast
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WinGoResultPopup, {
 				data: resultPopup,
 				lang,
@@ -14753,14 +15904,14 @@ var WinGoView = ({ lang, balance, initialTab = "game", onBalanceChange, onWinRec
 	});
 };
 // src/components/DepositView.tsx
-var BASE$17 = "./";
-var PAY_NAGAD_IMG$1 = `${BASE$17}assets/pay-nagad-clean.png`;
-var PAY_BKASH_IMG$1 = `${BASE$17}assets/pay-bkash-clean.png`;
-var PAY_USDT_IMG$1 = `${BASE$17}assets/pay-usdt-clean.png`;
-var ICON_CHANNEL = `${BASE$17}assets/dep-icon-channel.png`;
-var ICON_AMOUNT = `${BASE$17}assets/dep-icon-amount.png`;
-var ICON_INSTRUCT = `${BASE$17}assets/dep-icon-instruct.png`;
-var ICON_HISTORY = `${BASE$17}assets/dep-icon-history.png`;
+var BASE$18 = "./";
+var PAY_NAGAD_IMG$1 = `${BASE$18}assets/pay-nagad-clean.png`;
+var PAY_BKASH_IMG$1 = `${BASE$18}assets/pay-bkash-clean.png`;
+var PAY_USDT_IMG$1 = `${BASE$18}assets/pay-usdt-clean.png`;
+var ICON_CHANNEL = `${BASE$18}assets/dep-icon-channel.png`;
+var ICON_AMOUNT = `${BASE$18}assets/dep-icon-amount.png`;
+var ICON_INSTRUCT = `${BASE$18}assets/dep-icon-instruct.png`;
+var ICON_HISTORY = `${BASE$18}assets/dep-icon-history.png`;
 var METHODS = [
 	{
 		id: "nagad",
@@ -15082,7 +16233,7 @@ var DepositView = ({ lang, balance, deposits, onCreateDeposit, onOpenCashier, on
 						className: "relative w-full aspect-[992/366] rounded-[12px] overflow-hidden text-white shadow-[0_4px_14px_rgba(249,89,89,0.18)]",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-								src: `${BASE$17}assets/real-balance-card-deposit-bg.jpg`,
+								src: `${BASE$18}assets/real-balance-card-deposit-bg.jpg`,
 								alt: "",
 								draggable: false,
 								className: "block w-full h-full object-fill pointer-events-none select-none"
@@ -15624,12 +16775,12 @@ var DepositView = ({ lang, balance, deposits, onCreateDeposit, onOpenCashier, on
 var NAGAD_NUMBER = "01937357328";
 var BKASH_NUMBER = "01850116352";
 var USDT_TRC20_ADDRESS = "TQx9P7vM2kL8rH4nW6yF1dJ3sA5cE9gB2";
-var BASE$16 = "./";
-var PAY_NAGAD_IMG = `${BASE$16}assets/pay-nagad-clean.png`;
-var PAY_BKASH_IMG = `${BASE$16}assets/pay-bkash-clean.png`;
-var PAY_USDT_IMG = `${BASE$16}assets/pay-usdt-clean.png`;
-var NAGAD_SEND_IMG = `${BASE$16}assets/nagad-send-money.png`;
-var NAGAD_CASHOUT_NO_IMG = `${BASE$16}assets/nagad-cash-out-no.png`;
+var BASE$17 = "./";
+var PAY_NAGAD_IMG = `${BASE$17}assets/pay-nagad-clean.png`;
+var PAY_BKASH_IMG = `${BASE$17}assets/pay-bkash-clean.png`;
+var PAY_USDT_IMG = `${BASE$17}assets/pay-usdt-clean.png`;
+var NAGAD_SEND_IMG = `${BASE$17}assets/nagad-send-money.png`;
+var NAGAD_CASHOUT_NO_IMG = `${BASE$17}assets/nagad-cash-out-no.png`;
 var NOT_FOUND_MESSAGES_BN = [
 	"ট্রানজ্যাকশন পাওয়া যায়নি। দয়া করে সঠিক TrxID যাচাই করুন।",
 	"পেমেন্টটি এখনো কনফার্ম হয়নি। ডিপোজিট হিস্ট্রি থেকে আবার চেষ্টা করুন।",
@@ -16197,16 +17348,16 @@ var DepositCashierView = ({ record, usedTrxIds = [], onConfirmTrx, onFailedTrx, 
 	});
 };
 // src/components/WithdrawView.tsx
-var BASE$15 = "./";
-var EWALLET_ICON = `${BASE$15}assets/ewallet-icon.png`;
-var USDT_ICON = `${BASE$15}assets/usdt-icon.png`;
-var REAL_CARD_BG$1 = `${BASE$15}assets/real-balance-card-bg.jpg`;
-var REAL_EWALLET_TILE = `${BASE$15}assets/real-ewallet-tile.jpg`;
-var REAL_USDT_TILE = `${BASE$15}assets/real-usdt-tile.jpg`;
-var REAL_EWALLET_ICON = `${BASE$15}assets/real-ewallet-icon.jpg`;
-var REAL_USDT_ICON = `${BASE$15}assets/real-usdt-icon.jpg`;
-var REAL_ADD_DASHED = `${BASE$15}assets/real-add-dashed.jpg`;
-var EMPTY_IMG$1 = `${BASE$15}assets/withdraw-empty.jpg`;
+var BASE$16 = "./";
+var EWALLET_ICON = `${BASE$16}assets/ewallet-icon.png`;
+var USDT_ICON = `${BASE$16}assets/usdt-icon.png`;
+var REAL_CARD_BG$1 = `${BASE$16}assets/real-balance-card-bg.jpg`;
+var REAL_EWALLET_TILE = `${BASE$16}assets/real-ewallet-tile.jpg`;
+var REAL_USDT_TILE = `${BASE$16}assets/real-usdt-tile.jpg`;
+var REAL_EWALLET_ICON = `${BASE$16}assets/real-ewallet-icon.jpg`;
+var REAL_USDT_ICON = `${BASE$16}assets/real-usdt-icon.jpg`;
+var REAL_ADD_DASHED = `${BASE$16}assets/real-add-dashed.jpg`;
+var EMPTY_IMG$1 = `${BASE$16}assets/withdraw-empty.jpg`;
 var QUICK_AMOUNTS = [
 	{
 		label: "100",
@@ -16902,13 +18053,13 @@ var WithdrawView = ({ lang, balance, turnoverRequired, methods, withdrawals, ini
 									})]
 								}),
 								!isPending && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center justify-between",
+									className: "flex items-start justify-between gap-3 pt-0.5",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-[#8A92A6]",
+										className: "text-[#8A92A6] shrink-0",
 										children: isBn ? "মন্তব্য" : "Remarks"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-[#6C7589]",
-										children: item.remarks || ""
+										className: `text-right leading-snug ${item.status === "rejected" ? "text-[#E14A42] font-medium" : "text-[#18B660] font-medium"}`,
+										children: item.status === "rejected" ? (isBn ? item.rejectReasonBn : item.rejectReasonEn) || item.remarks || (isBn ? "ওয়ালেট তথ্য যাচাই ব্যর্থ হয়েছে" : "Wallet verification failed") : item.remarks || (isBn ? "সফলভাবে পরিশোধিত" : "Paid successfully")
 									})]
 								}),
 								isPending && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -17271,6 +18422,16 @@ var WithdrawView = ({ lang, balance, turnoverRequired, methods, withdrawals, ini
 														size: 13,
 														className: "shrink-0 text-[#9BA3B4]"
 													})]
+												})]
+											}),
+											!isPending && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-start justify-between gap-3 pt-0.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[#8A92A6] shrink-0",
+													children: isBn ? "মন্তব্য" : "Remarks"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: `text-right leading-snug ${item.status === "rejected" ? "text-[#E14A42] font-medium" : "text-[#18B660] font-medium"}`,
+													children: item.status === "rejected" ? (isBn ? item.rejectReasonBn : item.rejectReasonEn) || item.remarks || (isBn ? "ওয়ালেট তথ্য যাচাই ব্যর্থ হয়েছে" : "Wallet verification failed") : item.remarks || (isBn ? "সফলভাবে পরিশোধিত" : "Paid successfully")
 												})]
 											}),
 											isPending && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -17704,15 +18865,15 @@ var SubmitReceiptView = ({ lang, record, usedTrxIds = [], onConfirm, onFailedTrx
 	});
 };
 // src/components/LanguageView.tsx
-var BASE$14 = "./";
+var BASE$15 = "./";
 var OPTIONS = [{
 	code: "en",
 	name: "English",
-	flag: `${BASE$14}assets/lang-us-flag.jpg`
+	flag: `${BASE$15}assets/lang-us-flag.jpg`
 }, {
 	code: "bn",
 	name: "বাংলা",
-	flag: `${BASE$14}assets/lang-bd-flag.jpg`
+	flag: `${BASE$15}assets/lang-bd-flag.jpg`
 }];
 function LanguageView({ lang, onSelect, onBack }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -18048,12 +19209,12 @@ var FirstDepositBonusModal = ({ lang, claimedTiers, firstDepositAmount, onClaimT
 	});
 };
 // src/components/SettingsView.tsx
-var BASE$13 = "./";
-var LOCK_CARD_ICON = `${BASE$13}assets/settings-lock.jpg`;
-var MAIL_CARD_ICON = `${BASE$13}assets/settings-mail.jpg`;
-var USER_ICON = `${BASE$13}assets/settings-user.jpg`;
+var BASE$14 = "./";
+var LOCK_CARD_ICON = `${BASE$14}assets/settings-lock.jpg`;
+var MAIL_CARD_ICON = `${BASE$14}assets/settings-mail.jpg`;
+var USER_ICON = `${BASE$14}assets/settings-user.jpg`;
 var AVATAR_OPTIONS = Array.from({ length: 20 }, (_, i) => {
-	return `${BASE$13}assets/avatars/av-${String(i + 1).padStart(2, "0")}.jpg`;
+	return `${BASE$14}assets/avatars/av-${String(i + 1).padStart(2, "0")}.jpg`;
 });
 function maskEmail(email) {
 	const trimmed = email.trim();
@@ -18603,43 +19764,43 @@ var SettingsView = ({ lang, uid, nickname, avatarSrc, email, onSaveNickname, onS
 };
 // src/components/GameStatsView.tsx
 var BETS_KEY = "hgnice_wingo_bets_v3";
-var BASE$12 = "./";
+var BASE$13 = "./";
 var CATEGORIES = [
 	{
 		key: "lottery",
 		label: "lottery",
 		labelBn: "লটারি",
-		icon: `${BASE$12}assets/stat-lottery.jpg`
+		icon: `${BASE$13}assets/stat-lottery.jpg`
 	},
 	{
 		key: "video",
 		label: "video",
 		labelBn: "ভিডিও",
-		icon: `${BASE$12}assets/stat-video.jpg`
+		icon: `${BASE$13}assets/stat-video.jpg`
 	},
 	{
 		key: "slot",
 		label: "Slot",
 		labelBn: "স্লট",
-		icon: `${BASE$12}assets/stat-slot.jpg`
+		icon: `${BASE$13}assets/stat-slot.jpg`
 	},
 	{
 		key: "fish",
 		label: "Fish",
 		labelBn: "ফিশ",
-		icon: `${BASE$12}assets/stat-fish.jpg`
+		icon: `${BASE$13}assets/stat-fish.jpg`
 	},
 	{
 		key: "sport",
 		label: "sport",
 		labelBn: "স্পোর্ট",
-		icon: `${BASE$12}assets/stat-sport.jpg`
+		icon: `${BASE$13}assets/stat-sport.jpg`
 	},
 	{
 		key: "chess",
 		label: "ChessCard",
 		labelBn: "চেসকার্ড",
-		icon: `${BASE$12}assets/stat-chess.jpg`
+		icon: `${BASE$13}assets/stat-chess.jpg`
 	}
 ];
 var TABS = [
@@ -18861,11 +20022,11 @@ var GameStatsView = ({ lang, onBack }) => {
 	});
 };
 // src/components/HgniceBottomNav.tsx
-var BASE$11 = "./";
-var HOME_NAV_IMG = `${BASE$11}assets/hgnice-home-nav-v2.png`;
-var ACCOUNT_NAV_IMG = `${BASE$11}assets/hgnice-account-nav-v2.png`;
-var WALLET_NAV_IMG = `${BASE$11}assets/hgnice-wallet-nav-v2.png`;
-var PROMO_NAV_IMG = `${BASE$11}assets/hgnice-promo-nav-v2.png`;
+var BASE$12 = "./";
+var HOME_NAV_IMG = `${BASE$12}assets/hgnice-home-nav-v2.png`;
+var ACCOUNT_NAV_IMG = `${BASE$12}assets/hgnice-account-nav-v2.png`;
+var WALLET_NAV_IMG = `${BASE$12}assets/hgnice-wallet-nav-v2.png`;
+var PROMO_NAV_IMG = `${BASE$12}assets/hgnice-promo-nav-v2.png`;
 /**
 * 100% real screenshot-extracted HGNICE bottom navigation bar
 * (`hgnice-home-nav-v2.png`, `hgnice-account-nav-v2.png`, `hgnice-wallet-nav-v2.png`,
@@ -18887,6 +20048,26 @@ var HgniceBottomNav = ({ active, lang, onSelect, positionClass = "absolute inset
 			active === "activity" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 				"aria-hidden": "true",
 				className: "absolute left-[26.8%] bottom-[7%] w-[6.4%] h-[4px] rounded-full bg-[#FA6160] pointer-events-none"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				"aria-hidden": "true",
+				className: "absolute left-1/2 -translate-x-1/2 top-[3.6%] w-[15.2%] aspect-square rounded-full border-[1.5px] border-white shadow-[0_2px_6px_rgba(249,89,89,0.16)] flex items-center justify-center pointer-events-none",
+				style: { background: "linear-gradient(180deg, #FF6D68 0%, #FA6B67 55%, #FF968C 100%)" },
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+					viewBox: "0 0 48 48",
+					className: "w-[62%] h-[62%] text-white",
+					fill: "none",
+					xmlns: "http://www.w3.org/2000/svg",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: "M12.5 11.5H35.5L42.5 20.5H5.5L12.5 11.5Z",
+						fill: "white"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						fillRule: "evenodd",
+						clipRule: "evenodd",
+						d: "M6 23.2H42L25.4 39.8C24.6 40.6 23.4 40.6 22.6 39.8L6 23.2ZM18 25.4C17.4 24.4 16 24.3 15.3 25.2C14.8 25.8 14.8 26.7 15.2 27.3L22.2 36.2C23.1 37.3 24.9 37.3 25.8 36.2L32.8 27.3C33.2 26.7 33.2 25.8 32.7 25.2C32 24.3 30.6 24.4 30 25.4L24 33L18 25.4Z",
+						fill: "white"
+					})]
+				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "absolute inset-x-0 bottom-0 h-[66%] grid grid-cols-5 pointer-events-auto",
@@ -18927,11 +20108,11 @@ var HgniceBottomNav = ({ active, lang, onSelect, positionClass = "absolute inset
 	});
 };
 // src/components/WalletView.tsx
-var BASE$10 = "./";
-var ACT_DEPOSIT = `${BASE$10}assets/wallet-act-deposit.jpg`;
-var ACT_WITHDRAW = `${BASE$10}assets/wallet-act-withdraw.jpg`;
-var ACT_DEP_HIST = `${BASE$10}assets/wallet-act-dephist.jpg`;
-var ACT_WITH_HIST = `${BASE$10}assets/wallet-act-withhist.jpg`;
+var BASE$11 = "./";
+var ACT_DEPOSIT = `${BASE$11}assets/wallet-act-deposit.jpg`;
+var ACT_WITHDRAW = `${BASE$11}assets/wallet-act-withdraw.jpg`;
+var ACT_DEP_HIST = `${BASE$11}assets/wallet-act-dephist.jpg`;
+var ACT_WITH_HIST = `${BASE$11}assets/wallet-act-withhist.jpg`;
 function formatMoney(v) {
 	return v.toLocaleString("en-US", {
 		minimumFractionDigits: 2,
@@ -19280,17 +20461,17 @@ var WalletView = ({ lang, balance, deposits, withdrawals, onOpenDeposit, onOpenW
 	});
 };
 // src/components/PromotionView.tsx
-var BASE$9 = "./";
-var TOP_FILTER_ICON = `${BASE$9}assets/agency-top-icon.jpg`;
-var ICON_PARTNER = `${BASE$9}assets/agency-partner.jpg`;
-var ICON_COPY = `${BASE$9}assets/agency-copy.jpg`;
-var ICON_SUBDATA = `${BASE$9}assets/agency-subdata.jpg`;
-var ICON_COMM = `${BASE$9}assets/agency-comm.jpg`;
-var ICON_RULES = `${BASE$9}assets/agency-rules.jpg`;
-var ICON_SERVICE = `${BASE$9}assets/agency-service.jpg`;
-var ICON_REBATE = `${BASE$9}assets/agency-rebate.jpg`;
-var ICON_PROMO_DATA = `${BASE$9}assets/agency-promodata-icon.jpg`;
-var REAL_CARD_BG = `${BASE$9}assets/real-balance-card-deposit-bg.jpg`;
+var BASE$10 = "./";
+var TOP_FILTER_ICON = `${BASE$10}assets/agency-top-icon.jpg`;
+var ICON_PARTNER = `${BASE$10}assets/agency-partner.jpg`;
+var ICON_COPY = `${BASE$10}assets/agency-copy.jpg`;
+var ICON_SUBDATA = `${BASE$10}assets/agency-subdata.jpg`;
+var ICON_COMM = `${BASE$10}assets/agency-comm.jpg`;
+var ICON_RULES = `${BASE$10}assets/agency-rules.jpg`;
+var ICON_SERVICE = `${BASE$10}assets/agency-service.jpg`;
+var ICON_REBATE = `${BASE$10}assets/agency-rebate.jpg`;
+var ICON_PROMO_DATA = `${BASE$10}assets/agency-promodata-icon.jpg`;
+var REAL_CARD_BG = `${BASE$10}assets/real-balance-card-deposit-bg.jpg`;
 function fmtIntOrDec(v) {
 	if (Math.abs(v) < .005) return "0";
 	if (Math.abs(v - Math.round(v)) < .005) return String(Math.round(v));
@@ -19883,10 +21064,10 @@ var NotificationView = ({ lang, notifications, onDelete, onBack }) => {
 	});
 };
 // src/components/AnnouncementModal.tsx
-var BASE$8 = "./";
-var MEGAPHONE_COLOR = `${BASE$8}assets/popup-megaphone-color.png`;
-var RECHARGE_BONUS_IMG = `${BASE$8}assets/popup-recharge-bonus.jpg`;
-var USDT_BONUS_IMG = `${BASE$8}assets/popup-usdt-bonus.jpg`;
+var BASE$9 = "./";
+var MEGAPHONE_COLOR = `${BASE$9}assets/popup-megaphone-color.png`;
+var RECHARGE_BONUS_IMG = `${BASE$9}assets/popup-recharge-bonus.jpg`;
+var USDT_BONUS_IMG = `${BASE$9}assets/popup-usdt-bonus.jpg`;
 /**
 * Exact 4-step startup announcement sequence matching user screenshots:
 * 1) Platform Name Change Announcement (b9f710ff.jpg)
@@ -20053,16 +21234,16 @@ var AnnouncementModal = ({ onConfirm }) => {
 	});
 };
 // src/components/ExactLiveHomeSections.tsx
-var BASE$7 = "./";
-var WINGO_THUMB = `${BASE$7}assets/exact-avatars/wingo-thumb.jpg`;
+var BASE$8 = "./";
+var WINGO_THUMB = `${BASE$8}assets/exact-avatars/wingo-thumb.jpg`;
 var AVATARS = [
-	`${BASE$7}assets/exact-avatars/av-hrw.jpg`,
-	`${BASE$7}assets/exact-avatars/av-jih.jpg`,
-	`${BASE$7}assets/exact-avatars/av-dsm.jpg`,
-	`${BASE$7}assets/exact-avatars/av-mrj.jpg`,
-	`${BASE$7}assets/exact-avatars/av-girl.jpg`,
-	`${BASE$7}assets/exact-avatars/av-hat.jpg`,
-	`${BASE$7}assets/exact-avatars/av-no1.jpg`
+	`${BASE$8}assets/exact-avatars/av-hrw.jpg`,
+	`${BASE$8}assets/exact-avatars/av-jih.jpg`,
+	`${BASE$8}assets/exact-avatars/av-dsm.jpg`,
+	`${BASE$8}assets/exact-avatars/av-mrj.jpg`,
+	`${BASE$8}assets/exact-avatars/av-girl.jpg`,
+	`${BASE$8}assets/exact-avatars/av-hat.jpg`,
+	`${BASE$8}assets/exact-avatars/av-no1.jpg`
 ];
 var WINNING_IDS = [
 	"Rah***4K9",
@@ -20324,7 +21505,7 @@ var ExactEarningsChart = ({ topOffsetPx, parentHeightPx }) => {
 	const podiumNames = [
 		{
 			entry: top2,
-			frameSrc: `${BASE$7}assets/podium-frame-no2.png`,
+			frameSrc: `${BASE$8}assets/podium-frame-no2.png`,
 			frameLeft: "6.02%",
 			frameTop: pctY(65),
 			frameWidth: "23.15%",
@@ -20345,7 +21526,7 @@ var ExactEarningsChart = ({ topOffsetPx, parentHeightPx }) => {
 		},
 		{
 			entry: top1,
-			frameSrc: `${BASE$7}assets/podium-frame-no1.png`,
+			frameSrc: `${BASE$8}assets/podium-frame-no1.png`,
 			frameLeft: "38.43%",
 			frameTop: pctY(20),
 			frameWidth: "23.15%",
@@ -20366,7 +21547,7 @@ var ExactEarningsChart = ({ topOffsetPx, parentHeightPx }) => {
 		},
 		{
 			entry: top3,
-			frameSrc: `${BASE$7}assets/podium-frame-no3.png`,
+			frameSrc: `${BASE$8}assets/podium-frame-no3.png`,
 			frameLeft: "71.30%",
 			frameTop: pctY(65),
 			frameWidth: "23.15%",
@@ -20474,7 +21655,7 @@ var ExactEarningsChart = ({ topOffsetPx, parentHeightPx }) => {
 	});
 };
 // src/data/vipConfig.ts
-var BASE$6 = "./";
+var BASE$7 = "./";
 var VIP_TIERS = [
 	{
 		level: 1,
@@ -20488,187 +21669,188 @@ var VIP_TIERS = [
 		depositRewardPct: 0,
 		safeRatePct: .1,
 		rebateRatePct: .05,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-1.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-1.png`,
-		badgeGradient: "linear-gradient(90deg, #98A6B8 0%, #7C8CA1 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFE29F 0%, #FFB84D 100%)"
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-1.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-1.png`,
+		badgeGradient: "linear-gradient(90deg, #9AB0D1 0%, #6E87AF 100%)",
+		progressTrack: "rgba(104, 130, 168, 0.25)",
+		progressFill: "linear-gradient(90deg, #FFE082 0%, #FFB300 100%)"
 	},
 	{
 		level: 2,
 		expRequired: 3e4,
-		maintenanceExp: 5e3,
-		deductExp: 2500,
+		maintenanceExp: 15e3,
+		deductExp: 2e3,
 		levelUpBonus: 180,
 		levelUpCoin: 60,
 		monthlyBonus: 90,
 		monthlyCoin: 30,
-		depositRewardPct: 5,
+		depositRewardPct: .5,
 		safeRatePct: .15,
-		rebateRatePct: .05,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-2.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-2.png`,
-		badgeGradient: "linear-gradient(90deg, #F5A25D 0%, #E07A38 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFF1B8 0%, #FFD166 100%)"
+		rebateRatePct: .1,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-2.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-2.png`,
+		badgeGradient: "linear-gradient(90deg, #F8BD68 0%, #E08F36 100%)",
+		progressTrack: "rgba(204, 128, 32, 0.25)",
+		progressFill: "linear-gradient(90deg, #FFF0A8 0%, #FFC107 100%)"
 	},
 	{
 		level: 3,
 		expRequired: 4e5,
-		maintenanceExp: 5e4,
-		deductExp: 2e4,
+		maintenanceExp: 2e5,
+		deductExp: 5e3,
 		levelUpBonus: 690,
-		levelUpCoin: 200,
+		levelUpCoin: 220,
 		monthlyBonus: 290,
 		monthlyCoin: 90,
-		depositRewardPct: 5,
+		depositRewardPct: .6,
 		safeRatePct: .2,
-		rebateRatePct: .1,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-3.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-3.png`,
-		badgeGradient: "linear-gradient(90deg, #FA7A73 0%, #E85552 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFE39E 0%, #FFB347 100%)"
+		rebateRatePct: .15,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-3.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-3.png`,
+		badgeGradient: "linear-gradient(90deg, #FF998C 0%, #E45E52 100%)",
+		progressTrack: "rgba(218, 86, 74, 0.25)",
+		progressFill: "linear-gradient(90deg, #FFE4B5 0%, #FFA726 100%)"
 	},
 	{
 		level: 4,
 		expRequired: 4e6,
-		maintenanceExp: 5e5,
-		deductExp: 2e5,
+		maintenanceExp: 1e6,
+		deductExp: 15e3,
 		levelUpBonus: 1890,
-		levelUpCoin: 600,
+		levelUpCoin: 580,
 		monthlyBonus: 890,
 		monthlyCoin: 260,
-		depositRewardPct: 5,
+		depositRewardPct: .8,
 		safeRatePct: .25,
-		rebateRatePct: .1,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-4.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-4.png`,
-		badgeGradient: "linear-gradient(90deg, #5EB5F7 0%, #3A8DDE 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #C7F2FF 0%, #FFE69A 100%)"
+		rebateRatePct: .2,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-4.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-4.png`,
+		badgeGradient: "linear-gradient(90deg, #6FC3FF 0%, #378CE0 100%)",
+		progressTrack: "rgba(55, 140, 224, 0.25)",
+		progressFill: "linear-gradient(90deg, #E3F5FF 0%, #80D8FF 100%)"
 	},
 	{
 		level: 5,
 		expRequired: 2e7,
-		maintenanceExp: 2e6,
-		deductExp: 8e5,
+		maintenanceExp: 4e6,
+		deductExp: 35e3,
 		levelUpBonus: 6900,
-		levelUpCoin: 2e3,
+		levelUpCoin: 1900,
 		monthlyBonus: 1890,
-		monthlyCoin: 600,
-		depositRewardPct: 5,
+		monthlyCoin: 550,
+		depositRewardPct: 1,
 		safeRatePct: .3,
-		rebateRatePct: .15,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-5.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-5.png`,
-		badgeGradient: "linear-gradient(90deg, #F472B6 0%, #DB4A8C 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFE4B5 0%, #FFBE55 100%)"
+		rebateRatePct: .25,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-5.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-5.png`,
+		badgeGradient: "linear-gradient(90deg, #E47BB8 0%, #B7468C 100%)",
+		progressTrack: "rgba(183, 70, 140, 0.25)",
+		progressFill: "linear-gradient(90deg, #FFE0F0 0%, #FF80AB 100%)"
 	},
 	{
 		level: 6,
 		expRequired: 8e7,
-		maintenanceExp: 8e6,
-		deductExp: 3e6,
+		maintenanceExp: 1e7,
+		deductExp: 7e4,
 		levelUpBonus: 16900,
-		levelUpCoin: 5e3,
+		levelUpCoin: 4800,
 		monthlyBonus: 6900,
-		monthlyCoin: 2e3,
-		depositRewardPct: 5,
+		monthlyCoin: 1800,
+		depositRewardPct: 1.2,
 		safeRatePct: .35,
-		rebateRatePct: .15,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-6.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-6.png`,
-		badgeGradient: "linear-gradient(90deg, #34D399 0%, #10B981 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFF3B0 0%, #FFC857 100%)"
+		rebateRatePct: .3,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-6.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-6.png`,
+		badgeGradient: "linear-gradient(90deg, #5FD2B2 0%, #249D7E 100%)",
+		progressTrack: "rgba(36, 157, 126, 0.25)",
+		progressFill: "linear-gradient(90deg, #D7FFF0 0%, #64FFDA 100%)"
 	},
 	{
 		level: 7,
 		expRequired: 3e8,
 		maintenanceExp: 3e7,
-		deductExp: 1e7,
+		deductExp: 12e4,
 		levelUpBonus: 69e3,
-		levelUpCoin: 2e4,
+		levelUpCoin: 18e3,
 		monthlyBonus: 16900,
-		monthlyCoin: 5e3,
-		depositRewardPct: 5,
+		monthlyCoin: 4600,
+		depositRewardPct: 1.5,
 		safeRatePct: .4,
-		rebateRatePct: .2,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-7.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-7.png`,
-		badgeGradient: "linear-gradient(90deg, #60A5FA 0%, #2563EB 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFE8A3 0%, #FFB703 100%)"
+		rebateRatePct: .35,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-7.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-7.png`,
+		badgeGradient: "linear-gradient(90deg, #74C69D 0%, #2D6A4F 100%)",
+		progressTrack: "rgba(45, 106, 79, 0.25)",
+		progressFill: "linear-gradient(90deg, #E8F5E9 0%, #81C784 100%)"
 	},
 	{
 		level: 8,
 		expRequired: 1e9,
-		maintenanceExp: 1e8,
-		deductExp: 3e7,
+		maintenanceExp: 8e7,
+		deductExp: 25e4,
 		levelUpBonus: 169e3,
-		levelUpCoin: 5e4,
+		levelUpCoin: 45e3,
 		monthlyBonus: 69e3,
-		monthlyCoin: 2e4,
-		depositRewardPct: 5,
+		monthlyCoin: 18e3,
+		depositRewardPct: 1.8,
 		safeRatePct: .45,
-		rebateRatePct: .25,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-8.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-8.png`,
-		badgeGradient: "linear-gradient(90deg, #C084FC 0%, #7E22CE 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFE8A3 0%, #FCA311 100%)"
+		rebateRatePct: .4,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-8.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-8.png`,
+		badgeGradient: "linear-gradient(90deg, #7A95FF 0%, #4459D8 100%)",
+		progressTrack: "rgba(68, 89, 216, 0.25)",
+		progressFill: "linear-gradient(90deg, #DCE4FF 0%, #8C9EFF 100%)"
 	},
 	{
 		level: 9,
 		expRequired: 5e9,
-		maintenanceExp: 5e8,
-		deductExp: 15e7,
+		maintenanceExp: 25e7,
+		deductExp: 5e5,
 		levelUpBonus: 69e4,
-		levelUpCoin: 2e5,
+		levelUpCoin: 18e4,
 		monthlyBonus: 169e3,
-		monthlyCoin: 5e4,
-		depositRewardPct: 5,
+		monthlyCoin: 45e3,
+		depositRewardPct: 2,
 		safeRatePct: .5,
-		rebateRatePct: .3,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-9.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-9.png`,
-		badgeGradient: "linear-gradient(90deg, #FB7185 0%, #BE123C 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFF3B0 0%, #F59E0B 100%)"
+		rebateRatePct: .45,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-9.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-9.png`,
+		badgeGradient: "linear-gradient(90deg, #B987FF 0%, #7C3AED 100%)",
+		progressTrack: "rgba(124, 58, 237, 0.25)",
+		progressFill: "linear-gradient(90deg, #EFE5FF 0%, #B388FF 100%)"
 	},
 	{
 		level: 10,
 		expRequired: 9999999999,
-		maintenanceExp: 1e9,
-		deductExp: 3e8,
+		maintenanceExp: 5e8,
+		deductExp: 1e6,
 		levelUpBonus: 169e4,
-		levelUpCoin: 5e5,
+		levelUpCoin: 42e4,
 		monthlyBonus: 69e4,
-		monthlyCoin: 2e5,
-		depositRewardPct: 5,
-		safeRatePct: .55,
-		rebateRatePct: .35,
-		cardImageSrc: `${BASE$6}assets/vip/card-clean-10.jpg`,
-		emblemSrc: `${BASE$6}assets/vip/emblem-10.png`,
-		badgeGradient: "linear-gradient(90deg, #FBBF24 0%, #B45309 100%)",
-		progressTrack: "rgba(0,0,0,0.22)",
-		progressFill: "linear-gradient(90deg, #FFF8C9 0%, #F59E0B 100%)"
+		monthlyCoin: 16e4,
+		depositRewardPct: 2.5,
+		safeRatePct: .6,
+		rebateRatePct: .5,
+		cardImageSrc: `${BASE$7}assets/vip/card-clean-10.jpg`,
+		emblemSrc: `${BASE$7}assets/vip/emblem-10.png`,
+		badgeGradient: "linear-gradient(90deg, #FFD27D 0%, #D97706 100%)",
+		progressTrack: "rgba(217, 119, 6, 0.25)",
+		progressFill: "linear-gradient(90deg, #FFF3CD 0%, #FFC107 100%)"
 	}
 ];
 function getVipTier(level) {
 	return VIP_TIERS[Math.max(1, Math.min(10, Math.floor(level || 1))) - 1];
 }
 function computeVipLevelFromExp(exp) {
-	let lvl = 0;
-	for (const tier of VIP_TIERS) if (exp >= tier.expRequired) lvl = tier.level;
+	const safe = Math.max(0, Number.isFinite(exp) ? exp : 0);
+	let level = 0;
+	for (const tier of VIP_TIERS) if (safe >= tier.expRequired) level = tier.level;
 	else break;
-	return lvl;
+	return level;
 }
 function getCurrentMonthKey() {
-	const d = /* @__PURE__ */ new Date();
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+	const now = /* @__PURE__ */ new Date();
+	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 function getDaysUntilMonthlySettlement() {
 	const now = /* @__PURE__ */ new Date();
@@ -20676,19 +21858,19 @@ function getDaysUntilMonthlySettlement() {
 	return Math.max(1, Math.ceil(diffMs / 864e5));
 }
 // src/components/VipView.tsx
-var BASE$5 = "./";
-var VIP0_BADGE_IMG = `${BASE$5}assets/vip0-badge-exact.png`;
-var VIP2_BADGE_IMG = `${BASE$5}assets/vip2-badge-exact.png`;
-var ICO_LEVELUP = `${BASE$5}assets/vip/ico-levelup.png`;
-var ICO_MONTHLY = `${BASE$5}assets/vip/ico-monthly.png`;
-var ICO_DEPOSIT = `${BASE$5}assets/vip/ico-deposit.png`;
-var ICO_SAFE = `${BASE$5}assets/vip/ico-safe.png`;
-var ICO_REBATE$1 = `${BASE$5}assets/vip/ico-rebate.png`;
-var BEN_LEVELUP = `${BASE$5}assets/vip/ben-levelup.jpg`;
-var BEN_DEPOSIT = `${BASE$5}assets/vip/ben-deposit.jpg`;
-var BEN_SAFE = `${BASE$5}assets/vip/ben-safe.jpg`;
-var BEN_REBATE = `${BASE$5}assets/vip/ben-rebate.jpg`;
-var EMPTY_IMG = `${BASE$5}assets/withdraw-empty.jpg`;
+var BASE$6 = "./";
+var VIP0_BADGE_IMG = `${BASE$6}assets/vip0-badge-exact.png`;
+var VIP2_BADGE_IMG = `${BASE$6}assets/vip2-badge-exact.png`;
+var ICO_LEVELUP = `${BASE$6}assets/vip/ico-levelup.png`;
+var ICO_MONTHLY = `${BASE$6}assets/vip/ico-monthly.png`;
+var ICO_DEPOSIT = `${BASE$6}assets/vip/ico-deposit.png`;
+var ICO_SAFE = `${BASE$6}assets/vip/ico-safe.png`;
+var ICO_REBATE$1 = `${BASE$6}assets/vip/ico-rebate.png`;
+var BEN_LEVELUP = `${BASE$6}assets/vip/ben-levelup.jpg`;
+var BEN_DEPOSIT = `${BASE$6}assets/vip/ben-deposit.jpg`;
+var BEN_SAFE = `${BASE$6}assets/vip/ben-safe.jpg`;
+var BEN_REBATE = `${BASE$6}assets/vip/ben-rebate.jpg`;
+var EMPTY_IMG = `${BASE$6}assets/withdraw-empty.jpg`;
 var VipBadge = ({ level, className = "" }) => {
 	const safeLevel = Math.max(0, Math.min(10, Math.floor(level || 0)));
 	if (safeLevel === 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
@@ -21500,17 +22682,17 @@ var VipView = ({ lang, nickname, avatarSrc, vipLevel, exp, claimedLevelUps, clai
 	});
 };
 // src/components/RegisterView.tsx
-var BASE$4 = "./";
-var LOGO_IMG$1 = `${BASE$4}assets/register/hgnice-logo.png`;
-var BACK_IMG$1 = `${BASE$4}assets/register/icon-back.png`;
-var FLAG_US_IMG$1 = `${BASE$4}assets/register/flag-us.png`;
-var FLAG_BD_IMG$1 = `${BASE$4}assets/register/flag-bd.png`;
-var ICON_PHONE_TAB$1 = `${BASE$4}assets/register/icon-phone-tab.png`;
-var ICON_PHONE$1 = `${BASE$4}assets/register/icon-phone.png`;
-var ICON_LOCK$1 = `${BASE$4}assets/register/icon-lock.png`;
-var ICON_INVITE = `${BASE$4}assets/register/icon-invite.png`;
-var ICON_EYE_OFF$1 = `${BASE$4}assets/register/icon-eye-off.png`;
-var ICON_EYE_ON$1 = `${BASE$4}assets/register/icon-eye-on.png`;
+var BASE$5 = "./";
+var LOGO_IMG$1 = `${BASE$5}assets/register/hgnice-logo.png`;
+var BACK_IMG$1 = `${BASE$5}assets/register/icon-back.png`;
+var FLAG_US_IMG$1 = `${BASE$5}assets/register/flag-us.png`;
+var FLAG_BD_IMG$1 = `${BASE$5}assets/register/flag-bd.png`;
+var ICON_PHONE_TAB$1 = `${BASE$5}assets/register/icon-phone-tab.png`;
+var ICON_PHONE$1 = `${BASE$5}assets/register/icon-phone.png`;
+var ICON_LOCK$1 = `${BASE$5}assets/register/icon-lock.png`;
+var ICON_INVITE = `${BASE$5}assets/register/icon-invite.png`;
+var ICON_EYE_OFF$1 = `${BASE$5}assets/register/icon-eye-off.png`;
+var ICON_EYE_ON$1 = `${BASE$5}assets/register/icon-eye-on.png`;
 var COUNTRY_CODES$2 = [
 	"+880",
 	"+91",
@@ -21939,47 +23121,47 @@ var RegisterView = ({ initialCountryCode, initialInviteCode, onSelectLang, onChe
 	});
 };
 // src/components/ActivityView.tsx
-var BASE$3 = "./";
-var ICO_AWARD = `${BASE$3}assets/activity/act-award.jpg`;
-var ICO_REBATE = `${BASE$3}assets/activity/act-rebate.jpg`;
-var ICO_JACKPOT = `${BASE$3}assets/activity/act-jackpot.jpg`;
-var ICO_FIRSTGIFT = `${BASE$3}assets/activity/act-firstgift.jpg`;
-var CARD_GIFTS = `${BASE$3}assets/activity/card-gifts.jpg`;
-var CARD_ATTENDANCE = `${BASE$3}assets/activity/card-attendance.jpg`;
+var BASE$4 = "./";
+var ICO_AWARD = `${BASE$4}assets/activity/act-award.jpg`;
+var ICO_REBATE = `${BASE$4}assets/activity/act-rebate.jpg`;
+var ICO_JACKPOT = `${BASE$4}assets/activity/act-jackpot.jpg`;
+var ICO_FIRSTGIFT = `${BASE$4}assets/activity/act-firstgift.jpg`;
+var CARD_GIFTS = `${BASE$4}assets/activity/card-gifts.jpg`;
+var CARD_ATTENDANCE = `${BASE$4}assets/activity/card-attendance.jpg`;
 var BANNERS = [
 	{
 		id: "checkin",
-		src: `${BASE$3}assets/activity/banner-checkin-act.jpg`,
+		src: `${BASE$4}assets/activity/banner-checkin-act.jpg`,
 		titleEn: "💰 Recharge and Get Daily Check-in Bonus 💰",
 		titleBn: "💰 রিচার্জ করুন এবং ডেইলি চেক-ইন বোনাস পান 💰"
 	},
 	{
 		id: "streak",
-		src: `${BASE$3}assets/activity/banner-streak.jpg`,
+		src: `${BASE$4}assets/activity/banner-streak.jpg`,
 		titleEn: "⭐Member Activities Winning Streak⭐",
 		titleBn: "⭐মেম্বার অ্যাক্টিভিটিজ উইনিং স্ট্রিক⭐"
 	},
 	{
 		id: "youtube",
-		src: `${BASE$3}assets/activity/banner-youtube-act.jpg`,
+		src: `${BASE$4}assets/activity/banner-youtube-act.jpg`,
 		titleEn: "🔴 Youtube Creative Video 🔴",
 		titleBn: "🔴 ইউটিউব ক্রিয়েটিভ ভিডিও 🔴"
 	},
 	{
 		id: "lucky10",
-		src: `${BASE$3}assets/activity/banner-lucky10.jpg`,
+		src: `${BASE$4}assets/activity/banner-lucky10.jpg`,
 		titleEn: "Lucky \"10\" Days Of Interest",
 		titleBn: "লাকি \"১০\" দিন ইন্টারেস্ট বোনাস"
 	},
 	{
 		id: "mysterious",
-		src: `${BASE$3}assets/activity/banner-mysterious.jpg`,
+		src: `${BASE$4}assets/activity/banner-mysterious.jpg`,
 		titleEn: "❗ Mysterious Gift ❗",
 		titleBn: "❗ মিস্টেরিয়াস গিফট ❗"
 	},
 	{
 		id: "aviator",
-		src: `${BASE$3}assets/activity/banner-aviator-act.jpg`,
+		src: `${BASE$4}assets/activity/banner-aviator-act.jpg`,
 		titleEn: "⭐Aviator High Betting Award⭐",
 		titleBn: "⭐এভিয়েটর হাই বেটিং অ্যাওয়ার্ড⭐"
 	}
@@ -22163,14 +23345,14 @@ var ActivityView = ({ lang, todayBonus, totalBonus, onOpenGifts, onOpenVip, onOp
 	});
 };
 // src/components/SelfServiceView.tsx
-var BASE$2 = "./";
-var CS_BANNER = `${BASE$2}assets/support/cs-banner.jpg`;
-var CS_ICO_1 = `${BASE$2}assets/support/cs-ico-1.png`;
-var CS_ICO_2 = `${BASE$2}assets/support/cs-ico-2.png`;
-var CS_ICO_3 = `${BASE$2}assets/support/cs-ico-3.png`;
-var CS_ICO_4 = `${BASE$2}assets/support/cs-ico-4.png`;
-var FLAG_US = `${BASE$2}assets/register/flag-us.png`;
-var FLAG_BD = `${BASE$2}assets/register/flag-bd.png`;
+var BASE$3 = "./";
+var CS_BANNER = `${BASE$3}assets/support/cs-banner.jpg`;
+var CS_ICO_1 = `${BASE$3}assets/support/cs-ico-1.png`;
+var CS_ICO_2 = `${BASE$3}assets/support/cs-ico-2.png`;
+var CS_ICO_3 = `${BASE$3}assets/support/cs-ico-3.png`;
+var CS_ICO_4 = `${BASE$3}assets/support/cs-ico-4.png`;
+var FLAG_US = `${BASE$3}assets/register/flag-us.png`;
+var FLAG_BD = `${BASE$3}assets/register/flag-bd.png`;
 var TICKETS_KEY = "hgnice_support_tickets_v1";
 function loadTickets() {
 	try {
@@ -22493,17 +23675,17 @@ var SelfServiceView = ({ lang, onSelectLang, onChangePassword, onBack, onToast }
 	});
 };
 // src/components/ForgotPasswordView.tsx
-var BASE$1 = "./";
-var LOGO_IMG = `${BASE$1}assets/register/hgnice-logo.png`;
-var BACK_IMG = `${BASE$1}assets/register/icon-back.png`;
-var FLAG_US_IMG = `${BASE$1}assets/register/flag-us.png`;
-var FLAG_BD_IMG = `${BASE$1}assets/register/flag-bd.png`;
-var ICON_PHONE_TAB = `${BASE$1}assets/register/icon-phone-tab.png`;
-var ICON_PHONE = `${BASE$1}assets/register/icon-phone.png`;
-var ICON_LOCK = `${BASE$1}assets/register/icon-lock.png`;
-var ICON_SHIELD = `${BASE$1}assets/register/icon-shield.png`;
-var ICON_EYE_OFF = `${BASE$1}assets/register/icon-eye-off.png`;
-var ICON_EYE_ON = `${BASE$1}assets/register/icon-eye-on.png`;
+var BASE$2 = "./";
+var LOGO_IMG = `${BASE$2}assets/register/hgnice-logo.png`;
+var BACK_IMG = `${BASE$2}assets/register/icon-back.png`;
+var FLAG_US_IMG = `${BASE$2}assets/register/flag-us.png`;
+var FLAG_BD_IMG = `${BASE$2}assets/register/flag-bd.png`;
+var ICON_PHONE_TAB = `${BASE$2}assets/register/icon-phone-tab.png`;
+var ICON_PHONE = `${BASE$2}assets/register/icon-phone.png`;
+var ICON_LOCK = `${BASE$2}assets/register/icon-lock.png`;
+var ICON_SHIELD = `${BASE$2}assets/register/icon-shield.png`;
+var ICON_EYE_OFF = `${BASE$2}assets/register/icon-eye-off.png`;
+var ICON_EYE_ON = `${BASE$2}assets/register/icon-eye-on.png`;
 var COUNTRY_CODES$1 = [
 	"+880",
 	"+91",
@@ -22923,7 +24105,291 @@ var ForgotPasswordView = ({ initialCountryCode, onSelectLang, onCheckPhoneExists
 		]
 	});
 };
+// src/components/FloatingHomeDock.tsx
+var BASE$1 = "./";
+var GIFT_PROMO_IMG = `${BASE$1}assets/home-float/gift-promo-btn.png`;
+var SUPPORT_IMG = `${BASE$1}assets/hgnice-support-icon.png`;
+var IndependentFloatingBadge = ({ label, imgSrc, imgClassName, wrapperClassName, initialBottomPx, containerRef, scrollRef, idleTuckDelayMs, onClick }) => {
+	const btnRef = (0, import_react.useRef)(null);
+	const [pos, setPos] = (0, import_react.useState)(null);
+	const [side, setSide] = (0, import_react.useState)("right");
+	const [tucked, setTucked] = (0, import_react.useState)(false);
+	const tuckTimerRef = (0, import_react.useRef)(null);
+	const idleTimerRef = (0, import_react.useRef)(null);
+	const draggingRef = (0, import_react.useRef)(false);
+	const dragRef = (0, import_react.useRef)(null);
+	const scheduleIdleTuck = () => {
+		if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+		idleTimerRef.current = window.setTimeout(() => {
+			if (!draggingRef.current) setTucked(true);
+		}, idleTuckDelayMs);
+	};
+	(0, import_react.useEffect)(() => {
+		const scroller = scrollRef.current;
+		scheduleIdleTuck();
+		const onScroll = () => {
+			if (draggingRef.current) return;
+			setTucked(true);
+			if (tuckTimerRef.current) window.clearTimeout(tuckTimerRef.current);
+			if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+			tuckTimerRef.current = window.setTimeout(() => {
+				setTucked(false);
+				scheduleIdleTuck();
+			}, 1150);
+		};
+		scroller?.addEventListener("scroll", onScroll, { passive: true });
+		return () => {
+			scroller?.removeEventListener("scroll", onScroll);
+			if (tuckTimerRef.current) window.clearTimeout(tuckTimerRef.current);
+			if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+		};
+	}, [scrollRef]);
+	const handlePointerDown = (e) => {
+		const btn = btnRef.current;
+		const container = containerRef.current;
+		if (!btn || !container) return;
+		e.preventDefault();
+		btn.setPointerCapture(e.pointerId);
+		draggingRef.current = true;
+		if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+		if (tuckTimerRef.current) window.clearTimeout(tuckTimerRef.current);
+		dragRef.current = {
+			pointerId: e.pointerId,
+			startX: e.clientX,
+			startY: e.clientY,
+			startLeft: pos ? pos.x : btn.offsetLeft,
+			startTop: pos ? pos.y : btn.offsetTop,
+			moved: false
+		};
+	};
+	const handlePointerMove = (e) => {
+		const origin = dragRef.current;
+		const btn = btnRef.current;
+		const container = containerRef.current;
+		if (!origin || origin.pointerId !== e.pointerId || !btn || !container) return;
+		const dx = e.clientX - origin.startX;
+		const dy = e.clientY - origin.startY;
+		if (!origin.moved && Math.hypot(dx, dy) >= 6) {
+			origin.moved = true;
+			setTucked(false);
+		}
+		if (origin.moved) {
+			const minX = 4;
+			const minY = 56;
+			const maxX = Math.max(minX, container.clientWidth - btn.offsetWidth - 4);
+			const maxY = Math.max(minY, container.clientHeight - btn.offsetHeight - 86);
+			const nextX = Math.min(maxX, Math.max(minX, origin.startLeft + dx));
+			const nextY = Math.min(maxY, Math.max(minY, origin.startTop + dy));
+			setPos({
+				x: nextX,
+				y: nextY
+			});
+			setSide(nextX + btn.offsetWidth / 2 < container.clientWidth / 2 ? "left" : "right");
+		}
+	};
+	const handlePointerEnd = (e) => {
+		const origin = dragRef.current;
+		const btn = btnRef.current;
+		if (!origin || origin.pointerId !== e.pointerId) return;
+		if (btn && btn.hasPointerCapture(e.pointerId)) btn.releasePointerCapture(e.pointerId);
+		const wasClick = !origin.moved;
+		dragRef.current = null;
+		draggingRef.current = false;
+		if (wasClick) {
+			if (tucked) {
+				setTucked(false);
+				scheduleIdleTuck();
+			} else {
+				onClick();
+				scheduleIdleTuck();
+			}
+		} else scheduleIdleTuck();
+	};
+	const tuckTransform = tucked ? side === "right" ? "translate-x-[72%] opacity-95" : "-translate-x-[72%] opacity-95" : "translate-x-0 opacity-100";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+		ref: btnRef,
+		type: "button",
+		"aria-label": label,
+		onMouseEnter: () => {
+			setTucked(false);
+			scheduleIdleTuck();
+		},
+		onPointerDown: handlePointerDown,
+		onPointerMove: handlePointerMove,
+		onPointerUp: handlePointerEnd,
+		onPointerCancel: handlePointerEnd,
+		style: pos ? {
+			left: `${pos.x}px`,
+			top: `${pos.y}px`
+		} : {
+			right: "8px",
+			bottom: `${initialBottomPx}px`
+		},
+		className: `absolute z-40 w-[58px] h-[58px] rounded-full flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing outline-none transition-transform duration-300 ease-out will-change-transform ${wrapperClassName} ${tuckTransform}`,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+			src: imgSrc,
+			alt: label,
+			draggable: false,
+			className: `w-full h-full rounded-full pointer-events-none select-none ${imgClassName}`
+		})
+	});
+};
+/**
+* Two completely independent draggable floating badges (Gift Promo + Customer Support).
+* Each badge can be dragged freely anywhere on X/Y independently, and automatically
+* tucks ~72% off its nearest edge while scrolling or idling (matching 01c0d423.jpg).
+*/
+var FloatingHomeDock = ({ containerRef, scrollRef, onGiftClick, onSupportClick }) => {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IndependentFloatingBadge, {
+		label: "Activity Bonus",
+		imgSrc: GIFT_PROMO_IMG,
+		wrapperClassName: "bg-white p-[2.5px] shadow-[0_3px_10px_rgba(30,41,59,0.12)]",
+		imgClassName: "object-cover",
+		initialBottomPx: 176,
+		containerRef,
+		scrollRef,
+		idleTuckDelayMs: 6500,
+		onClick: onGiftClick
+	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IndependentFloatingBadge, {
+		label: "Customer support",
+		imgSrc: SUPPORT_IMG,
+		wrapperClassName: "bg-white p-[6px] shadow-[0_3px_12px_rgba(30,41,59,0.10)]",
+		imgClassName: "object-contain",
+		initialBottomPx: 104,
+		containerRef,
+		scrollRef,
+		idleTuckDelayMs: 7200,
+		onClick: onSupportClick
+	})] });
+};
+// src/components/DownloadPageView.tsx
+var DOWNLOAD_BANNER_IMG = `./assets/download/download-banner.jpg`;
+var VERSION_NOTES = [
+	{
+		version: "v3.8.2",
+		date: "2026-12-27",
+		en: "Added Win Go Energy Boost bonus pool, countdown beep audio, randomized withdrawal status engine, and instant cashier verification.",
+		bn: "উইন গো এনার্জি বুস্ট বোনাস পুল, কাউন্টডাউন সাউন্ড, র‍্যান্ডম উইথড্র স্ট্যাটাস এবং দ্রুত ক্যাশিয়ার ভেরিফিকেশন যুক্ত হয়েছে।"
+	},
+	{
+		version: "v3.7.0",
+		date: "2026-12-18",
+		en: "Enhanced VIP1–VIP10 rewards, Self Service help center, and turnover waiver on lost deposits.",
+		bn: "VIP1–VIP10 বোনাস, সেলফ সার্ভিস হেল্প সেন্টার এবং লস ডিপোজিট টার্নওভার রিসেট যুক্ত হয়েছে।"
+	},
+	{
+		version: "v3.5.4",
+		date: "2026-12-05",
+		en: "Performance improvements for faster loading, smooth scrolling, and standalone HTML support.",
+		bn: "দ্রুত লোডিং, স্মুথ স্ক্রলিং এবং সিঙ্গেল-ফাইল HTML সাপোর্ট উন্নত করা হয়েছে।"
+	}
+];
+var DownloadPageView = ({ lang, hasDownloadedApp, onDownloadOnce, onBack }) => {
+	const isBn = lang === "bn";
+	const [historyOpen, setHistoryOpen] = (0, import_react.useState)(false);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "relative w-full h-full bg-[#FFFFFF] flex flex-col overflow-hidden select-none",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+			className: "relative shrink-0 h-[50px] bg-white flex items-center justify-center px-3 border-b border-[#F3F4F6]",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				"aria-label": "Back",
+				onClick: onBack,
+				className: "absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-[#1F2937] active:bg-black/5 cursor-pointer",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, {
+					size: 24,
+					strokeWidth: 2
+				})
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+				className: "text-[18px] font-medium text-[#181D27] tracking-[0.01em]",
+				children: isBn ? "ডাউনলোড পেজ" : "Download page"
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex-1 w-full overflow-y-auto px-3 pt-3 pb-24 bg-white",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "w-full rounded-[12px] overflow-hidden",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+					src: DOWNLOAD_BANNER_IMG,
+					alt: "Download popular app games",
+					draggable: false,
+					className: "block w-full h-auto object-cover pointer-events-none select-none"
+				})
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "mt-7 flex flex-col items-center gap-[18px] px-7",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: onDownloadOnce,
+						className: "w-full h-[46px] rounded-full bg-gradient-to-r from-[#F9B916] to-[#F5AF19] text-white font-semibold text-[15.5px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(245,175,25,0.28)] active:scale-[0.98] transition-transform cursor-pointer",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, {
+							size: 17,
+							strokeWidth: 2.4,
+							fill: "white",
+							className: "text-white"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "দ্রুত ইনস্টলেশন (HTML)" : "Quick installation" })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: onDownloadOnce,
+						className: "w-full h-[46px] rounded-full bg-gradient-to-r from-[#F95959] to-[#FB6868] text-white font-semibold text-[15.5px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(249,89,89,0.28)] active:scale-[0.98] transition-transform cursor-pointer",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, {
+							size: 17,
+							strokeWidth: 2.4
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "সম্পূর্ণ HTML ডাউনলোড" : "Complete Installation" })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => setHistoryOpen((v) => !v),
+						className: "w-full h-[46px] rounded-full bg-gradient-to-r from-[#4FB2FD] to-[#57B8FF] text-white font-semibold text-[15.5px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(79,178,253,0.28)] active:scale-[0.98] transition-transform cursor-pointer",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, {
+								size: 17,
+								strokeWidth: 2.4
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "ভার্সন হিস্ট্রি" : "Version history" }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, {
+								size: 18,
+								strokeWidth: 2.4,
+								className: `transition-transform duration-200 ${historyOpen ? "rotate-180" : ""}`
+							})
+						]
+					}),
+					hasDownloadedApp && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "w-full rounded-[12px] bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5 flex items-center gap-2.5 text-[#065F46]",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, {
+							size: 18,
+							className: "text-[#10B981] shrink-0"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[12px] leading-snug",
+							children: isBn ? "HGNICE.html সরাসরি ডাউনলোড হয়েছে। প্রয়োজন হলে উপরের বাটন থেকে আবার ডাউনলোড করতে পারবেন।" : "HGNICE.html downloaded directly. Tap either button above anytime to download again."
+						})]
+					}),
+					historyOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "w-full rounded-[14px] border border-[#E5E7EB] bg-[#F8FAFC] p-3.5 flex flex-col gap-3",
+						children: VERSION_NOTES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "border-b border-[#E5E7EB] last:border-b-0 pb-2.5 last:pb-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[13px] font-bold text-[#1E293B]",
+									children: item.version
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[11px] text-[#64748B]",
+									children: item.date
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "mt-1 text-[12px] text-[#475569] leading-relaxed",
+								children: isBn ? item.bn : item.en
+							})]
+						}, item.version))
+					})
+				]
+			})]
+		})]
+	});
+};
 // src/App.tsx
+var DESKTOP_APP_ICON = `./assets/home-float/desktop-app-icon.png`;
 var USERS_KEY = "hgnice_users_v1";
 var SESSION_KEY = "hgnice_session_v1";
 var REMEMBER_KEY = "hgnice_remember_v1";
@@ -23433,13 +24899,14 @@ function App() {
 		let awardedBonus = 0;
 		let turnoverAdded = 0;
 		if (!alreadyCompleted) {
+			const carryTurnover = balance < 1 ? 0 : activeProfile.turnoverRequired;
 			const tier = !activeProfile.firstDepositBonusClaimed ? getFirstDepositTierForAmount(target.amount) : null;
 			if (tier) {
 				awardedBonus = tier.bonus;
 				turnoverAdded = Number((target.amount * tier.turnoverMult).toFixed(2));
 				const nextProfile = {
 					...activeProfile,
-					turnoverRequired: Number((activeProfile.turnoverRequired + turnoverAdded).toFixed(2)),
+					turnoverRequired: Number((carryTurnover + turnoverAdded).toFixed(2)),
 					firstDepositBonusClaimed: true,
 					firstDepositAmount: target.amount
 				};
@@ -23460,7 +24927,7 @@ function App() {
 				}, ...activeProfile.vipHistory].slice(0, 80) : activeProfile.vipHistory;
 				const nextProfile = {
 					...activeProfile,
-					turnoverRequired: Number((activeProfile.turnoverRequired + turnoverAdded).toFixed(2)),
+					turnoverRequired: Number((carryTurnover + turnoverAdded).toFixed(2)),
 					vipHistory: nextHistory
 				};
 				setActiveProfile(nextProfile);
@@ -23521,7 +24988,6 @@ function App() {
 		}
 	};
 	const handleDownloadAppOnce = () => {
-		if (hasDownloadedApp) return;
 		setHasDownloadedApp(true);
 		try {
 			localStorage.setItem(DOWNLOADED_APP_KEY, "1");
@@ -23548,6 +25014,9 @@ function App() {
 			window.setTimeout(() => URL.revokeObjectURL(url), 4e3);
 		});
 		showToast(isBn ? "সম্পূর্ণ HTML অ্যাপ ডাউনলোড শুরু হয়েছে!" : "Downloading HGNICE.html...");
+	};
+	const handleAddToDesktop = () => {
+		setScreen("download");
 	};
 	const handleRedeemGift = (code, amount) => {
 		const nextBalance = Number((balance + amount).toFixed(2));
@@ -24021,6 +25490,18 @@ function App() {
 		});
 		if (leveledUpTo !== null) showToast(isBn ? `অভিনন্দন! আপনি VIP${leveledUpTo} লেভেলে উন্নীত হয়েছেন!` : `Congratulations! Upgraded to VIP${leveledUpTo}!`);
 	};
+	const handleBalanceSettled = (finalBalance, hasPendingBets) => {
+		if (hasPendingBets || finalBalance >= 1) return;
+		setActiveProfile((prev) => {
+			if (prev.turnoverRequired <= 0) return prev;
+			const next = {
+				...prev,
+				turnoverRequired: 0
+			};
+			saveActiveProfileToUsers(next);
+			return next;
+		});
+	};
 	const handleClaimVipLevelUp = (tier) => {
 		if (activeProfile.vipLevel < tier.level) return;
 		if (activeProfile.vipClaimedLevelUps.includes(tier.level)) return;
@@ -24091,9 +25572,99 @@ function App() {
 		showToast(isBn ? "পেমেন্ট মেথড সংরক্ষিত হয়েছে" : "Payment method saved");
 		return created;
 	};
+	const balanceRef = (0, import_react.useRef)(balance);
+	const langRef = (0, import_react.useRef)(lang);
+	(0, import_react.useEffect)(() => {
+		balanceRef.current = balance;
+	}, [balance]);
+	(0, import_react.useEffect)(() => {
+		langRef.current = lang;
+	}, [lang]);
+	const pickWithdrawResolution = () => {
+		const rTime = Math.random();
+		const delayMs = rTime < .35 ? Math.round((60 + Math.random() * 60) * 1e3) : rTime < .7 ? Math.round((180 + Math.random() * 720) * 1e3) : Math.round((3600 + Math.random() * 10800) * 1e3);
+		const outcomes = [
+			{
+				en: "Invalid wallet number / account mismatch",
+				bn: "আপনার ওয়ালেট নাম্বার ভুল বা তথ্যের সাথে মিল নেই"
+			},
+			{
+				en: "Payment channel temporarily under maintenance",
+				bn: "পেমেন্ট চ্যানেল সাময়িক রক্ষণাবেক্ষণে রয়েছে"
+			},
+			{
+				en: "Account verification failed, please re-bind wallet",
+				bn: "অ্যাকাউন্ট যাচাই ব্যর্থ হয়েছে, পুনরায় ওয়ালেট যুক্ত করুন"
+			},
+			{
+				en: "Daily receiving limit reached on wallet",
+				bn: "আপনার ওয়ালেটের দৈনিক লেনদেন সীমা শেষ হয়েছে"
+			},
+			{
+				en: "Risk review rejected, please contact customer service",
+				bn: "নিরাপত্তা যাচাইয়ে বাতিল হয়েছে, সাপোর্টে যোগাযোগ করুন"
+			}
+		];
+		const isRejected = Math.random() < .45;
+		const reason = isRejected ? outcomes[Math.floor(Math.random() * outcomes.length)] : null;
+		return {
+			scheduledResolveAt: Date.now() + delayMs,
+			scheduledOutcome: isRejected ? "rejected" : "completed",
+			rejectReasonEn: reason?.en,
+			rejectReasonBn: reason?.bn
+		};
+	};
+	(0, import_react.useEffect)(() => {
+		const checkPendingWithdrawals = () => {
+			const now = Date.now();
+			let changed = false;
+			let refundTotal = 0;
+			const toasts = [];
+			setWithdrawals((prev) => {
+				const next = prev.map((rec) => {
+					if (rec.status !== "processing") return rec;
+					if (!rec.scheduledResolveAt || !rec.scheduledOutcome) {
+						changed = true;
+						return {
+							...rec,
+							...pickWithdrawResolution()
+						};
+					}
+					if (now < rec.scheduledResolveAt) return rec;
+					changed = true;
+					const isBnNow = langRef.current === "bn";
+					if (rec.scheduledOutcome === "rejected") {
+						refundTotal = Number((refundTotal + rec.amount).toFixed(2));
+						toasts.push(isBnNow ? `উইথড্র বাতিল: ${rec.rejectReasonBn || "ওয়ালেট নাম্বার ভুল"} (৳${rec.amount.toFixed(2)} ফেরত দেওয়া হয়েছে)` : `Withdrawal rejected: ${rec.rejectReasonEn || "Invalid wallet number"} (৳${rec.amount.toFixed(2)} refunded)`);
+						return {
+							...rec,
+							status: "rejected",
+							remarks: isBnNow ? rec.rejectReasonBn : rec.rejectReasonEn
+						};
+					}
+					toasts.push(isBnNow ? `৳${rec.amount.toFixed(2)} উইথড্র সফলভাবে সম্পন্ন হয়েছে!` : `Withdrawal of ৳${rec.amount.toFixed(2)} completed!`);
+					return {
+						...rec,
+						status: "completed",
+						remarks: isBnNow ? "সফলভাবে পরিশোধিত" : "Paid successfully"
+					};
+				});
+				if (changed) try {
+					localStorage.setItem(WITHDRAWALS_KEY, JSON.stringify(next));
+				} catch {}
+				return changed ? next : prev;
+			});
+			if (refundTotal > 0) updateBalance(Number((balanceRef.current + refundTotal).toFixed(2)));
+			if (toasts.length > 0) showToast(toasts[0]);
+		};
+		checkPendingWithdrawals();
+		const timer = window.setInterval(checkPendingWithdrawals, 1e4);
+		return () => window.clearInterval(timer);
+	}, []);
 	const handleSubmitWithdraw = (method, amount) => {
 		const nextBalance = Number(Math.max(0, balance - amount).toFixed(2));
 		updateBalance(nextBalance);
+		const schedule = pickWithdrawResolution();
 		const nextList = [{
 			id: `wd-${Date.now()}`,
 			orderNumber: makeWithdrawOrderNumber(),
@@ -24102,7 +25673,8 @@ function App() {
 			accountMasked: maskAccountNumber(method.account),
 			amount,
 			status: "processing",
-			createdAt: formatNowTimestamp()
+			createdAt: formatNowTimestamp(),
+			...schedule
 		}, ...withdrawals].slice(0, 40);
 		setWithdrawals(nextList);
 		try {
@@ -24258,14 +25830,11 @@ function App() {
 									onClick: () => setScreen("notification"),
 									className: "absolute left-[80.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
 								}),
-								!hasDownloadedApp ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
 									"aria-label": "Download App",
-									onClick: handleDownloadAppOnce,
+									onClick: () => setScreen("download"),
 									className: "absolute left-[89.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									"aria-hidden": "true",
-									className: "absolute left-[89.8%] top-[4%] w-[9.2%] h-[88%] bg-white pointer-events-none"
 								})
 							]
 						}),
@@ -24619,6 +26188,24 @@ function App() {
 								className: "w-full aspect-[1080/220] bg-[#F7F7FF]"
 							})]
 						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: handleAddToDesktop,
+							className: "absolute left-1/2 -translate-x-1/2 bottom-[102px] z-30 h-[44px] px-[22px] rounded-full flex items-center gap-[9px] text-white font-semibold text-[15px] whitespace-nowrap cursor-pointer active:scale-[0.98] transition-transform",
+							style: {
+								background: "linear-gradient(180deg, rgba(250, 92, 88, 0.92) 0%, rgba(250, 128, 120, 0.87) 55%, rgba(252, 162, 152, 0.80) 100%)",
+								boxShadow: "0 2px 10px rgba(249, 89, 89, 0.18)"
+							},
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+								src: DESKTOP_APP_ICON,
+								alt: "HGNICE",
+								draggable: false,
+								className: "w-[27px] h-[27px] rounded-[6px] object-cover shrink-0 pointer-events-none select-none shadow-[0_1px_3px_rgba(0,0,0,0.16)]"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "tracking-[0.01em] drop-shadow-[0_1px_1px_rgba(120,20,20,0.18)]",
+								children: "Add to Desktop"
+							})]
+						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(HgniceBottomNav, {
 							active: "home",
 							lang,
@@ -24831,6 +26418,7 @@ function App() {
 					onBalanceChange: updateBalance,
 					onWinRecorded: handleWinRecorded,
 					onBetPlaced: handleBetPlaced,
+					onBalanceSettled: handleBalanceSettled,
 					onBack: () => setScreen("home"),
 					onOpenDeposit: () => openDepositFrom("wingo"),
 					onSupport: handleSupportClick,
@@ -25001,6 +26589,12 @@ function App() {
 					onBack: () => setScreen(supportReturnScreen === "forgot" ? "login" : supportReturnScreen),
 					onToast: showToast
 				}),
+				screen === "download" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DownloadPageView, {
+					lang,
+					hasDownloadedApp,
+					onDownloadOnce: handleDownloadAppOnce,
+					onBack: () => setScreen("home")
+				}),
 				announcementOpen && screen === "home" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnnouncementModal, {
 					lang,
 					onConfirm: () => {
@@ -25020,7 +26614,15 @@ function App() {
 						setFirstDepModalOpen(false);
 					}
 				}),
-				screen !== "support" && screen !== "forgot" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SupportButton, {
+				screen === "home" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingHomeDock, {
+					containerRef: frameRef,
+					scrollRef: homeScrollRef,
+					onGiftClick: () => {
+						setFirstDepModalOpen(true);
+					},
+					onSupportClick: handleSupportClick
+				}),
+				screen !== "home" && screen !== "support" && screen !== "forgot" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SupportButton, {
 					containerRef: frameRef,
 					initialClassName: screen === "login" ? "left-[82.54%] bottom-[12%]" : "right-2 bottom-[13%]",
 					sizeClassName: "w-[14.5%] aspect-square max-w-[62px] max-h-[62px]",
@@ -25092,6 +26694,7 @@ function App() {
       --tw-ring-offset-width: 0px;
       --tw-ring-offset-color: #fff;
       --tw-ring-offset-shadow: 0 0 #0000;
+      --tw-outline-style: solid;
       --tw-blur: initial;
       --tw-brightness: initial;
       --tw-contrast: initial;
@@ -25127,6 +26730,7 @@ function App() {
       "Segoe UI Symbol", "Noto Color Emoji";
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
       "Courier New", monospace;
+    --color-red-50: oklch(97.1% .013 17.38);
     --color-black: #000;
     --color-white: #fff;
     --spacing: .25rem;
@@ -25148,6 +26752,7 @@ function App() {
     --radius-xl: .75rem;
     --radius-2xl: 1rem;
     --ease-out: cubic-bezier(0, 0, .2, 1);
+    --ease-in-out: cubic-bezier(.4, 0, .2, 1);
     --animate-spin: spin 1s linear infinite;
     --default-transition-duration: .15s;
     --default-transition-timing-function: cubic-bezier(.4, 0, .2, 1);
@@ -25455,6 +27060,22 @@ function App() {
     inset-block: 0;
   }
 
+  .-top-0 {
+    top: 0;
+  }
+
+  .-top-0\.5 {
+    top: calc(var(--spacing) * -.5);
+  }
+
+  .-top-1 {
+    top: calc(var(--spacing) * -1);
+  }
+
+  .-top-1\.5 {
+    top: calc(var(--spacing) * -1.5);
+  }
+
   .-top-\[8px\] {
     top: -8px;
   }
@@ -25463,8 +27084,16 @@ function App() {
     top: 0;
   }
 
+  .top-1 {
+    top: var(--spacing);
+  }
+
   .top-1\/2 {
     top: 50%;
+  }
+
+  .top-3 {
+    top: calc(var(--spacing) * 3);
   }
 
   .top-\[-6\%\] {
@@ -25487,12 +27116,20 @@ function App() {
     top: 1.19%;
   }
 
+  .top-\[2\.5\%\] {
+    top: 2.5%;
+  }
+
   .top-\[2\.30\%\] {
     top: 2.3%;
   }
 
   .top-\[2\.52\%\] {
     top: 2.52%;
+  }
+
+  .top-\[3\.6\%\] {
+    top: 3.6%;
   }
 
   .top-\[4\%\] {
@@ -25707,8 +27344,28 @@ function App() {
     top: 95.5%;
   }
 
+  .top-\[calc\(100\%\+10px\)\] {
+    top: calc(100% + 10px);
+  }
+
+  .-right-0 {
+    right: 0;
+  }
+
+  .-right-0\.5 {
+    right: calc(var(--spacing) * -.5);
+  }
+
+  .-right-2 {
+    right: calc(var(--spacing) * -2);
+  }
+
   .right-0 {
     right: 0;
+  }
+
+  .right-1 {
+    right: var(--spacing);
   }
 
   .right-1\.5 {
@@ -25735,6 +27392,14 @@ function App() {
     right: 7%;
   }
 
+  .right-\[8px\] {
+    right: 8px;
+  }
+
+  .right-\[9px\] {
+    right: 9px;
+  }
+
   .right-\[10\%\] {
     right: 10%;
   }
@@ -25747,12 +27412,20 @@ function App() {
     right: 18%;
   }
 
+  .-bottom-1 {
+    bottom: calc(var(--spacing) * -1);
+  }
+
   .-bottom-\[8px\] {
     bottom: -8px;
   }
 
   .bottom-0 {
     bottom: 0;
+  }
+
+  .bottom-1 {
+    bottom: var(--spacing);
   }
 
   .bottom-1\.5 {
@@ -25795,16 +27468,44 @@ function App() {
     bottom: 92px;
   }
 
+  .bottom-\[102px\] {
+    bottom: 102px;
+  }
+
+  .bottom-\[104px\] {
+    bottom: 104px;
+  }
+
   .bottom-\[112px\] {
     bottom: 112px;
+  }
+
+  .bottom-\[calc\(13\%\+68px\)\] {
+    bottom: calc(13% + 68px);
+  }
+
+  .bottom-\[calc\(100\%\+10px\)\] {
+    bottom: calc(100% + 10px);
+  }
+
+  .bottom-\[calc\(100\%\+12px\)\] {
+    bottom: calc(100% + 12px);
   }
 
   .left-0 {
     left: 0;
   }
 
+  .left-1 {
+    left: var(--spacing);
+  }
+
   .left-1\/2 {
     left: 50%;
+  }
+
+  .left-2 {
+    left: calc(var(--spacing) * 2);
   }
 
   .left-3 {
@@ -26061,6 +27762,14 @@ function App() {
     }
   }
 
+  .-mx-1 {
+    margin-inline: calc(var(--spacing) * -1);
+  }
+
+  .-mx-1\.5 {
+    margin-inline: calc(var(--spacing) * -1.5);
+  }
+
   .mx-3 {
     margin-inline: calc(var(--spacing) * 3);
   }
@@ -26081,8 +27790,20 @@ function App() {
     margin-inline: auto;
   }
 
+  .my-1 {
+    margin-block: var(--spacing);
+  }
+
   .my-1\.5 {
     margin-block: calc(var(--spacing) * 1.5);
+  }
+
+  .my-3 {
+    margin-block: calc(var(--spacing) * 3);
+  }
+
+  .my-3\.5 {
+    margin-block: calc(var(--spacing) * 3.5);
   }
 
   .-mt-4 {
@@ -26111,6 +27832,10 @@ function App() {
 
   .-mt-px {
     margin-top: -1px;
+  }
+
+  .mt-0 {
+    margin-top: 0;
   }
 
   .mt-0\.5 {
@@ -26153,6 +27878,10 @@ function App() {
     margin-top: calc(var(--spacing) * 6);
   }
 
+  .mt-7 {
+    margin-top: calc(var(--spacing) * 7);
+  }
+
   .mt-14 {
     margin-top: calc(var(--spacing) * 14);
   }
@@ -26193,8 +27922,24 @@ function App() {
     margin-right: calc(var(--spacing) * -1);
   }
 
+  .mr-0 {
+    margin-right: 0;
+  }
+
   .mr-0\.5 {
     margin-right: calc(var(--spacing) * .5);
+  }
+
+  .mr-1 {
+    margin-right: var(--spacing);
+  }
+
+  .mr-1\.5 {
+    margin-right: calc(var(--spacing) * 1.5);
+  }
+
+  .mr-2 {
+    margin-right: calc(var(--spacing) * 2);
   }
 
   .mr-2\.5 {
@@ -26225,6 +27970,10 @@ function App() {
     margin-bottom: calc(var(--spacing) * 3.5);
   }
 
+  .mb-4 {
+    margin-bottom: calc(var(--spacing) * 4);
+  }
+
   .mb-\[10px\] {
     margin-bottom: 10px;
   }
@@ -26239,6 +27988,10 @@ function App() {
 
   .-ml-1 {
     margin-left: calc(var(--spacing) * -1);
+  }
+
+  .-ml-3 {
+    margin-left: calc(var(--spacing) * -3);
   }
 
   .ml-2 {
@@ -26656,6 +28409,10 @@ function App() {
     height: 28px;
   }
 
+  .h-\[29px\] {
+    height: 29px;
+  }
+
   .h-\[30\.42\%\] {
     height: 30.42%;
   }
@@ -26732,8 +28489,20 @@ function App() {
     height: 56px;
   }
 
+  .h-\[58\%\] {
+    height: 58%;
+  }
+
   .h-\[58px\] {
     height: 58px;
+  }
+
+  .h-\[60px\] {
+    height: 60px;
+  }
+
+  .h-\[62\%\] {
+    height: 62%;
   }
 
   .h-\[62px\] {
@@ -26848,6 +28617,10 @@ function App() {
     max-height: 72%;
   }
 
+  .max-h-\[84\%\] {
+    max-height: 84%;
+  }
+
   .max-h-\[260px\] {
     max-height: 260px;
   }
@@ -26858,6 +28631,10 @@ function App() {
 
   .max-h-full {
     max-height: 100%;
+  }
+
+  .min-h-\[19px\] {
+    min-height: 19px;
   }
 
   .min-h-\[42px\] {
@@ -26996,12 +28773,20 @@ function App() {
     width: 14.5%;
   }
 
+  .w-\[15\.2\%\] {
+    width: 15.2%;
+  }
+
   .w-\[15px\] {
     width: 15px;
   }
 
   .w-\[16\.2\%\] {
     width: 16.2%;
+  }
+
+  .w-\[16\.4\%\] {
+    width: 16.4%;
   }
 
   .w-\[16px\] {
@@ -27086,6 +28871,10 @@ function App() {
 
   .w-\[29\.5\%\] {
     width: 29.5%;
+  }
+
+  .w-\[29px\] {
+    width: 29px;
   }
 
   .w-\[30\%\], .w-\[30\.0\%\] {
@@ -27196,8 +28985,16 @@ function App() {
     width: 56px;
   }
 
+  .w-\[58\%\] {
+    width: 58%;
+  }
+
   .w-\[58px\] {
     width: 58px;
+  }
+
+  .w-\[60px\] {
+    width: 60px;
   }
 
   .w-\[62\%\] {
@@ -27416,12 +29213,24 @@ function App() {
     min-width: 0;
   }
 
+  .min-w-\[20px\] {
+    min-width: 20px;
+  }
+
+  .min-w-\[26px\] {
+    min-width: 26px;
+  }
+
   .min-w-\[35px\] {
     min-width: 35px;
   }
 
   .min-w-\[38px\] {
     min-width: 38px;
+  }
+
+  .min-w-\[44px\] {
+    min-width: 44px;
   }
 
   .min-w-\[54px\] {
@@ -27460,6 +29269,10 @@ function App() {
     flex: 1;
   }
 
+  .flex-shrink {
+    flex-shrink: 1;
+  }
+
   .shrink-0 {
     flex-shrink: 0;
   }
@@ -27468,8 +29281,18 @@ function App() {
     border-collapse: collapse;
   }
 
+  .-translate-x-1 {
+    --tw-translate-x: calc(var(--spacing) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+
   .-translate-x-1\/2 {
     --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+
+  .-translate-x-\[72\%\] {
+    --tw-translate-x: calc(72% * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
 
@@ -27480,6 +29303,21 @@ function App() {
 
   .translate-x-\[20px\] {
     --tw-translate-x: 20px;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+
+  .translate-x-\[58\%\] {
+    --tw-translate-x: 58%;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+
+  .translate-x-\[72\%\] {
+    --tw-translate-x: 72%;
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+
+  .-translate-y-1 {
+    --tw-translate-y: calc(var(--spacing) * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
 
@@ -27501,6 +29339,10 @@ function App() {
 
   .scale-\[1\.15\] {
     scale: 1.15;
+  }
+
+  .-rotate-12 {
+    rotate: -12deg;
   }
 
   .-rotate-90 {
@@ -27546,6 +29388,10 @@ function App() {
 
   .touch-none {
     touch-action: none;
+  }
+
+  .resize {
+    resize: both;
   }
 
   .resize-none {
@@ -27600,6 +29446,10 @@ function App() {
     grid-template-columns: 1.7fr .75fr .95fr .7fr;
   }
 
+  .grid-cols-\[1fr_1fr_auto_1fr_1fr\] {
+    grid-template-columns: 1fr 1fr auto 1fr 1fr;
+  }
+
   .grid-cols-\[1fr_2fr\] {
     grid-template-columns: 1fr 2fr;
   }
@@ -27618,6 +29468,10 @@ function App() {
 
   .flex-wrap {
     flex-wrap: wrap;
+  }
+
+  .items-baseline {
+    align-items: baseline;
   }
 
   .items-center {
@@ -27650,6 +29504,10 @@ function App() {
 
   .justify-start {
     justify-content: flex-start;
+  }
+
+  .gap-0 {
+    gap: 0;
   }
 
   .gap-0\.5 {
@@ -27690,6 +29548,10 @@ function App() {
 
   .gap-8 {
     gap: calc(var(--spacing) * 8);
+  }
+
+  .gap-\[1px\] {
+    gap: 1px;
   }
 
   .gap-\[2\.4\%\] {
@@ -27738,6 +29600,15 @@ function App() {
 
   .gap-\[12px\] {
     gap: 12px;
+  }
+
+  .gap-\[18px\] {
+    gap: 18px;
+  }
+
+  :where(.space-y-0 > :not(:last-child)) {
+    --tw-space-y-reverse: 0;
+    margin-block: 0;
   }
 
   :where(.space-y-0\.5 > :not(:last-child)) {
@@ -27822,6 +29693,18 @@ function App() {
     --tw-space-y-reverse: 0;
     margin-block-start: calc(22px * var(--tw-space-y-reverse));
     margin-block-end: calc(22px * calc(1 - var(--tw-space-y-reverse)));
+  }
+
+  .gap-x-2 {
+    column-gap: calc(var(--spacing) * 2);
+  }
+
+  .gap-y-0 {
+    row-gap: 0;
+  }
+
+  .gap-y-0\.5 {
+    row-gap: calc(var(--spacing) * .5);
   }
 
   :where(.divide-x > :not(:last-child)) {
@@ -27945,6 +29828,10 @@ function App() {
     border-radius: 12px;
   }
 
+  .rounded-\[13px\] {
+    border-radius: 13px;
+  }
+
   .rounded-\[14px\] {
     border-radius: 14px;
   }
@@ -27974,6 +29861,11 @@ function App() {
     border-top-right-radius: 16px;
   }
 
+  .rounded-t-\[18px\] {
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
+  }
+
   .rounded-t-\[20px\] {
     border-top-left-radius: 20px;
     border-top-right-radius: 20px;
@@ -27991,6 +29883,11 @@ function App() {
 
   .rounded-tl-\[10px\] {
     border-top-left-radius: 10px;
+  }
+
+  .rounded-r-\[6px\] {
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
   }
 
   .rounded-r-\[10px\] {
@@ -28124,6 +30021,10 @@ function App() {
     border-color: #a6aebf;
   }
 
+  .border-\[\#A7F3D0\] {
+    border-color: #a7f3d0;
+  }
+
   .border-\[\#C6CCD8\] {
     border-color: #c6ccd8;
   }
@@ -28188,6 +30089,10 @@ function App() {
     border-color: #eceef5;
   }
 
+  .border-\[\#EED3AE\] {
+    border-color: #eed3ae;
+  }
+
   .border-\[\#EEF0F7\] {
     border-color: #eef0f7;
   }
@@ -28212,6 +30117,10 @@ function App() {
     border-color: #f0f1f7;
   }
 
+  .border-\[\#F1F5F9\] {
+    border-color: #f1f5f9;
+  }
+
   .border-\[\#F2F2F2\] {
     border-color: #f2f2f2;
   }
@@ -28224,6 +30133,10 @@ function App() {
     border-color: #f2f3f8;
   }
 
+  .border-\[\#F3F4F6\] {
+    border-color: #f3f4f6;
+  }
+
   .border-\[\#F5A862\] {
     border-color: #f5a862;
   }
@@ -28232,12 +30145,24 @@ function App() {
     border-color: #f5c67e;
   }
 
+  .border-\[\#F6B26B\] {
+    border-color: #f6b26b;
+  }
+
+  .border-\[\#F8A8A8\] {
+    border-color: #f8a8a8;
+  }
+
   .border-\[\#F09A98\] {
     border-color: #f09a98;
   }
 
   .border-\[\#F9B4B4\] {
     border-color: #f9b4b4;
+  }
+
+  .border-\[\#F56C6C\] {
+    border-color: #f56c6c;
   }
 
   .border-\[\#F59E0B\]\/70 {
@@ -28351,6 +30276,16 @@ function App() {
   @supports (color: color-mix(in lab, red, red)) {
     .border-white\/60 {
       border-color: color-mix(in oklab, var(--color-white) 60%, transparent);
+    }
+  }
+
+  .border-white\/70 {
+    border-color: #ffffffb3;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .border-white\/70 {
+      border-color: color-mix(in oklab, var(--color-white) 70%, transparent);
     }
   }
 
@@ -28490,8 +30425,20 @@ function App() {
     background-color: #dcdee0;
   }
 
+  .bg-\[\#DCFCE7\] {
+    background-color: #dcfce7;
+  }
+
+  .bg-\[\#DFC3A6\] {
+    background-color: #dfc3a6;
+  }
+
   .bg-\[\#E1E4EE\] {
     background-color: #e1e4ee;
+  }
+
+  .bg-\[\#E1E5EB\] {
+    background-color: #e1e5eb;
   }
 
   .bg-\[\#E3F8EE\] {
@@ -28522,8 +30469,16 @@ function App() {
     background-color: #eceef7;
   }
 
+  .bg-\[\#ECFDF5\] {
+    background-color: #ecfdf5;
+  }
+
   .bg-\[\#EDEDED\] {
     background-color: #ededed;
+  }
+
+  .bg-\[\#EE7828\] {
+    background-color: #ee7828;
   }
 
   .bg-\[\#EFFAF5\] {
@@ -28548,6 +30503,10 @@ function App() {
 
   .bg-\[\#F2FBF6\] {
     background-color: #f2fbf6;
+  }
+
+  .bg-\[\#F3F4F6\] {
+    background-color: #f3f4f6;
   }
 
   .bg-\[\#F3F4F8\] {
@@ -28598,20 +30557,40 @@ function App() {
     background-color: #f7f8ff;
   }
 
+  .bg-\[\#F8FAFC\] {
+    background-color: #f8fafc;
+  }
+
   .bg-\[\#F9FAFD\] {
     background-color: #f9fafd;
+  }
+
+  .bg-\[\#F97B76\] {
+    background-color: #f97b76;
   }
 
   .bg-\[\#F25544\] {
     background-color: #f25544;
   }
 
+  .bg-\[\#F95252\] {
+    background-color: #f95252;
+  }
+
   .bg-\[\#F95959\] {
     background-color: #f95959;
   }
 
+  .bg-\[\#F97316\] {
+    background-color: #f97316;
+  }
+
   .bg-\[\#FA5D5D\] {
     background-color: #fa5d5d;
+  }
+
+  .bg-\[\#FA6D6D\] {
+    background-color: #fa6d6d;
   }
 
   .bg-\[\#FA6160\] {
@@ -28630,12 +30609,24 @@ function App() {
     background-color: #fa6460;
   }
 
+  .bg-\[\#FA6666\] {
+    background-color: #fa6666;
+  }
+
   .bg-\[\#FA6967\] {
     background-color: #fa6967;
   }
 
+  .bg-\[\#FCE8A8\] {
+    background-color: #fce8a8;
+  }
+
   .bg-\[\#FDECEC\] {
     background-color: #fdecec;
+  }
+
+  .bg-\[\#FEE2E2\] {
+    background-color: #fee2e2;
   }
 
   .bg-\[\#FEF3C7\] {
@@ -28718,8 +30709,20 @@ function App() {
     background-color: #fff8f8;
   }
 
+  .bg-\[\#FFF9F0\] {
+    background-color: #fff9f0;
+  }
+
   .bg-\[\#FFFDF7\] {
     background-color: #fffdf7;
+  }
+
+  .bg-\[\#FFFFFF\] {
+    background-color: #fff;
+  }
+
+  .bg-black {
+    background-color: var(--color-black);
   }
 
   .bg-black\/20 {
@@ -28752,6 +30755,16 @@ function App() {
     }
   }
 
+  .bg-black\/48 {
+    background-color: #0000007a;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-black\/48 {
+      background-color: color-mix(in oklab, var(--color-black) 48%, transparent);
+    }
+  }
+
   .bg-black\/50 {
     background-color: #00000080;
   }
@@ -28759,6 +30772,16 @@ function App() {
   @supports (color: color-mix(in lab, red, red)) {
     .bg-black\/50 {
       background-color: color-mix(in oklab, var(--color-black) 50%, transparent);
+    }
+  }
+
+  .bg-black\/52 {
+    background-color: #00000085;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-black\/52 {
+      background-color: color-mix(in oklab, var(--color-black) 52%, transparent);
     }
   }
 
@@ -28789,6 +30812,16 @@ function App() {
   @supports (color: color-mix(in lab, red, red)) {
     .bg-black\/60 {
       background-color: color-mix(in oklab, var(--color-black) 60%, transparent);
+    }
+  }
+
+  .bg-black\/62 {
+    background-color: #0000009e;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-black\/62 {
+      background-color: color-mix(in oklab, var(--color-black) 62%, transparent);
     }
   }
 
@@ -28830,6 +30863,16 @@ function App() {
     }
   }
 
+  .bg-white\/22 {
+    background-color: #ffffff38;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-white\/22 {
+      background-color: color-mix(in oklab, var(--color-white) 22%, transparent);
+    }
+  }
+
   .bg-white\/45 {
     background-color: #ffffff73;
   }
@@ -28847,6 +30890,16 @@ function App() {
   @supports (color: color-mix(in lab, red, red)) {
     .bg-white\/55 {
       background-color: color-mix(in oklab, var(--color-white) 55%, transparent);
+    }
+  }
+
+  .bg-white\/60 {
+    background-color: #fff9;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-white\/60 {
+      background-color: color-mix(in oklab, var(--color-white) 60%, transparent);
     }
   }
 
@@ -28880,6 +30933,11 @@ function App() {
     background-image: linear-gradient(var(--tw-gradient-stops));
   }
 
+  .from-\[\#4FB2FD\] {
+    --tw-gradient-from: #4fb2fd;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
   .from-\[\#17B45F\] {
     --tw-gradient-from: #17b45f;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
@@ -28887,6 +30945,16 @@ function App() {
 
   .from-\[\#87503C\]\/90 {
     --tw-gradient-from: oklab(49.0097% .0610932 .052443 / .9);
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#F9A4A2\] {
+    --tw-gradient-from: #f9a4a2;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#F9B916\] {
+    --tw-gradient-from: #f9b916;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
@@ -28935,6 +31003,26 @@ function App() {
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
+  .from-\[\#FF7673\] {
+    --tw-gradient-from: #ff7673;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#FFBA38\] {
+    --tw-gradient-from: #ffba38;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#FFE266\] {
+    --tw-gradient-from: #ffe266;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#FFF6E6\] {
+    --tw-gradient-from: #fff6e6;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
   .from-white {
     --tw-gradient-from: var(--color-white);
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
@@ -28954,6 +31042,12 @@ function App() {
 
   .via-\[\#FF7C73\] {
     --tw-gradient-via: #ff7c73;
+    --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-via-stops);
+  }
+
+  .via-white {
+    --tw-gradient-via: var(--color-white);
     --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
     --tw-gradient-stops: var(--tw-gradient-via-stops);
   }
@@ -28978,13 +31072,43 @@ function App() {
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
+  .to-\[\#57B8FF\] {
+    --tw-gradient-to: #57b8ff;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
   .to-\[\#87503C\]\/90 {
     --tw-gradient-to: oklab(49.0097% .0610932 .052443 / .9);
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
+  .to-\[\#F5AF19\] {
+    --tw-gradient-to: #f5af19;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#F5B014\] {
+    --tw-gradient-to: #f5b014;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#F38180\] {
+    --tw-gradient-to: #f38180;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
   .to-\[\#F95959\] {
     --tw-gradient-to: #f95959;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#F97316\] {
+    --tw-gradient-to: #f97316;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#FB6868\] {
+    --tw-gradient-to: #fb6868;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
@@ -29000,6 +31124,11 @@ function App() {
 
   .to-\[\#FF8E7E\] {
     --tw-gradient-to: #ff8e7e;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#FF8E8A\] {
+    --tw-gradient-to: #ff8e8a;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
@@ -29020,6 +31149,11 @@ function App() {
 
   .to-\[\#FFA94D\] {
     --tw-gradient-to: #ffa94d;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#FFECD3\] {
+    --tw-gradient-to: #ffecd3;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
@@ -29096,8 +31230,24 @@ function App() {
     padding: calc(var(--spacing) * 6);
   }
 
+  .p-\[2\.5px\] {
+    padding: 2.5px;
+  }
+
   .p-\[2px\] {
     padding: 2px;
+  }
+
+  .p-\[3px\] {
+    padding: 3px;
+  }
+
+  .p-\[6px\] {
+    padding: 6px;
+  }
+
+  .px-0 {
+    padding-inline: 0;
   }
 
   .px-0\.5 {
@@ -29168,6 +31318,14 @@ function App() {
     padding-inline: 4%;
   }
 
+  .px-\[4px\] {
+    padding-inline: 4px;
+  }
+
+  .px-\[5px\] {
+    padding-inline: 5px;
+  }
+
   .px-\[8\.5\%\] {
     padding-inline: 8.5%;
   }
@@ -29202,6 +31360,14 @@ function App() {
 
   .px-\[21px\] {
     padding-inline: 21px;
+  }
+
+  .px-\[22px\] {
+    padding-inline: 22px;
+  }
+
+  .py-0 {
+    padding-block: 0;
   }
 
   .py-0\.5 {
@@ -29280,12 +31446,20 @@ function App() {
     padding-block: 2px;
   }
 
+  .py-\[3px\] {
+    padding-block: 3px;
+  }
+
   .py-\[28px\] {
     padding-block: 28px;
   }
 
   .py-\[88px\] {
     padding-block: 88px;
+  }
+
+  .pt-0 {
+    padding-top: 0;
   }
 
   .pt-0\.5 {
@@ -29352,6 +31526,10 @@ function App() {
     padding-top: 30px;
   }
 
+  .pr-0 {
+    padding-right: 0;
+  }
+
   .pr-0\.5 {
     padding-right: calc(var(--spacing) * .5);
   }
@@ -29400,6 +31578,10 @@ function App() {
     padding-right: 92px;
   }
 
+  .pb-0 {
+    padding-bottom: 0;
+  }
+
   .pb-0\.5 {
     padding-bottom: calc(var(--spacing) * .5);
   }
@@ -29422,6 +31604,10 @@ function App() {
 
   .pb-3 {
     padding-bottom: calc(var(--spacing) * 3);
+  }
+
+  .pb-3\.5 {
+    padding-bottom: calc(var(--spacing) * 3.5);
   }
 
   .pb-4 {
@@ -29486,6 +31672,10 @@ function App() {
 
   .pb-\[100px\] {
     padding-bottom: 100px;
+  }
+
+  .pl-0 {
+    padding-left: 0;
   }
 
   .pl-0\.5 {
@@ -29554,6 +31744,10 @@ function App() {
 
   .text-\[9\.5px\] {
     font-size: 9.5px;
+  }
+
+  .text-\[9px\] {
+    font-size: 9px;
   }
 
   .text-\[10\.5px\] {
@@ -29984,12 +32178,24 @@ function App() {
     color: #1a1a1a;
   }
 
+  .text-\[\#1E293B\] {
+    color: #1e293b;
+  }
+
+  .text-\[\#1E2430\] {
+    color: #1e2430;
+  }
+
   .text-\[\#1E2637\] {
     color: #1e2637;
   }
 
   .text-\[\#1F242E\] {
     color: #1f242e;
+  }
+
+  .text-\[\#1F2937\] {
+    color: #1f2937;
   }
 
   .text-\[\#3B3CE6\] {
@@ -30068,6 +32274,10 @@ function App() {
     color: #8b93a4;
   }
 
+  .text-\[\#8B5323\] {
+    color: #8b5323;
+  }
+
   .text-\[\#8C95A6\] {
     color: #8c95a6;
   }
@@ -30092,6 +32302,14 @@ function App() {
     color: #9ba3b4;
   }
 
+  .text-\[\#9CA3AF\] {
+    color: #9ca3af;
+  }
+
+  .text-\[\#10B981\] {
+    color: #10b981;
+  }
+
   .text-\[\#14B866\] {
     color: #14b866;
   }
@@ -30108,6 +32326,10 @@ function App() {
     color: #18b660;
   }
 
+  .text-\[\#065F46\] {
+    color: #065f46;
+  }
+
   .text-\[\#98A0B2\] {
     color: #98a0b2;
   }
@@ -30118,6 +32340,10 @@ function App() {
 
   .text-\[\#141A24\] {
     color: #141a24;
+  }
+
+  .text-\[\#181D27\] {
+    color: #181d27;
   }
 
   .text-\[\#333B4A\] {
@@ -30136,8 +32362,20 @@ function App() {
     color: #15803d;
   }
 
+  .text-\[\#047857\] {
+    color: #047857;
+  }
+
+  .text-\[\#64748B\] {
+    color: #64748b;
+  }
+
   .text-\[\#086943\] {
     color: #086943;
+  }
+
+  .text-\[\#475569\] {
+    color: #475569;
   }
 
   .text-\[\#666666\] {
@@ -30188,8 +32426,16 @@ function App() {
     color: #c5cbd6;
   }
 
+  .text-\[\#D69E14\] {
+    color: #d69e14;
+  }
+
   .text-\[\#D9008D\] {
     color: #d9008d;
+  }
+
+  .text-\[\#D49711\] {
+    color: #d49711;
   }
 
   .text-\[\#D93025\] {
@@ -30204,12 +32450,24 @@ function App() {
     color: #dc3ff5;
   }
 
+  .text-\[\#DC2626\] {
+    color: #dc2626;
+  }
+
+  .text-\[\#DF9358\] {
+    color: #df9358;
+  }
+
   .text-\[\#E08A22\] {
     color: #e08a22;
   }
 
   .text-\[\#E11D25\] {
     color: #e11d25;
+  }
+
+  .text-\[\#E14A42\] {
+    color: #e14a42;
   }
 
   .text-\[\#E53E3E\] {
@@ -30232,8 +32490,16 @@ function App() {
     color: #e65550;
   }
 
+  .text-\[\#E66060\] {
+    color: #e66060;
+  }
+
   .text-\[\#EE2F2F\] {
     color: #ee2f2f;
+  }
+
+  .text-\[\#EE7828\] {
+    color: #ee7828;
   }
 
   .text-\[\#F5A84E\] {
@@ -30242,6 +32508,10 @@ function App() {
 
   .text-\[\#F5A623\] {
     color: #f5a623;
+  }
+
+  .text-\[\#F24B4B\] {
+    color: #f24b4b;
   }
 
   .text-\[\#F59E0B\] {
@@ -30272,6 +32542,10 @@ function App() {
     color: #fa6b68;
   }
 
+  .text-\[\#FA6D6D\]\/70 {
+    color: oklab(70.7331% .160083 .0664625 / .7);
+  }
+
   .text-\[\#FA6160\] {
     color: #fa6160;
   }
@@ -30290,6 +32564,16 @@ function App() {
 
   .text-white {
     color: var(--color-white);
+  }
+
+  .text-white\/85 {
+    color: #ffffffd9;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .text-white\/85 {
+      color: color-mix(in oklab, var(--color-white) 85%, transparent);
+    }
   }
 
   .text-white\/90 {
@@ -30376,8 +32660,48 @@ function App() {
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .shadow-\[0_-8px_28px_rgba\(0\,0\,0\,0\.22\)\] {
+    --tw-shadow: 0 -8px 28px var(--tw-shadow-color, #00000038);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
   .shadow-\[0_-10px_36px_rgba\(18\,24\,42\,0\.24\)\] {
     --tw-shadow: 0 -10px 36px var(--tw-shadow-color, #12182a3d);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_0_0_2px_rgba\(255\,255\,255\,0\.92\)\] {
+    --tw-shadow: 0 0 0 2px var(--tw-shadow-color, #ffffffeb);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_0_0_2px_rgba\(255\,255\,255\,0\.95\)\] {
+    --tw-shadow: 0 0 0 2px var(--tw-shadow-color, #fffffff2);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_0_0_3px_rgba\(255\,255\,255\,0\.9\)\] {
+    --tw-shadow: 0 0 0 3px var(--tw-shadow-color, #ffffffe6);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_0_8px_rgba\(148\,163\,184\,0\.45\)\] {
+    --tw-shadow: 0 0 8px var(--tw-shadow-color, #94a3b873);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_0_8px_rgba\(199\,127\,69\,0\.4\)\] {
+    --tw-shadow: 0 0 8px var(--tw-shadow-color, #c77f4566);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_0_10px_rgba\(245\,197\,66\,0\.5\)\] {
+    --tw-shadow: 0 0 10px var(--tw-shadow-color, #f5c54280);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_1px_3px_rgba\(0\,0\,0\,0\.16\)\] {
+    --tw-shadow: 0 1px 3px var(--tw-shadow-color, #00000029);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -30411,6 +32735,11 @@ function App() {
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .shadow-\[0_1px_6px_rgba\(15\,23\,42\,0\.05\)\] {
+    --tw-shadow: 0 1px 6px var(--tw-shadow-color, #0f172a0d);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
   .shadow-\[0_1px_6px_rgba\(30\,38\,55\,0\.03\)\] {
     --tw-shadow: 0 1px 6px var(--tw-shadow-color, #1e263708);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -30426,6 +32755,11 @@ function App() {
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .shadow-\[0_1px_8px_rgba\(15\,23\,42\,0\.06\)\] {
+    --tw-shadow: 0 1px 8px var(--tw-shadow-color, #0f172a0f);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
   .shadow-\[0_1px_8px_rgba\(30\,38\,55\,0\.04\)\] {
     --tw-shadow: 0 1px 8px var(--tw-shadow-color, #1e26370a);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -30438,6 +32772,16 @@ function App() {
 
   .shadow-\[0_2px_6px_rgba\(30\,38\,55\,0\.06\)\] {
     --tw-shadow: 0 2px 6px var(--tw-shadow-color, #1e26370f);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_2px_6px_rgba\(249\,82\,82\,0\.4\)\] {
+    --tw-shadow: 0 2px 6px var(--tw-shadow-color, #f9525266);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_2px_6px_rgba\(249\,89\,89\,0\.16\)\] {
+    --tw-shadow: 0 2px 6px var(--tw-shadow-color, #f9595929);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -30473,6 +32817,11 @@ function App() {
 
   .shadow-\[0_2px_8px_rgba\(249\,89\,89\,0\.2\)\] {
     --tw-shadow: 0 2px 8px var(--tw-shadow-color, #f9595933);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_2px_8px_rgba\(249\,89\,89\,0\.18\)\] {
+    --tw-shadow: 0 2px 8px var(--tw-shadow-color, #f959592e);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -30541,6 +32890,11 @@ function App() {
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .shadow-\[0_3px_10px_rgba\(30\,41\,59\,0\.12\)\] {
+    --tw-shadow: 0 3px 10px var(--tw-shadow-color, #1e293b1f);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
   .shadow-\[0_3px_10px_rgba\(249\,89\,89\,0\.18\)\] {
     --tw-shadow: 0 3px 10px var(--tw-shadow-color, #f959592e);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -30563,6 +32917,11 @@ function App() {
 
   .shadow-\[0_3px_12px_rgba\(30\,38\,55\,0\.06\)\] {
     --tw-shadow: 0 3px 12px var(--tw-shadow-color, #1e26370f);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_3px_12px_rgba\(30\,41\,59\,0\.10\)\] {
+    --tw-shadow: 0 3px 12px var(--tw-shadow-color, #1e293b1a);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -30606,8 +32965,28 @@ function App() {
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .shadow-\[0_4px_14px_rgba\(79\,178\,253\,0\.28\)\] {
+    --tw-shadow: 0 4px 14px var(--tw-shadow-color, #4fb2fd47);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_4px_14px_rgba\(245\,175\,25\,0\.28\)\] {
+    --tw-shadow: 0 4px 14px var(--tw-shadow-color, #f5af1947);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
   .shadow-\[0_4px_14px_rgba\(249\,89\,89\,0\.18\)\] {
     --tw-shadow: 0 4px 14px var(--tw-shadow-color, #f959592e);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_4px_14px_rgba\(249\,89\,89\,0\.28\)\] {
+    --tw-shadow: 0 4px 14px var(--tw-shadow-color, #f9595947);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_4px_14px_rgba\(249\,89\,89\,0\.34\)\] {
+    --tw-shadow: 0 4px 14px var(--tw-shadow-color, #f9595957);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -30671,6 +33050,16 @@ function App() {
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .shadow-\[0_10px_28px_rgba\(0\,0\,0\,0\.3\)\] {
+    --tw-shadow: 0 10px 28px var(--tw-shadow-color, #0000004d);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_10px_28px_rgba\(0\,0\,0\,0\.28\)\] {
+    --tw-shadow: 0 10px 28px var(--tw-shadow-color, #00000047);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
   .shadow-\[0_12px_36px_rgba\(0\,0\,0\,0\.3\)\] {
     --tw-shadow: 0 12px 36px var(--tw-shadow-color, #0000004d);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -30721,8 +33110,44 @@ function App() {
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .ring-\[2\.5px\] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2.5px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .ring-\[2px\] {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .ring-\[\#B6C0CC\] {
+    --tw-ring-color: #b6c0cc;
+  }
+
+  .ring-\[\#C77F45\] {
+    --tw-ring-color: #c77f45;
+  }
+
+  .ring-\[\#F5C542\] {
+    --tw-ring-color: #f5c542;
+  }
+
+  .ring-\[\#F9B916\] {
+    --tw-ring-color: #f9b916;
+  }
+
   .ring-\[\#FA6160\]\/15 {
     --tw-ring-color: oklab(68.9807% .171945 .0756815 / .15);
+  }
+
+  .outline {
+    outline-style: var(--tw-outline-style);
+    outline-width: 1px;
+  }
+
+  .blur {
+    --tw-blur: blur(8px);
+    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
 
   .drop-shadow-\[0_1px_1px_rgba\(0\,0\,0\,0\.2\)\] {
@@ -30743,6 +33168,12 @@ function App() {
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
 
+  .drop-shadow-\[0_1px_1px_rgba\(120\,20\,20\,0\.18\)\] {
+    --tw-drop-shadow-size: drop-shadow(0 1px 1px var(--tw-drop-shadow-color, #7814142e));
+    --tw-drop-shadow: var(--tw-drop-shadow-size);
+    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
+  }
+
   .drop-shadow-\[0_1px_2px_rgba\(180\,38\,18\,0\.24\)\] {
     --tw-drop-shadow-size: drop-shadow(0 1px 2px var(--tw-drop-shadow-color, #b426123d));
     --tw-drop-shadow: var(--tw-drop-shadow-size);
@@ -30755,20 +33186,26 @@ function App() {
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
 
+  .drop-shadow-\[0_2px_4px_rgba\(0\,0\,0\,0\.28\)\] {
+    --tw-drop-shadow-size: drop-shadow(0 2px 4px var(--tw-drop-shadow-color, #00000047));
+    --tw-drop-shadow: var(--tw-drop-shadow-size);
+    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
+  }
+
   .drop-shadow-\[0_3px_5px_rgba\(16\,24\,40\,0\.16\)\] {
     --tw-drop-shadow-size: drop-shadow(0 3px 5px var(--tw-drop-shadow-color, #10182829));
     --tw-drop-shadow: var(--tw-drop-shadow-size);
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
 
-  .drop-shadow-\[0_4px_12px_rgba\(249\,89\,89\,0\.28\)\] {
-    --tw-drop-shadow-size: drop-shadow(0 4px 12px var(--tw-drop-shadow-color, #f9595947));
+  .drop-shadow-\[0_18px_38px_rgba\(0\,0\,0\,0\.34\)\] {
+    --tw-drop-shadow-size: drop-shadow(0 18px 38px var(--tw-drop-shadow-color, #00000057));
     --tw-drop-shadow: var(--tw-drop-shadow-size);
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
 
-  .drop-shadow-\[0_18px_38px_rgba\(0\,0\,0\,0\.34\)\] {
-    --tw-drop-shadow-size: drop-shadow(0 18px 38px var(--tw-drop-shadow-color, #00000057));
+  .drop-shadow-\[2px_3px_2px_rgba\(120\,32\,32\,0\.38\)\] {
+    --tw-drop-shadow-size: drop-shadow(2px 3px 2px var(--tw-drop-shadow-color, #78202061));
     --tw-drop-shadow: var(--tw-drop-shadow-size);
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
   }
@@ -30781,6 +33218,17 @@ function App() {
     --tw-backdrop-blur: blur(2px);
     -webkit-backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
     backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
+  }
+
+  .backdrop-filter {
+    -webkit-backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
+    backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
+  }
+
+  .transition {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
 
   .transition-\[stroke-dashoffset\] {
@@ -30828,9 +33276,18 @@ function App() {
     transition-duration: .5s;
   }
 
+  .ease-in-out {
+    --tw-ease: var(--ease-in-out);
+    transition-timing-function: var(--ease-in-out);
+  }
+
   .ease-out {
     --tw-ease: var(--ease-out);
     transition-timing-function: var(--ease-out);
+  }
+
+  .will-change-transform {
+    will-change: transform;
   }
 
   .outline-none {
@@ -30908,6 +33365,10 @@ function App() {
   .last\:border-b-0:last-child {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 0;
+  }
+
+  .last\:pb-0:last-child {
+    padding-bottom: 0;
   }
 
   .focus-within\:border-\[\#FA6B68\]:focus-within {
@@ -31083,6 +33544,10 @@ function App() {
     }
   }
 
+  .active\:bg-red-50:active {
+    background-color: var(--color-red-50);
+  }
+
   .active\:bg-white\/15:active {
     background-color: #ffffff26;
   }
@@ -31100,6 +33565,16 @@ function App() {
   @supports (color: color-mix(in lab, red, red)) {
     .active\:bg-white\/20:active {
       background-color: color-mix(in oklab, var(--color-white) 20%, transparent);
+    }
+  }
+
+  .active\:bg-white\/35:active {
+    background-color: #ffffff59;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .active\:bg-white\/35:active {
+      background-color: color-mix(in oklab, var(--color-white) 35%, transparent);
     }
   }
 
@@ -31658,6 +34133,12 @@ function App() {
   syntax: "*";
   inherits: false;
   initial-value: 0 0 #0000;
+}
+
+@property --tw-outline-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
 }
 
 @property --tw-blur {

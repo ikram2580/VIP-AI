@@ -50,6 +50,10 @@ import { RegisterView, type RegisterPayload } from './components/RegisterView';
 import { ActivityView } from './components/ActivityView';
 import { SelfServiceView } from './components/SelfServiceView';
 import { ForgotPasswordView } from './components/ForgotPasswordView';
+import { FloatingHomeDock } from './components/FloatingHomeDock';
+import { DownloadPageView } from './components/DownloadPageView';
+
+const DESKTOP_APP_ICON = `${import.meta.env.BASE_URL}assets/home-float/desktop-app-icon.png`;
 
 type Screen =
   | 'login'
@@ -71,7 +75,8 @@ type Screen =
   | 'vip'
   | 'activity'
   | 'support'
-  | 'forgot';
+  | 'forgot'
+  | 'download';
 type HomeSection =
   | 'lottery'
   | 'popular'
@@ -760,6 +765,9 @@ export function App() {
     let awardedBonus = 0;
     let turnoverAdded = 0;
     if (!alreadyCompleted) {
+      // Turnover waiver rule: if previous deposit was lost (balance < ৳1),
+      // old turnover is waived and never stacks onto the new deposit.
+      const carryTurnover = balance < 1 ? 0 : activeProfile.turnoverRequired;
       const tier = !activeProfile.firstDepositBonusClaimed
         ? getFirstDepositTierForAmount(target.amount)
         : null;
@@ -768,9 +776,7 @@ export function App() {
         turnoverAdded = Number((target.amount * tier.turnoverMult).toFixed(2));
         const nextProfile: ActiveProfile = {
           ...activeProfile,
-          turnoverRequired: Number(
-            (activeProfile.turnoverRequired + turnoverAdded).toFixed(2)
-          ),
+          turnoverRequired: Number((carryTurnover + turnoverAdded).toFixed(2)),
           firstDepositBonusClaimed: true,
           firstDepositAmount: target.amount,
         };
@@ -807,9 +813,7 @@ export function App() {
             : activeProfile.vipHistory;
         const nextProfile: ActiveProfile = {
           ...activeProfile,
-          turnoverRequired: Number(
-            (activeProfile.turnoverRequired + turnoverAdded).toFixed(2)
-          ),
+          turnoverRequired: Number((carryTurnover + turnoverAdded).toFixed(2)),
           vipHistory: nextHistory,
         };
         setActiveProfile(nextProfile);
@@ -896,7 +900,6 @@ export function App() {
   };
 
   const handleDownloadAppOnce = () => {
-    if (hasDownloadedApp) return;
     setHasDownloadedApp(true);
     try {
       localStorage.setItem(DOWNLOADED_APP_KEY, '1');
@@ -932,6 +935,10 @@ export function App() {
     showToast(
       isBn ? 'সম্পূর্ণ HTML অ্যাপ ডাউনলোড শুরু হয়েছে!' : 'Downloading HGNICE.html...'
     );
+  };
+
+  const handleAddToDesktop = () => {
+    setScreen('download');
   };
 
   const handleRedeemGift = (code: string, amount: number) => {
@@ -1555,6 +1562,17 @@ export function App() {
     }
   };
 
+  // Waive leftover deposit turnover immediately if all bets settled and user balance dropped below ৳1
+  const handleBalanceSettled = (finalBalance: number, hasPendingBets: boolean) => {
+    if (hasPendingBets || finalBalance >= 1) return;
+    setActiveProfile((prev) => {
+      if (prev.turnoverRequired <= 0) return prev;
+      const next: ActiveProfile = { ...prev, turnoverRequired: 0 };
+      saveActiveProfileToUsers(next);
+      return next;
+    });
+  };
+
   const handleClaimVipLevelUp = (tier: VipTierConfig) => {
     if (activeProfile.vipLevel < tier.level) return;
     if (activeProfile.vipClaimedLevelUps.includes(tier.level)) return;
@@ -1652,9 +1670,133 @@ export function App() {
     return created;
   };
 
+  const balanceRef = useRef<number>(balance);
+  const langRef = useRef<Lang>(lang);
+  useEffect(() => {
+    balanceRef.current = balance;
+  }, [balance]);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
+
+  const pickWithdrawResolution = () => {
+    const rTime = Math.random();
+    // Varied realistic random delay: ~35% 1–2 min, ~35% 3–15 min, ~30% 1–4 hours
+    const delayMs =
+      rTime < 0.35
+        ? Math.round((60 + Math.random() * 60) * 1000)
+        : rTime < 0.7
+        ? Math.round((180 + Math.random() * 720) * 1000)
+        : Math.round((3600 + Math.random() * 10800) * 1000);
+
+    const outcomes = [
+      {
+        en: 'Invalid wallet number / account mismatch',
+        bn: 'আপনার ওয়ালেট নাম্বার ভুল বা তথ্যের সাথে মিল নেই',
+      },
+      {
+        en: 'Payment channel temporarily under maintenance',
+        bn: 'পেমেন্ট চ্যানেল সাময়িক রক্ষণাবেক্ষণে রয়েছে',
+      },
+      {
+        en: 'Account verification failed, please re-bind wallet',
+        bn: 'অ্যাকাউন্ট যাচাই ব্যর্থ হয়েছে, পুনরায় ওয়ালেট যুক্ত করুন',
+      },
+      {
+        en: 'Daily receiving limit reached on wallet',
+        bn: 'আপনার ওয়ালেটের দৈনিক লেনদেন সীমা শেষ হয়েছে',
+      },
+      {
+        en: 'Risk review rejected, please contact customer service',
+        bn: 'নিরাপত্তা যাচাইয়ে বাতিল হয়েছে, সাপোর্টে যোগাযোগ করুন',
+      },
+    ];
+    const isRejected = Math.random() < 0.45;
+    const reason = isRejected
+      ? outcomes[Math.floor(Math.random() * outcomes.length)]
+      : null;
+
+    return {
+      scheduledResolveAt: Date.now() + delayMs,
+      scheduledOutcome: (isRejected ? 'rejected' : 'completed') as
+        | 'completed'
+        | 'rejected',
+      rejectReasonEn: reason?.en,
+      rejectReasonBn: reason?.bn,
+    };
+  };
+
+  // Auto-resolve pending withdrawals once their randomized delay elapses (refunding rejected orders)
+  useEffect(() => {
+    const checkPendingWithdrawals = () => {
+      const now = Date.now();
+      let changed = false;
+      let refundTotal = 0;
+      const toasts: string[] = [];
+
+      setWithdrawals((prev) => {
+        const next = prev.map((rec) => {
+          if (rec.status !== 'processing') return rec;
+          // Ensure older records created before this feature also get a randomized schedule
+          if (!rec.scheduledResolveAt || !rec.scheduledOutcome) {
+            changed = true;
+            return { ...rec, ...pickWithdrawResolution() };
+          }
+          if (now < rec.scheduledResolveAt) return rec;
+          changed = true;
+          const isBnNow = langRef.current === 'bn';
+          if (rec.scheduledOutcome === 'rejected') {
+            refundTotal = Number((refundTotal + rec.amount).toFixed(2));
+            toasts.push(
+              isBnNow
+                ? `উইথড্র বাতিল: ${rec.rejectReasonBn || 'ওয়ালেট নাম্বার ভুল'} (৳${rec.amount.toFixed(2)} ফেরত দেওয়া হয়েছে)`
+                : `Withdrawal rejected: ${rec.rejectReasonEn || 'Invalid wallet number'} (৳${rec.amount.toFixed(2)} refunded)`
+            );
+            return {
+              ...rec,
+              status: 'rejected' as const,
+              remarks: isBnNow ? rec.rejectReasonBn : rec.rejectReasonEn,
+            };
+          }
+          toasts.push(
+            isBnNow
+              ? `৳${rec.amount.toFixed(2)} উইথড্র সফলভাবে সম্পন্ন হয়েছে!`
+              : `Withdrawal of ৳${rec.amount.toFixed(2)} completed!`
+          );
+          return {
+            ...rec,
+            status: 'completed' as const,
+            remarks: isBnNow ? 'সফলভাবে পরিশোধিত' : 'Paid successfully',
+          };
+        });
+
+        if (changed) {
+          try {
+            localStorage.setItem(WITHDRAWALS_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage error
+          }
+        }
+        return changed ? next : prev;
+      });
+
+      if (refundTotal > 0) {
+        updateBalance(Number((balanceRef.current + refundTotal).toFixed(2)));
+      }
+      if (toasts.length > 0) {
+        showToast(toasts[0]);
+      }
+    };
+
+    checkPendingWithdrawals();
+    const timer = window.setInterval(checkPendingWithdrawals, 10000);
+    return () => window.clearInterval(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleSubmitWithdraw = (method: SavedWithdrawMethod, amount: number) => {
     const nextBalance = Number(Math.max(0, balance - amount).toFixed(2));
     updateBalance(nextBalance);
+    const schedule = pickWithdrawResolution();
     const record: WithdrawRecord = {
       id: `wd-${Date.now()}`,
       orderNumber: makeWithdrawOrderNumber(),
@@ -1664,6 +1806,7 @@ export function App() {
       amount,
       status: 'processing',
       createdAt: formatNowTimestamp(),
+      ...schedule,
     };
     const nextList = [record, ...withdrawals].slice(0, 40);
     setWithdrawals(nextList);
@@ -1866,20 +2009,13 @@ export function App() {
                 className="absolute left-[80.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
               />
 
-              {/* Single-use Download button — hides permanently once clicked */}
-              {!hasDownloadedApp ? (
-                <button
-                  type="button"
-                  aria-label="Download App"
-                  onClick={handleDownloadAppOnce}
-                  className="absolute left-[89.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-              ) : (
-                <div
-                  aria-hidden="true"
-                  className="absolute left-[89.8%] top-[4%] w-[9.2%] h-[88%] bg-white pointer-events-none"
-                />
-              )}
+              {/* Always-visible Download icon next to Notifications — opens Download page */}
+              <button
+                type="button"
+                aria-label="Download App"
+                onClick={() => setScreen('download')}
+                className="absolute left-[89.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+              />
             </div>
 
             {/* Scrollable Home content */}
@@ -2415,6 +2551,28 @@ export function App() {
               <div aria-hidden="true" className="w-full aspect-[1080/220] bg-[#F7F7FF]" />
             </div>
 
+            {/* Exact richer coral-salmon "Add to Desktop" pill matching 553add82.jpg */}
+            <button
+              type="button"
+              onClick={handleAddToDesktop}
+              className="absolute left-1/2 -translate-x-1/2 bottom-[102px] z-30 h-[44px] px-[22px] rounded-full flex items-center gap-[9px] text-white font-semibold text-[15px] whitespace-nowrap cursor-pointer active:scale-[0.98] transition-transform"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(250, 92, 88, 0.92) 0%, rgba(250, 128, 120, 0.87) 55%, rgba(252, 162, 152, 0.80) 100%)',
+                boxShadow: '0 2px 10px rgba(249, 89, 89, 0.18)',
+              }}
+            >
+              <img
+                src={DESKTOP_APP_ICON}
+                alt="HGNICE"
+                draggable={false}
+                className="w-[27px] h-[27px] rounded-[6px] object-cover shrink-0 pointer-events-none select-none shadow-[0_1px_3px_rgba(0,0,0,0.16)]"
+              />
+              <span className="tracking-[0.01em] drop-shadow-[0_1px_1px_rgba(120,20,20,0.18)]">
+                Add to Desktop
+              </span>
+            </button>
+
             {/* Exact screenshot-extracted HGNICE bottom navigation bar */}
             <HgniceBottomNav
               active="home"
@@ -2673,6 +2831,7 @@ export function App() {
             onBalanceChange={updateBalance}
             onWinRecorded={handleWinRecorded}
             onBetPlaced={handleBetPlaced}
+            onBalanceSettled={handleBalanceSettled}
             onBack={() => setScreen('home')}
             onOpenDeposit={() => openDepositFrom('wingo')}
             onSupport={handleSupportClick}
@@ -2918,6 +3077,16 @@ export function App() {
           />
         )}
 
+        {/* DOWNLOAD PAGE (exact match to c42dc543.jpg with single-use HTML download lock) */}
+        {screen === 'download' && (
+          <DownloadPageView
+            lang={lang}
+            hasDownloadedApp={hasDownloadedApp}
+            onDownloadOnce={handleDownloadAppOnce}
+            onBack={() => setScreen('home')}
+          />
+        )}
+
         {/* PLATFORM NAME CHANGE ANNOUNCEMENT POPUP (3533bc9d.jpg) */}
         {announcementOpen && screen === 'home' && (
           <AnnouncementModal
@@ -2953,8 +3122,20 @@ export function App() {
             />
           )}
 
-        {/* Draggable original HGNICE support icon (hidden on Self Service & Forgot Password) */}
-        {screen !== 'support' && screen !== 'forgot' && (
+        {/* Paired right-edge Gift Promo + Support dock on Home (auto-tucks halfway while scrolling) */}
+        {screen === 'home' && (
+          <FloatingHomeDock
+            containerRef={frameRef}
+            scrollRef={homeScrollRef}
+            onGiftClick={() => {
+              setFirstDepModalOpen(true);
+            }}
+            onSupportClick={handleSupportClick}
+          />
+        )}
+
+        {/* Draggable original HGNICE support icon on other screens (hidden on Home, Self Service & Forgot Password) */}
+        {screen !== 'home' && screen !== 'support' && screen !== 'forgot' && (
           <SupportButton
             key={screen === 'login' ? 'support-login' : 'support-app'}
             containerRef={frameRef}

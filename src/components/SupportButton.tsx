@@ -95,13 +95,13 @@ export function SupportButton({
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
       style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined}
-      className={`absolute ${pos ? '' : initialClassName} ${sizeClassName} rounded-full p-0 flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing z-40 outline-none focus-visible:ring-2 focus-visible:ring-[#F95959]`}
+      className={`absolute ${pos ? '' : initialClassName} ${sizeClassName} rounded-full bg-white p-[6px] shadow-[0_3px_12px_rgba(30,41,59,0.10)] flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing z-40 outline-none focus-visible:ring-2 focus-visible:ring-[#F95959]`}
     >
       <img
         src={`${import.meta.env.BASE_URL}assets/hgnice-support-icon.png`}
         alt="Customer support"
         draggable={false}
-        className="w-full h-full object-contain block pointer-events-none select-none rounded-full drop-shadow-[0_4px_12px_rgba(249,89,89,0.28)]"
+        className="w-full h-full object-contain block pointer-events-none select-none rounded-full"
       />
     </button>
   );

@@ -39,6 +39,10 @@ export interface WithdrawRecord {
   status: WithdrawStatus;
   createdAt: string;
   remarks?: string;
+  scheduledResolveAt?: number;
+  scheduledOutcome?: 'completed' | 'rejected';
+  rejectReasonEn?: string;
+  rejectReasonBn?: string;
 }
 
 interface WithdrawViewProps {
@@ -899,12 +903,23 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                         </button>
                       </div>
                       {!isPending && (
-                        <div className="flex items-center justify-between">
-                          <span className="text-[#8A92A6]">
+                        <div className="flex items-start justify-between gap-3 pt-0.5">
+                          <span className="text-[#8A92A6] shrink-0">
                             {isBn ? 'মন্তব্য' : 'Remarks'}
                           </span>
-                          <span className="text-[#6C7589]">
-                            {item.remarks || ''}
+                          <span
+                            className={`text-right leading-snug ${
+                              item.status === 'rejected'
+                                ? 'text-[#E14A42] font-medium'
+                                : 'text-[#18B660] font-medium'
+                            }`}
+                          >
+                            {item.status === 'rejected'
+                              ? (isBn ? item.rejectReasonBn : item.rejectReasonEn) ||
+                                item.remarks ||
+                                (isBn ? 'ওয়ালেট তথ্য যাচাই ব্যর্থ হয়েছে' : 'Wallet verification failed')
+                              : item.remarks ||
+                                (isBn ? 'সফলভাবে পরিশোধিত' : 'Paid successfully')}
                           </span>
                         </div>
                       )}
@@ -1347,6 +1362,27 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                         <Copy size={13} className="shrink-0 text-[#9BA3B4]" />
                       </button>
                     </div>
+                    {!isPending && (
+                      <div className="flex items-start justify-between gap-3 pt-0.5">
+                        <span className="text-[#8A92A6] shrink-0">
+                          {isBn ? 'মন্তব্য' : 'Remarks'}
+                        </span>
+                        <span
+                          className={`text-right leading-snug ${
+                            item.status === 'rejected'
+                              ? 'text-[#E14A42] font-medium'
+                              : 'text-[#18B660] font-medium'
+                          }`}
+                        >
+                          {item.status === 'rejected'
+                            ? (isBn ? item.rejectReasonBn : item.rejectReasonEn) ||
+                              item.remarks ||
+                              (isBn ? 'ওয়ালেট তথ্য যাচাই ব্যর্থ হয়েছে' : 'Wallet verification failed')
+                            : item.remarks ||
+                              (isBn ? 'সফলভাবে পরিশোধিত' : 'Paid successfully')}
+                        </span>
+                      </div>
+                    )}
                     {isPending && (
                       <button
                         type="button"
