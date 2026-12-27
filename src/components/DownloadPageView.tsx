@@ -40,6 +40,10 @@ export const DownloadPageView: React.FC<DownloadPageViewProps> = ({
 }) => {
   const isBn = lang === 'bn';
   const [historyOpen, setHistoryOpen] = useState(false);
+  const isStandaloneHtml =
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as Record<string, unknown>).__HGNICE_IS_STANDALONE__);
+  const isDownloadLocked = hasDownloadedApp || isStandaloneHtml;
 
   return (
     <div className="relative w-full h-full bg-[#FFFFFF] flex flex-col overflow-hidden select-none">
@@ -70,27 +74,47 @@ export const DownloadPageView: React.FC<DownloadPageViewProps> = ({
           />
         </div>
 
-        {/* 3 exact pill buttons — always allow direct standalone HGNICE.html download */}
+        {/* 3 exact pill buttons — strict single-use HTML download lock */}
         <div className="mt-7 flex flex-col items-center gap-[18px] px-7">
-          {/* 1. Quick installation — yellow-gold pill */}
-          <button
-            type="button"
-            onClick={onDownloadOnce}
-            className="w-full h-[46px] rounded-full bg-gradient-to-r from-[#F9B916] to-[#F5AF19] text-white font-semibold text-[15.5px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(245,175,25,0.28)] active:scale-[0.98] transition-transform cursor-pointer"
-          >
-            <Zap size={17} strokeWidth={2.4} fill="white" className="text-white" />
-            <span>{isBn ? 'দ্রুত ইনস্টলেশন (HTML)' : 'Quick installation'}</span>
-          </button>
+          {!isDownloadLocked ? (
+            <>
+              {/* 1. Quick installation — yellow-gold pill */}
+              <button
+                type="button"
+                onClick={onDownloadOnce}
+                className="w-full h-[46px] rounded-full bg-gradient-to-r from-[#F9B916] to-[#F5AF19] text-white font-semibold text-[15.5px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(245,175,25,0.28)] active:scale-[0.98] transition-transform cursor-pointer"
+              >
+                <Zap size={17} strokeWidth={2.4} fill="white" className="text-white" />
+                <span>{isBn ? 'দ্রুত ইনস্টলেশন (HTML)' : 'Quick installation'}</span>
+              </button>
 
-          {/* 2. Complete Installation — coral-red pill */}
-          <button
-            type="button"
-            onClick={onDownloadOnce}
-            className="w-full h-[46px] rounded-full bg-gradient-to-r from-[#F95959] to-[#FB6868] text-white font-semibold text-[15.5px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(249,89,89,0.28)] active:scale-[0.98] transition-transform cursor-pointer"
-          >
-            <Download size={17} strokeWidth={2.4} />
-            <span>{isBn ? 'সম্পূর্ণ HTML ডাউনলোড' : 'Complete Installation'}</span>
-          </button>
+              {/* 2. Complete Installation — coral-red pill */}
+              <button
+                type="button"
+                onClick={onDownloadOnce}
+                className="w-full h-[46px] rounded-full bg-gradient-to-r from-[#F95959] to-[#FB6868] text-white font-semibold text-[15.5px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(249,89,89,0.28)] active:scale-[0.98] transition-transform cursor-pointer"
+              >
+                <Download size={17} strokeWidth={2.4} />
+                <span>{isBn ? 'সম্পূর্ণ HTML ডাউনলোড' : 'Complete Installation'}</span>
+              </button>
+            </>
+          ) : (
+            <div className="w-full rounded-[12px] bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-3.5 flex items-start gap-2.5 text-[#065F46]">
+              <CheckCircle2 size={20} className="text-[#10B981] shrink-0 mt-0.5" />
+              <div className="text-[12.5px] leading-snug">
+                <div className="font-semibold text-[#065F46]">
+                  {isBn
+                    ? 'একবার ডাউনলোড সম্পন্ন হয়েছে'
+                    : 'One-time download completed'}
+                </div>
+                <p className="mt-0.5 text-[#047857]">
+                  {isBn
+                    ? 'টেস্ট ডাউনলোড লিমিট শেষ হয়েছে। এখান থেকে আর দ্বিতীয়বার ডাউনলোড করা যাবে না।'
+                    : 'This preview allows only one HTML download. Repeat downloads are disabled.'}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* 3. Version history — sky-blue expandable pill */}
           <button
@@ -108,17 +132,6 @@ export const DownloadPageView: React.FC<DownloadPageViewProps> = ({
               }`}
             />
           </button>
-
-          {hasDownloadedApp && (
-            <div className="w-full rounded-[12px] bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5 flex items-center gap-2.5 text-[#065F46]">
-              <CheckCircle2 size={18} className="text-[#10B981] shrink-0" />
-              <p className="text-[12px] leading-snug">
-                {isBn
-                  ? 'HGNICE.html সরাসরি ডাউনলোড হয়েছে। প্রয়োজন হলে উপরের বাটন থেকে আবার ডাউনলোড করতে পারবেন।'
-                  : 'HGNICE.html downloaded directly. Tap either button above anytime to download again.'}
-              </p>
-            </div>
-          )}
 
           {historyOpen && (
             <div className="w-full rounded-[14px] border border-[#E5E7EB] bg-[#F8FAFC] p-3.5 flex flex-col gap-3">

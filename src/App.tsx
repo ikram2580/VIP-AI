@@ -52,6 +52,23 @@ import { SelfServiceView } from './components/SelfServiceView';
 import { ForgotPasswordView } from './components/ForgotPasswordView';
 import { FloatingHomeDock } from './components/FloatingHomeDock';
 import { DownloadPageView } from './components/DownloadPageView';
+import {
+  TransactionHistoryView,
+  type TransactionFilter,
+  type TransactionItem,
+} from './components/TransactionHistoryView';
+import {
+  ActivityAwardView,
+  ATTENDANCE_TIERS,
+  AttendanceView,
+  FirstGiftView,
+  RebateView,
+  SuperJackpotView,
+  type AttendanceRecord,
+  type AwardClaimRecord,
+  type MissionDef,
+  type RebateRecord,
+} from './components/ActivityBonusViews';
 
 const DESKTOP_APP_ICON = `${import.meta.env.BASE_URL}assets/home-float/desktop-app-icon.png`;
 
@@ -74,6 +91,12 @@ type Screen =
   | 'notification'
   | 'vip'
   | 'activity'
+  | 'activity-award'
+  | 'rebate'
+  | 'super-jackpot'
+  | 'first-gift'
+  | 'attendance'
+  | 'transactions'
   | 'support'
   | 'forgot'
   | 'download';
@@ -136,6 +159,142 @@ const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
 const DEVICE_ID_KEY = 'hgnice_device_id_v1';
 const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v1';
+const TRANSACTIONS_KEY = 'hgnice_transactions_v1';
+const BONUS_STATE_KEY = 'hgnice_bonus_state_v1';
+const ATTENDANCE_KEY = 'hgnice_attendance_v1';
+
+interface AttendanceState {
+  consecutiveDays: number;
+  lastClaimDate: string;
+  accumulatedBonus: number;
+  history: AttendanceRecord[];
+}
+
+function getYesterdayDateKey(): string {
+  const d = new Date(Date.now() - 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function loadAttendanceState(): AttendanceState {
+  const fallback: AttendanceState = {
+    consecutiveDays: 0,
+    lastClaimDate: '',
+    accumulatedBonus: 0,
+    history: [],
+  };
+  try {
+    const raw = localStorage.getItem(ATTENDANCE_KEY);
+    if (!raw) return fallback;
+    const p = JSON.parse(raw) as Partial<AttendanceState>;
+    const today = getTodayDateKey();
+    const yesterday = getYesterdayDateKey();
+    const last = typeof p.lastClaimDate === 'string' ? p.lastClaimDate : '';
+    const keepStreak = last === today || last === yesterday;
+    return {
+      consecutiveDays: keepStreak ? Number(p.consecutiveDays) || 0 : 0,
+      lastClaimDate: last,
+      accumulatedBonus: Number(p.accumulatedBonus) || 0,
+      history: Array.isArray(p.history) ? p.history : [],
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+interface BonusProgressState {
+  dailyDate: string;
+  dailyWagered: number;
+  weekKey: string;
+  weeklyWagered: number;
+  claimedMissionIds: string[];
+  claimRecords: AwardClaimRecord[];
+  unclaimedRebate: number;
+  unclaimedWagerBase: number;
+  todayRebateDate: string;
+  todayRebate: number;
+  totalRebate: number;
+  rebateHistory: RebateRecord[];
+}
+
+function getTodayDateKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function getCurrentWeekKey(): string {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 1);
+  const diffDays = Math.floor((now.getTime() - start.getTime()) / 86400000);
+  const weekNum = Math.ceil((diffDays + start.getDay() + 1) / 7);
+  return `${now.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+}
+
+function createEmptyBonusState(): BonusProgressState {
+  return {
+    dailyDate: getTodayDateKey(),
+    dailyWagered: 0,
+    weekKey: getCurrentWeekKey(),
+    weeklyWagered: 0,
+    claimedMissionIds: [],
+    claimRecords: [],
+    unclaimedRebate: 0,
+    unclaimedWagerBase: 0,
+    todayRebateDate: getTodayDateKey(),
+    todayRebate: 0,
+    totalRebate: 0,
+    rebateHistory: [],
+  };
+}
+
+function loadTransactions(): TransactionItem[] {
+  try {
+    const raw = localStorage.getItem(TRANSACTIONS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadBonusState(): BonusProgressState {
+  const fallback = createEmptyBonusState();
+  try {
+    const raw = localStorage.getItem(BONUS_STATE_KEY);
+    if (!raw) return fallback;
+    const p = JSON.parse(raw) as Partial<BonusProgressState>;
+    const today = getTodayDateKey();
+    const week = getCurrentWeekKey();
+    const sameDay = p.dailyDate === today;
+    const sameWeek = p.weekKey === week;
+    const claimedMissionIds = Array.isArray(p.claimedMissionIds)
+      ? p.claimedMissionIds.filter((id) => {
+          if (id.startsWith('daily-') && !sameDay) return false;
+          if (id.startsWith('weekly-') && !sameWeek) return false;
+          return true;
+        })
+      : [];
+    return {
+      dailyDate: today,
+      dailyWagered: sameDay ? Number(p.dailyWagered) || 0 : 0,
+      weekKey: week,
+      weeklyWagered: sameWeek ? Number(p.weeklyWagered) || 0 : 0,
+      claimedMissionIds,
+      claimRecords: Array.isArray(p.claimRecords) ? p.claimRecords : [],
+      unclaimedRebate: Number(p.unclaimedRebate) || 0,
+      unclaimedWagerBase: Number(p.unclaimedWagerBase) || 0,
+      todayRebateDate: today,
+      todayRebate: p.todayRebateDate === today ? Number(p.todayRebate) || 0 : 0,
+      totalRebate: Number(p.totalRebate) || 0,
+      rebateHistory: Array.isArray(p.rebateHistory) ? p.rebateHistory : [],
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 const DEFAULT_BALANCE = 16.92;
 const COUNTRY_CODES = ['+880', '+91', '+92', '+977', '+62', '+63', '+66'];
@@ -600,6 +759,87 @@ export function App() {
       return false;
     }
   });
+  const [transactions, setTransactions] = useState<TransactionItem[]>(loadTransactions);
+  const [txFilter, setTxFilter] = useState<TransactionFilter>('all');
+  const [txReturnScreen, setTxReturnScreen] = useState<Screen>('account');
+  const [bonusState, setBonusState] = useState<BonusProgressState>(loadBonusState);
+  const [attendanceState, setAttendanceState] = useState<AttendanceState>(loadAttendanceState);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
+  const handleClaimAttendance = () => {
+    const today = getTodayDateKey();
+    if (attendanceState.lastClaimDate === today) return;
+    const yesterday = getYesterdayDateKey();
+    const prevStreak =
+      attendanceState.lastClaimDate === yesterday ? attendanceState.consecutiveDays : 0;
+    const nextDay = prevStreak >= 7 ? 1 : prevStreak + 1;
+    const tier = ATTENDANCE_TIERS.find((t) => t.day === nextDay) || ATTENDANCE_TIERS[0];
+    const nextHistory: AttendanceRecord[] = [
+      {
+        id: `att-${Date.now()}`,
+        day: nextDay,
+        amount: tier.reward,
+        dateKey: today,
+        time: formatNowTimestamp(),
+      },
+      ...attendanceState.history,
+    ].slice(0, 60);
+    const nextState: AttendanceState = {
+      consecutiveDays: nextDay,
+      lastClaimDate: today,
+      accumulatedBonus: Number((attendanceState.accumulatedBonus + tier.reward).toFixed(2)),
+      history: nextHistory,
+    };
+    setAttendanceState(nextState);
+    try {
+      localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(nextState));
+    } catch {
+      // ignore storage error
+    }
+    updateBalance(Number((balance + tier.reward).toFixed(2)));
+    appendTransaction({
+      category: 'bonus',
+      titleEn: `Attendance bonus (Day ${nextDay})`,
+      titleBn: `অ্যাটেন্ডেন্স বোনাস (দিন ${nextDay})`,
+      detailEn: `Daily check-in Day ${nextDay}`,
+      detailBn: `ডেইলি চেক-ইন দিন ${nextDay}`,
+      amount: tier.reward,
+    });
+    showToast(
+      isBn
+        ? `অভিনন্দন! দিন ${nextDay}-এর অ্যাটেন্ডেন্স বোনাস ৳${tier.reward.toFixed(2)} যুক্ত হয়েছে!`
+        : `Claimed Day ${nextDay} attendance bonus: ৳${tier.reward.toFixed(2)}!`
+    );
+  };
+
+  const appendTransaction = (entry: Omit<TransactionItem, 'id' | 'time'>) => {
+    const record: TransactionItem = {
+      ...entry,
+      id: `tx-${Date.now()}-${Math.floor(Math.random() * 9999)}`,
+      time: formatNowTimestamp(),
+    };
+    setTransactions((prev) => {
+      const next = [record, ...prev].slice(0, 120);
+      try {
+        localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage error
+      }
+      return next;
+    });
+  };
+
+  const saveBonusState = (updater: (prev: BonusProgressState) => BonusProgressState) => {
+    setBonusState((prev) => {
+      const next = updater(prev);
+      try {
+        localStorage.setItem(BONUS_STATE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage error
+      }
+      return next;
+    });
+  };
 
   // Register invite code (optional URL prefill) & live user registry trigger
   const [regInvite, setRegInvite] = useState(() => {
@@ -823,6 +1063,14 @@ export function App() {
         (balance + target.amount + awardedBonus).toFixed(2)
       );
       updateBalance(nextBalance);
+      appendTransaction({
+        category: 'deposit',
+        titleEn: `${target.channel} Deposit`,
+        titleBn: `${target.channel} ডিপোজিট`,
+        detailEn: awardedBonus > 0 ? `Deposit + bonus ৳${awardedBonus.toFixed(2)}` : `${target.channel} deposit`,
+        detailBn: awardedBonus > 0 ? `ডিপোজিট + বোনাস ৳${awardedBonus.toFixed(2)}` : `${target.channel} ডিপোজিট`,
+        amount: target.amount + awardedBonus,
+      });
       setUsersVersion((v) => v + 1);
     }
     setCashierTarget(null);
@@ -900,6 +1148,10 @@ export function App() {
   };
 
   const handleDownloadAppOnce = () => {
+    const isStandaloneHtml =
+      typeof window !== 'undefined' &&
+      Boolean((window as unknown as Record<string, unknown>).__HGNICE_IS_STANDALONE__);
+    if (hasDownloadedApp || isStandaloneHtml) return;
     setHasDownloadedApp(true);
     try {
       localStorage.setItem(DOWNLOADED_APP_KEY, '1');
@@ -954,6 +1206,14 @@ export function App() {
     const nextClaimed = Array.from(new Set([code, ...claimedCodes]));
     setGiftHistory(nextHistory);
     setClaimedCodes(nextClaimed);
+    appendTransaction({
+      category: 'gift',
+      titleEn: 'Gift redemption',
+      titleBn: 'গিফট রিডেম্পশন',
+      detailEn: `Code: ${code}`,
+      detailBn: `কোড: ${code}`,
+      amount,
+    });
     try {
       localStorage.setItem(GIFTS_KEY, JSON.stringify(nextHistory));
       localStorage.setItem(GIFT_CODES_KEY, JSON.stringify(nextClaimed));
@@ -975,6 +1235,14 @@ export function App() {
       amount,
     };
     setLatestUserWin(winItem);
+    appendTransaction({
+      category: 'game_in',
+      titleEn: 'Game moved out',
+      titleBn: 'গেম থেকে প্রাপ্ত',
+      detailEn: 'Win Go prize',
+      detailBn: 'উইন গো পুরস্কার',
+      amount,
+    });
     try {
       const raw = localStorage.getItem(RECENT_WINS_KEY);
       const prev = raw ? (JSON.parse(raw) as UserWinItem[]) : [];
@@ -1101,11 +1369,29 @@ export function App() {
       }
     }
 
+    for (const rec of bonusState.claimRecords) {
+      const amt = Number(rec.reward) || 0;
+      totalSum += amt;
+      if ((rec.time || '').startsWith(todayPrefix)) todaySum += amt;
+    }
+
+    for (const rec of attendanceState.history) {
+      const amt = Number(rec.amount) || 0;
+      totalSum += amt;
+      if (rec.dateKey === todayPrefix) todaySum += amt;
+    }
+
+    totalSum += Number(bonusState.totalRebate) || 0;
+    todaySum +=
+      bonusState.todayRebateDate === todayPrefix
+        ? Number(bonusState.todayRebate) || 0
+        : 0;
+
     return {
       activityTodayBonus: Number(todaySum.toFixed(2)),
       activityTotalBonus: Number(totalSum.toFixed(2)),
     };
-  }, [giftHistory, activeProfile.vipHistory]);
+  }, [giftHistory, activeProfile.vipHistory, bonusState.claimRecords, attendanceState.history, bonusState.totalRebate, bonusState.todayRebate, bonusState.todayRebateDate]);
 
   const maybeShowBonusPopup = (uid: string) => {
     if (!isFirstDepositPopupDismissedToday(uid)) {
@@ -1139,6 +1425,14 @@ export function App() {
     };
     setActiveProfile(updatedProfile);
     saveActiveProfileToUsers(updatedProfile);
+    appendTransaction({
+      category: 'bonus',
+      titleEn: 'First deposit bonus',
+      titleBn: 'প্রথম ডিপোজিট বোনাস',
+      detailEn: `Tier ৳${tier.deposit}`,
+      detailBn: `টিয়ার ৳${tier.deposit}`,
+      amount: tier.bonus,
+    });
     showToast(
       isBn
         ? `অভিনন্দন! ৳${tier.bonus.toFixed(2)} বোনাস যোগ হয়েছে`
@@ -1332,29 +1626,32 @@ export function App() {
       },
     ]);
 
+    const nowTs = formatNowTimestamp();
     try {
-      localStorage.removeItem(SESSION_KEY);
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({ countryCode: payload.countryCode, phone: cleaned })
+      );
+      localStorage.setItem(LAST_LOGIN_KEY, nowTs);
     } catch {
       // ignore storage error
     }
 
+    // Fresh user enters directly into Home with zero toast and zero popups
     setUsersVersion((v) => v + 1);
     setActiveProfile(newProfile);
     setClaimedBonusTiers([]);
     updateBalance(0);
+    setLastLogin(nowTs);
     setAnnouncementOpen(false);
     setFirstDepModalOpen(false);
+    setToast(null);
     // Keep Login fields empty unless the user explicitly checks Remember password on Login
     setPhone('');
     setPassword('');
     setRemember(false);
     setRegInvite('');
-    setScreen('login');
-    showToast(
-      isBn
-        ? 'রেজিস্ট্রেশন সফল হয়েছে! এখন লগইন করুন'
-        : 'Account created! Please log in'
-    );
+    setScreen('home');
     return true;
   };
 
@@ -1517,6 +1814,36 @@ export function App() {
     const earnedExp = Math.max(0, Math.floor(wagerAmount));
     let leveledUpTo: number | null = null;
 
+    // Record real betting transaction + mission progress + real-time rebate accrual
+    appendTransaction({
+      category: 'game_out',
+      titleEn: 'Game moved in',
+      titleBn: 'গেমে প্রবেশ',
+      detailEn: 'Win Go bet',
+      detailBn: 'উইন গো বেট',
+      amount: -wagerAmount,
+    });
+    const rebateRatePct = Math.max(
+      0.2,
+      getVipTier(activeProfile.vipLevel).rebateRatePct || 0.2
+    );
+    const accruedRebate = Number(((wagerAmount * rebateRatePct) / 100).toFixed(4));
+    saveBonusState((prev) => {
+      const today = getTodayDateKey();
+      const week = getCurrentWeekKey();
+      return {
+        ...prev,
+        dailyDate: today,
+        dailyWagered:
+          (prev.dailyDate === today ? prev.dailyWagered : 0) + wagerAmount,
+        weekKey: week,
+        weeklyWagered:
+          (prev.weekKey === week ? prev.weeklyWagered : 0) + wagerAmount,
+        unclaimedRebate: Number((prev.unclaimedRebate + accruedRebate).toFixed(4)),
+        unclaimedWagerBase: Number((prev.unclaimedWagerBase + wagerAmount).toFixed(2)),
+      };
+    });
+
     setActiveProfile((prev) => {
       const nextExp = prev.vipExp + earnedExp;
       const computedLevel = computeVipLevelFromExp(nextExp);
@@ -1562,6 +1889,88 @@ export function App() {
     }
   };
 
+  const handleClaimMission = (mission: MissionDef) => {
+    const progress =
+      mission.period === 'daily'
+        ? bonusState.dailyWagered
+        : bonusState.weeklyWagered;
+    if (progress < mission.target) return;
+    if (bonusState.claimedMissionIds.includes(mission.id)) return;
+
+    updateBalance(Number((balance + mission.reward).toFixed(2)));
+    const rec: AwardClaimRecord = {
+      id: `aw-${Date.now()}`,
+      missionId: mission.id,
+      titleEn: `${mission.titleEn} (${mission.target})`,
+      titleBn: `${mission.titleBn} (${mission.target})`,
+      reward: mission.reward,
+      time: formatNowTimestamp(),
+    };
+    saveBonusState((prev) => ({
+      ...prev,
+      claimedMissionIds: [...prev.claimedMissionIds, mission.id],
+      claimRecords: [rec, ...prev.claimRecords].slice(0, 60),
+    }));
+    appendTransaction({
+      category: 'bonus',
+      titleEn: 'Activity Award',
+      titleBn: 'অ্যাক্টিভিটি অ্যাওয়ার্ড',
+      detailEn: rec.titleEn,
+      detailBn: rec.titleBn,
+      amount: mission.reward,
+    });
+    showToast(
+      isBn
+        ? `অভিনন্দন! ৳${mission.reward.toFixed(2)} মিশন বোনাস যুক্ত হয়েছে`
+        : `Claimed ৳${mission.reward.toFixed(2)} mission award!`
+    );
+  };
+
+  const handleClaimRebate = () => {
+    const claimable = Number(bonusState.unclaimedRebate.toFixed(2));
+    if (claimable < 0.01) return;
+    const ratePct = Math.max(
+      0.2,
+      getVipTier(activeProfile.vipLevel).rebateRatePct || 0.2
+    );
+    const betBase = bonusState.unclaimedWagerBase;
+    const today = getTodayDateKey();
+
+    updateBalance(Number((balance + claimable).toFixed(2)));
+    const rec: RebateRecord = {
+      id: `rb-${Date.now()}`,
+      category: 'Lottery',
+      betAmount: betBase,
+      ratePct,
+      rebateAmount: claimable,
+      time: formatNowTimestamp(),
+    };
+    saveBonusState((prev) => ({
+      ...prev,
+      unclaimedRebate: 0,
+      unclaimedWagerBase: 0,
+      todayRebateDate: today,
+      todayRebate: Number(
+        ((prev.todayRebateDate === today ? prev.todayRebate : 0) + claimable).toFixed(2)
+      ),
+      totalRebate: Number((prev.totalRebate + claimable).toFixed(2)),
+      rebateHistory: [rec, ...prev.rebateHistory].slice(0, 60),
+    }));
+    appendTransaction({
+      category: 'rebate',
+      titleEn: 'One-Click rebate',
+      titleBn: 'ওয়ান-ক্লিক রিবেট',
+      detailEn: 'One-Click rebate',
+      detailBn: 'ওয়ান-ক্লিক রিবেট',
+      amount: claimable,
+    });
+    showToast(
+      isBn
+        ? `৳${claimable.toFixed(2)} রিবেট ব্যালেন্সে যুক্ত হয়েছে!`
+        : `Claimed ৳${claimable.toFixed(2)} rebate!`
+    );
+  };
+
   // Waive leftover deposit turnover immediately if all bets settled and user balance dropped below ৳1
   const handleBalanceSettled = (finalBalance: number, hasPendingBets: boolean) => {
     if (hasPendingBets || finalBalance >= 1) return;
@@ -1597,6 +2006,14 @@ export function App() {
     };
     setActiveProfile(nextProfile);
     saveActiveProfileToUsers(nextProfile);
+    appendTransaction({
+      category: 'vip',
+      titleEn: `VIP${tier.level} Level up reward`,
+      titleBn: `VIP${tier.level} লেভেল আপ পুরস্কার`,
+      detailEn: `VIP${tier.level} reward`,
+      detailBn: `VIP${tier.level} পুরস্কার`,
+      amount: totalReward,
+    });
     showToast(
       isBn
         ? `VIP${tier.level} লেভেল আপ বোনাস ৳${totalReward.toFixed(2)} যুক্ত হয়েছে!`
@@ -1633,6 +2050,14 @@ export function App() {
     };
     setActiveProfile(nextProfile);
     saveActiveProfileToUsers(nextProfile);
+    appendTransaction({
+      category: 'vip',
+      titleEn: `VIP${tier.level} Monthly reward`,
+      titleBn: `VIP${tier.level} মাসিক স্যালারি`,
+      detailEn: `Monthly salary`,
+      detailBn: `মাসিক স্যালারি`,
+      amount: totalReward,
+    });
     showToast(
       isBn
         ? `VIP${tier.level} মাসিক স্যালারি ৳${totalReward.toFixed(2)} যুক্ত হয়েছে!`
@@ -1782,6 +2207,14 @@ export function App() {
 
       if (refundTotal > 0) {
         updateBalance(Number((balanceRef.current + refundTotal).toFixed(2)));
+        appendTransaction({
+          category: 'withdraw',
+          titleEn: 'Withdraw refunded',
+          titleBn: 'উইথড্র রিফান্ড',
+          detailEn: 'Rejected order refund',
+          detailBn: 'বাতিল উইথড্র ফেরত',
+          amount: refundTotal,
+        });
       }
       if (toasts.length > 0) {
         showToast(toasts[0]);
@@ -1810,6 +2243,14 @@ export function App() {
     };
     const nextList = [record, ...withdrawals].slice(0, 40);
     setWithdrawals(nextList);
+    appendTransaction({
+      category: 'withdraw',
+      titleEn: 'Withdraw request',
+      titleBn: 'উইথড্র রিকোয়েস্ট',
+      detailEn: `${method.channel} (${maskAccountNumber(method.account)})`,
+      detailBn: `${method.channel} (${maskAccountNumber(method.account)})`,
+      amount: -amount,
+    });
     try {
       localStorage.setItem(WITHDRAWALS_KEY, JSON.stringify(nextList));
     } catch {
@@ -2725,6 +3166,18 @@ export function App() {
                   className="absolute left-[3.24%] top-[34.20%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
                 />
 
+                {/* Transaction card -> opens Transaction history screen directly */}
+                <button
+                  type="button"
+                  aria-label="Transaction history"
+                  onClick={() => {
+                    setTxFilter('all');
+                    setTxReturnScreen('account');
+                    setScreen('transactions');
+                  }}
+                  className="absolute left-[51.25%] top-[34.20%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
+                />
+
                 {/* Deposit History card -> opens Deposit page */}
                 <button
                   type="button"
@@ -2799,11 +3252,11 @@ export function App() {
                   className="absolute left-[3.24%] top-[84.50%] w-[30.0%] h-[7.0%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
                 />
 
-                {/* Log out button hitbox */}
+                {/* Log out button hitbox -> opens confirmation modal matching 972b80e9.jpg */}
                 <button
                   type="button"
                   aria-label="Log out"
-                  onClick={handleLogout}
+                  onClick={() => setLogoutConfirmOpen(true)}
                   className="absolute left-[3.24%] top-[95.50%] w-[93.43%] h-[2.93%] rounded-full bg-transparent cursor-pointer active:bg-[#F95959]/10"
                 />
               </div>
@@ -3038,11 +3491,102 @@ export function App() {
             lang={lang}
             todayBonus={activityTodayBonus}
             totalBonus={activityTotalBonus}
+            onOpenAward={() => setScreen('activity-award')}
+            onOpenRebate={() => setScreen('rebate')}
+            onOpenJackpot={() => setScreen('super-jackpot')}
+            onOpenFirstGift={() => setScreen('first-gift')}
+            onOpenAttendance={() => setScreen('attendance')}
+            onOpenBonusDetails={() => {
+              setTxFilter('bonus');
+              setTxReturnScreen('activity');
+              setScreen('transactions');
+            }}
             onOpenGifts={() => setScreen('gifts')}
-            onOpenVip={() => setScreen('vip')}
             onOpenDeposit={() => openDepositFrom('activity')}
             onBottomNav={(t) => handleBottomNav(t, 'activity')}
             onToast={showToast}
+          />
+        )}
+
+        {/* TRANSACTION HISTORY PAGE (exact match to 7daac494.jpg / dfea36bf.jpg) */}
+        {screen === 'transactions' && (
+          <TransactionHistoryView
+            lang={lang}
+            transactions={transactions}
+            initialFilter={txFilter}
+            onBack={() => setScreen(txReturnScreen)}
+          />
+        )}
+
+        {/* ACTIVITY AWARD (Daily mission / Weekly tasks) */}
+        {screen === 'activity-award' && (
+          <ActivityAwardView
+            lang={lang}
+            dailyWagered={bonusState.dailyWagered}
+            weeklyWagered={bonusState.weeklyWagered}
+            claimedMissionIds={bonusState.claimedMissionIds}
+            claimRecords={bonusState.claimRecords}
+            onClaimMission={handleClaimMission}
+            onGoBet={() => {
+              setWingoInitialTab('game');
+              setScreen('wingo');
+            }}
+            onBack={() => setScreen('activity')}
+          />
+        )}
+
+        {/* BETTING REBATE PAGE */}
+        {screen === 'rebate' && (
+          <RebateView
+            lang={lang}
+            vipLevel={activeProfile.vipLevel}
+            rebateRatePct={Math.max(
+              0.2,
+              getVipTier(activeProfile.vipLevel).rebateRatePct || 0.2
+            )}
+            unclaimedRebate={bonusState.unclaimedRebate}
+            todayRebate={
+              bonusState.todayRebateDate === getTodayDateKey()
+                ? bonusState.todayRebate
+                : 0
+            }
+            totalRebate={bonusState.totalRebate}
+            rebateHistory={bonusState.rebateHistory}
+            onClaimRebate={handleClaimRebate}
+            onBack={() => setScreen('activity')}
+          />
+        )}
+
+        {/* SUPER JACKPOT PAGE */}
+        {screen === 'super-jackpot' && (
+          <SuperJackpotView
+            lang={lang}
+            onGoBet={() => {
+              setWingoInitialTab('game');
+              setScreen('wingo');
+            }}
+            onBack={() => setScreen('activity')}
+          />
+        )}
+
+        {/* FIRST GIFT / ACTIVITY DETAILS PAGE */}
+        {screen === 'first-gift' && (
+          <FirstGiftView
+            lang={lang}
+            onBack={() => setScreen('activity')}
+          />
+        )}
+
+        {/* ATTENDANCE BONUS PAGE (64731113.jpg) */}
+        {screen === 'attendance' && (
+          <AttendanceView
+            lang={lang}
+            consecutiveDays={attendanceState.consecutiveDays}
+            accumulatedBonus={attendanceState.accumulatedBonus}
+            claimedToday={attendanceState.lastClaimDate === getTodayDateKey()}
+            history={attendanceState.history}
+            onClaimToday={handleClaimAttendance}
+            onBack={() => setScreen('activity')}
           />
         )}
 
@@ -3085,6 +3629,59 @@ export function App() {
             onDownloadOnce={handleDownloadAppOnce}
             onBack={() => setScreen('home')}
           />
+        )}
+
+        {/* LOGOUT CONFIRMATION MODAL (exact match to 972b80e9.jpg) */}
+        {logoutConfirmOpen && (
+          <div
+            className="fixed md:absolute inset-0 z-50 bg-black/50 flex items-center justify-center px-6"
+            onClick={() => setLogoutConfirmOpen(false)}
+          >
+            <div
+              className="w-full max-w-[330px] bg-white rounded-[16px] px-6 pt-7 pb-6 text-center shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                className="mx-auto w-[72px] h-[72px] rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(249,89,89,0.28)]"
+                style={{
+                  background:
+                    'linear-gradient(180deg, #FF5E5E 0%, #FB7D70 100%)',
+                }}
+              >
+                <span className="text-white text-[42px] font-bold leading-none select-none">
+                  !
+                </span>
+              </div>
+
+              <h2 className="mt-5 text-[19px] font-bold text-[#1E2637]">
+                {isBn ? 'আপনি কি লগ আউট করতে চান?' : 'Do you want to log out?'}
+              </h2>
+
+              <div className="mt-7 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogoutConfirmOpen(false);
+                    handleLogout();
+                  }}
+                  className="w-full h-[44px] rounded-full text-white text-[15.5px] font-medium shadow-[0_4px_12px_rgba(249,89,89,0.25)] cursor-pointer active:scale-[0.98] transition-transform"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, #F95959 0%, #FB7D70 55%, #FF9688 100%)',
+                  }}
+                >
+                  {isBn ? 'নিশ্চিত করুন' : 'Confirm'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLogoutConfirmOpen(false)}
+                  className="w-full h-[44px] rounded-full border border-[#F95959]/65 bg-white text-[#F95959] text-[15.5px] font-medium cursor-pointer active:bg-[#FFF5F5]"
+                >
+                  {isBn ? 'বাতিল করুন' : 'Cancel'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* PLATFORM NAME CHANGE ANNOUNCEMENT POPUP (3533bc9d.jpg) */}

@@ -109,7 +109,7 @@ export const DepositView: React.FC<DepositViewProps> = ({
   onBack,
   onToast,
 }) => {
-  const isBn = true;
+  const isBn = lang === 'bn';
   const historyRef = useRef<HTMLDivElement>(null);
 
   const [method, setMethod] = useState<PayMethodId>('nagad');

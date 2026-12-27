@@ -181,6 +181,61 @@ export const WinGoEnergyBoost: React.FC<WinGoEnergyBoostProps> = ({
   const [rankDeltas, setRankDeltas] = useState<number[]>(() =>
     Array.from({ length: 10 }, () => 0)
   );
+  const btnRef = React.useRef<HTMLButtonElement | null>(null);
+  const dragStateRef = React.useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origRight: number;
+    origBottom: number;
+    moved: boolean;
+  } | null>(null);
+  const [btnPos, setBtnPos] = useState<{ right: number; bottom: number }>({
+    right: 9,
+    bottom: 162,
+  });
+
+  const handleBtnPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origRight: btnPos.right,
+      origBottom: btnPos.bottom,
+      moved: false,
+    };
+  };
+
+  const handleBtnPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const st = dragStateRef.current;
+    if (!st || st.pointerId !== e.pointerId) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (Math.hypot(dx, dy) > 5) st.moved = true;
+    if (!st.moved) return;
+    const parent = btnRef.current?.offsetParent as HTMLElement | null;
+    const maxW = parent ? parent.clientWidth - 60 : 340;
+    const maxH = parent ? parent.clientHeight - 108 : 620;
+    const nextRight = Math.max(4, Math.min(maxW, st.origRight - dx));
+    const nextBottom = Math.max(12, Math.min(maxH, st.origBottom - dy));
+    setBtnPos({ right: nextRight, bottom: nextBottom });
+  };
+
+  const handleBtnPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const st = dragStateRef.current;
+    if (!st || st.pointerId !== e.pointerId) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore release errors
+    }
+    const wasDrag = st.moved;
+    dragStateRef.current = null;
+    if (!wasDrag) {
+      handleOpen();
+    }
+  };
 
   const stepAmount = STEP_OPTIONS[stepIdx];
 
@@ -481,12 +536,21 @@ export const WinGoEnergyBoost: React.FC<WinGoEnergyBoostProps> = ({
 
   return (
     <>
-      {/* Floating circular glowing golden Energy Boost button right above Support icon (matching dc9ff063.jpg) */}
+      {/* Floating circular glowing golden Energy Boost button (smoothly draggable X/Y inside Win Go) */}
       <button
+        ref={btnRef}
         type="button"
         aria-label="Energy Boost"
-        onClick={handleOpen}
-        className="absolute right-[9px] bottom-[calc(13%+68px)] z-30 w-[56px] h-[56px] rounded-full p-0 flex items-center justify-center active:scale-95 transition-transform cursor-pointer outline-none"
+        onPointerDown={handleBtnPointerDown}
+        onPointerMove={handleBtnPointerMove}
+        onPointerUp={handleBtnPointerUp}
+        onPointerCancel={handleBtnPointerUp}
+        style={{
+          right: `${btnPos.right}px`,
+          bottom: `${btnPos.bottom}px`,
+          touchAction: 'none',
+        }}
+        className="absolute z-30 w-[56px] h-[56px] rounded-full p-0 flex items-center justify-center active:scale-95 transition-transform cursor-grab active:cursor-grabbing outline-none select-none"
       >
         <div className="relative w-full h-full rounded-full bg-white/95 p-[3px] shadow-[0_4px_14px_rgba(249,89,89,0.34)]">
           <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#F9A4A2] to-[#F38180] flex items-center justify-center overflow-hidden">

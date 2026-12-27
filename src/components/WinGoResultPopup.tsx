@@ -257,7 +257,7 @@ export const WinGoResultPopup: React.FC<WinGoResultPopupProps> = ({
                 <span className="text-[clamp(11.5px,3.3vw,13px)] font-semibold text-[#F95A56] leading-tight">
                   {isBn ? 'বোনাস' : 'Bonus'}
                 </span>
-                <span className="mt-0.5 text-[clamp(22px,6.3vw,26px)] font-bold text-[#F95252] leading-none tabular-nums tracking-tight">
+                <span className="mt-0.5 text-[clamp(18px,5.1vw,21px)] font-bold text-[#F95252] leading-none tabular-nums tracking-tight">
                   ৳
                   {data.bonus.toLocaleString('en-US', {
                     minimumFractionDigits: 2,

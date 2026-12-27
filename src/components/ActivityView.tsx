@@ -53,8 +53,13 @@ interface ActivityViewProps {
   lang: Lang;
   todayBonus: number;
   totalBonus: number;
+  onOpenAward: () => void;
+  onOpenRebate: () => void;
+  onOpenJackpot: () => void;
+  onOpenFirstGift: () => void;
+  onOpenAttendance: () => void;
+  onOpenBonusDetails: () => void;
   onOpenGifts: () => void;
-  onOpenVip: () => void;
   onOpenDeposit: () => void;
   onBottomNav: (tab: NavTabId) => void;
   onToast: (msg: string) => void;
@@ -64,8 +69,13 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
   lang,
   todayBonus,
   totalBonus,
+  onOpenAward,
+  onOpenRebate,
+  onOpenJackpot,
+  onOpenFirstGift,
+  onOpenAttendance,
+  onOpenBonusDetails,
   onOpenGifts,
-  onOpenVip,
   onOpenDeposit,
   onBottomNav,
   onToast,
@@ -77,34 +87,31 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
       id: 'award',
       icon: ICO_AWARD,
       label: isBn ? 'অ্যাক্টিভিটি অ্যাওয়ার্ড' : 'Activity Award',
-      onClick: onOpenVip,
+      onClick: onOpenAward,
     },
     {
       id: 'rebate',
       icon: ICO_REBATE,
       label: isBn ? 'বেটিং রিবেট' : 'Betting rebate',
-      onClick: onOpenVip,
+      onClick: onOpenRebate,
     },
     {
       id: 'jackpot',
       icon: ICO_JACKPOT,
       label: isBn ? 'সুপার জ্যাকপট' : 'Super Jackpot',
-      onClick: () =>
-        onToast(
-          isBn ? 'সুপার জ্যাকপট ইভেন্ট শীঘ্রই আসছে!' : 'Super Jackpot event coming soon!'
-        ),
+      onClick: onOpenJackpot,
     },
     {
       id: 'firstgift',
       icon: ICO_FIRSTGIFT,
       label: isBn ? 'ফার্স্ট গিফট' : 'First gift',
-      onClick: onOpenDeposit,
+      onClick: onOpenFirstGift,
     },
   ];
 
   return (
     <div className="relative w-full h-full flex flex-col bg-[#F7F8FF] select-none overflow-hidden">
-      {/* Top Coral Brand Header matching c1b3b468.jpg */}
+      {/* Top Coral Brand Header matching f4bbe81b.jpg */}
       <header
         className="shrink-0 text-white px-4 pt-3 pb-4 text-center"
         style={{
@@ -141,7 +148,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
 
         <button
           type="button"
-          onClick={onOpenVip}
+          onClick={onOpenBonusDetails}
           className="mt-4 px-8 h-[36px] rounded-full bg-white text-[#F95959] text-[14.5px] font-medium shadow-[0_2px_10px_rgba(0,0,0,0.08)] cursor-pointer active:opacity-90"
         >
           {isBn ? 'বোনাসের বিস্তারিত' : 'Bonus details'}
@@ -201,13 +208,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({
 
           <button
             type="button"
-            onClick={() =>
-              onToast(
-                isBn
-                  ? 'ডেইলি চেক-ইন বোনাস পেতে নিয়মিত লগইন করুন!'
-                  : 'Sign in consecutively to unlock higher attendance rewards!'
-              )
-            }
+            onClick={onOpenAttendance}
             className="bg-white rounded-[10px] overflow-hidden text-left shadow-[0_2px_8px_rgba(30,38,55,0.04)] cursor-pointer active:scale-[0.99] transition-transform flex flex-col"
           >
             <img
