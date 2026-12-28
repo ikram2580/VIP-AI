@@ -149,18 +149,18 @@ interface ActiveProfile {
 const USERS_KEY = 'hgnice_users_v2';
 const SESSION_KEY = 'hgnice_session_v3';
 const REMEMBER_KEY = 'hgnice_remember_v1';
-const BALANCE_KEY = 'hgnice_balance_v1';
-const DEPOSITS_KEY = 'hgnice_deposits_v3';
+const BALANCE_KEY = 'hgnice_balance_v2';
+const DEPOSITS_KEY = 'hgnice_deposits_v4';
 const WITHDRAW_METHODS_KEY = 'hgnice_withdraw_methods_v1';
-const WITHDRAWALS_KEY = 'hgnice_withdrawals_v1';
+const WITHDRAWALS_KEY = 'hgnice_withdrawals_v2';
 const FIRST_DEP_DISMISS_KEY = 'hgnice_first_dep_dismiss_v1';
 const LANG_KEY = 'hgnice_lang_v1';
 const GIFTS_KEY = 'hgnice_gifts_v1';
 const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
 const DEVICE_ID_KEY = 'hgnice_device_id_v1';
-const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v3';
-const TRANSACTIONS_KEY = 'hgnice_transactions_v1';
+const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v7';
+const TRANSACTIONS_KEY = 'hgnice_transactions_v2';
 const BONUS_STATE_KEY = 'hgnice_bonus_state_v1';
 const ATTENDANCE_KEY = 'hgnice_attendance_v1';
 
@@ -297,7 +297,7 @@ function loadBonusState(): BonusProgressState {
   }
 }
 
-const DEFAULT_BALANCE = 16.92;
+const DEFAULT_BALANCE = 0;
 const COUNTRY_CODES = ['+880', '+91', '+92', '+977', '+62', '+63', '+66'];
 
 function getOrCreateDeviceId(): string {
@@ -752,6 +752,7 @@ export function App() {
   const [withdrawInitialView, setWithdrawInitialView] =
     useState<WithdrawSubView>('main');
   const [wingoInitialTab, setWingoInitialTab] = useState<'game' | 'my'>('game');
+  const [activeWinGoMode, setActiveWinGoMode] = useState<'30s' | '1m' | '3m' | '5m'>('30s');
 
   // Shared persisted user preferences, wallet, gifts, and live win feed
   const [lang, setLang] = useState<Lang>(loadLang);
@@ -873,9 +874,9 @@ export function App() {
     try {
       const p = new URLSearchParams(window.location.search).get('invite') || '';
       const clean = p.replace(/\D/g, '').slice(0, 16);
-      return clean || '48392017';
+      return clean || '56485663496';
     } catch {
-      return '48392017';
+      return '56485663496';
     }
   });
   const [usersVersion, setUsersVersion] = useState(0);
@@ -1097,10 +1098,11 @@ export function App() {
       timers.push(id);
     };
 
-    scheduleIdle(() => preloadBatch(priorityBatch), 180);
-    secondaryBatches.forEach((batch, idx) => {
-      scheduleIdle(() => preloadBatch(batch), 650 + idx * 420);
-    });
+    scheduleIdle(() => preloadBatch(priorityBatch), 300);
+    // Keep only the first secondary batch (account/deposit essentials) to avoid choking mobile CPU/RAM
+    if (secondaryBatches[0]) {
+      scheduleIdle(() => preloadBatch(secondaryBatches[0]), 1800);
+    }
 
     return () => {
       cancelled = true;
@@ -3568,6 +3570,7 @@ export function App() {
             onOpenDeposit={() => openDepositFrom('wingo')}
             onSupport={handleSupportClick}
             onToast={showToast}
+            onModeChange={setActiveWinGoMode}
           />
         )}
 
@@ -4026,6 +4029,7 @@ export function App() {
           dockElement={dockEl}
           lang={lang}
           activeScreen={screen}
+          activeMarketMode={activeWinGoMode}
           hasBottomNav={
             screen === 'home' ||
             screen === 'account' ||

@@ -17,10 +17,11 @@ import {
 } from 'lucide-react';
 import { WinGoResultPopup, WinGoResultData } from './WinGoResultPopup';
 import { WinGoEnergyBoost } from './WinGoEnergyBoost';
+import { fetchWinGoHistoryForMode } from '../lib/wingoSignalEngine';
 
 export type Lang = 'en' | 'bn';
 
-type GameMode = '30s' | '1m' | '3m' | '5m';
+export type GameMode = '30s' | '1m' | '3m' | '5m';
 type WinGoTab = 'game' | 'chart' | 'strategy' | 'my';
 type BetSelect =
   | 'Green'
@@ -73,6 +74,7 @@ interface WinGoViewProps {
   onOpenDeposit: () => void;
   onSupport: () => void;
   onToast: (msg: string) => void;
+  onModeChange?: (mode: GameMode) => void;
 }
 
 const BETS_KEY = 'hgnice_wingo_bets_v3';
@@ -438,9 +440,13 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   onOpenDeposit,
   onSupport,
   onToast,
+  onModeChange,
 }) => {
   const isBn = lang === 'bn';
   const [mode, setMode] = useState<GameMode>('30s');
+  useEffect(() => {
+    onModeChange?.(mode);
+  }, [mode, onModeChange]);
   const [tab, setTab] = useState<WinGoTab>(initialTab);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [multiplier, setMultiplier] = useState(1);
@@ -558,10 +564,47 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   }, []);
 
   const round = useMemo(() => getRoundInfo(mode, nowMs), [mode, nowMs]);
-  const history = useMemo(
-    () => buildRecentHistory(mode, nowMs, 100),
-    [mode, round.period] // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const [liveHistoryByMode, setLiveHistoryByMode] = useState<
+    Partial<Record<GameMode, RoundResult[]>>
+  >({});
+  const [loadingLiveHistory, setLoadingLiveHistory] = useState(false);
+  const liveHistoryRef = useRef<Partial<Record<GameMode, RoundResult[]>>>({});
+
+  useEffect(() => {
+    let alive = true;
+    const syncHistory = async (showSpin = false) => {
+      if (showSpin) setLoadingLiveHistory(true);
+      try {
+        const list = await fetchWinGoHistoryForMode(mode);
+        if (!alive || list.length === 0) return;
+        const mapped: RoundResult[] = list.map((r) => ({
+          period: r.period,
+          number: r.digit,
+        }));
+        liveHistoryRef.current = {
+          ...liveHistoryRef.current,
+          [mode]: mapped,
+        };
+        setLiveHistoryByMode((prev) => ({
+          ...prev,
+          [mode]: mapped,
+        }));
+      } finally {
+        if (alive && showSpin) setLoadingLiveHistory(false);
+      }
+    };
+
+    void syncHistory(!liveHistoryRef.current[mode]?.length);
+    const retryTimer = window.setTimeout(() => {
+      void syncHistory(false);
+    }, 2600);
+    return () => {
+      alive = false;
+      window.clearTimeout(retryTimer);
+    };
+  }, [mode, round.period]);
+
+  const history = liveHistoryByMode[mode] ?? [];
 
   // Reset Energy Boost state cleanly on each new round & snapshot previous round for bonus payout
   useEffect(() => {
@@ -637,7 +680,9 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
     const dueBets = currentBets.filter((b) => {
       if (b.status !== 'pending') return false;
       const activeRoundForMode = getRoundInfo(b.mode, nowMs);
-      return b.period !== activeRoundForMode.period;
+      if (b.period === activeRoundForMode.period) return false;
+      const list = liveHistoryRef.current[b.mode] ?? [];
+      return list.some((r) => r.period === b.period);
     });
     if (dueBets.length === 0) return;
 
@@ -651,8 +696,11 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
       if (b.status !== 'pending') return b;
       const activeRoundForMode = getRoundInfo(b.mode, nowMs);
       if (b.period === activeRoundForMode.period) return b;
+      const modeHist = liveHistoryRef.current[b.mode] ?? [];
+      const realRow = modeHist.find((r) => r.period === b.period);
+      if (!realRow) return b;
 
-      const resNum = hashNumber(`${b.mode}-${b.period}-res`);
+      const resNum = realRow.number;
       const winAmt = calcWinAmount(b.select, resNum, b.afterTax);
       const groupKey = `${b.mode}::${b.period}`;
       const existing = grouped.get(groupKey);
@@ -765,7 +813,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
         triggerId: Date.now(),
       });
     }
-  }, [nowMs, mode, onBalanceChange]);
+  }, [nowMs, mode, liveHistoryByMode, onBalanceChange]);
 
   // Auto-place bet once per round while Follow Strategy is active
   useEffect(() => {
@@ -843,11 +891,6 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
     activeStrategyRef.current = nextStrat;
     setActiveStrategy(nextStrat);
     saveActiveStrategy(nextStrat);
-    showBetPillToast(
-      isBn
-        ? `কৌশল বেট: ${translateSelect(pick, true)} ৳${wager}`
-        : `Strategy bet: ${pick} ৳${wager}`
-    );
   }, [round.period, round.remaining, mode, activeStrategy, history, isBn, onBalanceChange, onToast]);
 
   const mins = Math.floor(round.remaining / 60);
@@ -997,11 +1040,6 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
 
   const handleRefreshBalance = () => {
     setRefreshing(true);
-    onToast(
-      isBn
-        ? `ব্যালেন্স আপডেট হয়েছে: ৳${balance.toFixed(2)}`
-        : `Balance refreshed: ৳${balance.toFixed(2)}`
-    );
     window.setTimeout(() => setRefreshing(false), 600);
   };
 
@@ -1108,7 +1146,6 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
     setMyPage(1);
     saveBets(next);
     setActiveSelect(null);
-    showBetPillToast(isBn ? 'বাজি সফল হয়েছে' : 'Bet succeeded');
   };
 
   const recentFive = history.slice(0, 5);
@@ -1560,6 +1597,17 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 <span>{isBn ? 'আকার' : 'Big Small'}</span>
                 <span>{isBn ? 'রং' : 'Color'}</span>
               </div>
+              {pageRows.length === 0 && (
+                <div className="py-10 px-4 text-center text-[12.5px] text-[#7A8499]">
+                  {loadingLiveHistory
+                    ? isBn
+                      ? 'আসল মার্কেট হিস্টোরি লোড হচ্ছে...'
+                      : 'Loading live market history...'
+                    : isBn
+                    ? 'আসল API হিস্টোরি পাওয়া যায়নি। নেটওয়ার্ক চেক করুন।'
+                    : 'Live API history unavailable. Please check connection.'}
+                </div>
+              )}
               {pageRows.map((row) => {
                 const colors = getColorsForNumber(row.number);
                 const big = isBig(row.number);
@@ -1939,9 +1987,6 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                         activeStrategyRef.current = null;
                         setActiveStrategy(null);
                         saveActiveStrategy(null);
-                        onToast(
-                          isBn ? 'কৌশল বন্ধ করা হয়েছে' : 'Strategy stopped'
-                        );
                       }}
                       className="px-2.5 py-1 rounded-[5px] bg-[#FFECEC] text-[#F95959] text-[11px] font-semibold cursor-pointer"
                     >
@@ -2925,11 +2970,6 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                       saveActiveStrategy(nextState);
                       setStrategyModalOpen(false);
                       setTab('strategy');
-                      onToast(
-                        isBn
-                          ? `কৌশল চালু: ৳${stratAmount} × ${stratRounds} রাউন্ড`
-                          : `Strategy active: ৳${stratAmount} × ${stratRounds} rounds`
-                      );
                     }}
                     className="flex-1 h-[38px] rounded-[6px] bg-[#FF7B70] text-white font-semibold text-[13.5px] shadow-[0_3px_10px_rgba(249,89,89,0.22)] cursor-pointer active:opacity-90"
                   >

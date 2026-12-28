@@ -33,54 +33,54 @@ const VIP_RIBBON_STYLES: Record<
   { bg: string; text: string; shadow: string }
 > = {
   1: {
-    bg: 'linear-gradient(180deg, #B8CCE2 0%, #8FA9C9 52%, #6E8BB2 100%)',
+    bg: 'linear-gradient(180deg, #B4C6DA 0%, #8EA5C2 54%, #768FAC 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(46,68,99,0.42)',
+    shadow: '0 1px 1px rgba(42,60,86,0.32)',
   },
   2: {
-    bg: 'linear-gradient(180deg, #F6CB84 0%, #E79F44 52%, #C97A22 100%)',
+    bg: 'linear-gradient(180deg, #F4C87D 0%, #E49D45 54%, #CA7F28 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(128,66,0,0.42)',
+    shadow: '0 1px 1px rgba(118,62,0,0.32)',
   },
   3: {
-    bg: 'linear-gradient(180deg, #FFA9A1 0%, #EB756B 52%, #CD5046 100%)',
+    bg: 'linear-gradient(180deg, #FFA59B 0%, #E86F64 54%, #C94D42 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(120,24,18,0.4)',
+    shadow: '0 1px 1px rgba(116,22,16,0.3)',
   },
   4: {
-    bg: 'linear-gradient(180deg, #83CEFF 0%, #4495E5 52%, #2B70BC 100%)',
+    bg: 'linear-gradient(180deg, #80CCFF 0%, #4292E2 54%, #286DB8 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(14,55,107,0.42)',
+    shadow: '0 1px 1px rgba(12,52,102,0.3)',
   },
   5: {
-    bg: 'linear-gradient(180deg, #EB93C8 0%, #C45295 52%, #9B3170 100%)',
+    bg: 'linear-gradient(180deg, #EA90C6 0%, #C04F92 54%, #972E6D 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(86,16,56,0.42)',
+    shadow: '0 1px 1px rgba(82,14,54,0.3)',
   },
   6: {
-    bg: 'linear-gradient(180deg, #6FDCC0 0%, #2AA885 52%, #187C60 100%)',
+    bg: 'linear-gradient(180deg, #6BD9BC 0%, #27A481 54%, #16785C 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(10,64,48,0.42)',
+    shadow: '0 1px 1px rgba(8,60,44,0.3)',
   },
   7: {
-    bg: 'linear-gradient(180deg, #7FD0A6 0%, #3A7D5E 52%, #22543D 100%)',
+    bg: 'linear-gradient(180deg, #7BCDA3 0%, #377A5B 54%, #20503A 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(15,48,32,0.42)',
+    shadow: '0 1px 1px rgba(14,44,30,0.3)',
   },
   8: {
-    bg: 'linear-gradient(180deg, #8CA3FF 0%, #4D62DC 52%, #3143B0 100%)',
+    bg: 'linear-gradient(180deg, #89A0FF 0%, #495ED8 54%, #2E40AC 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(24,35,107,0.42)',
+    shadow: '0 1px 1px rgba(22,32,102,0.3)',
   },
   9: {
-    bg: 'linear-gradient(180deg, #C393FF 0%, #8344DE 52%, #5F24B4 100%)',
+    bg: 'linear-gradient(180deg, #C090FF 0%, #8041DB 54%, #5C21B0 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(56,16,112,0.42)',
+    shadow: '0 1px 1px rgba(52,14,108,0.3)',
   },
   10: {
-    bg: 'linear-gradient(180deg, #FBD66B 0%, #DA961E 52%, #A66A08 100%)',
+    bg: 'linear-gradient(180deg, #FBD466 0%, #D7921B 54%, #A26606 100%)',
     text: '#FFFFFF',
-    shadow: '0 1px 1.5px rgba(96,54,0,0.48)',
+    shadow: '0 1px 1px rgba(92,50,0,0.34)',
   },
 };
 
@@ -92,7 +92,7 @@ export const VipBadge: React.FC<VipBadgeProps> = ({ level, className = '' }) => 
         src={VIP0_BADGE_IMG}
         alt="VIP0"
         draggable={false}
-        className={`h-[clamp(24px,6.4vw,28px)] w-auto shrink-0 object-contain pointer-events-none select-none ${className}`}
+        className={`h-[26px] w-auto shrink-0 object-contain pointer-events-none select-none ${className}`}
       />
     );
   }
@@ -100,36 +100,36 @@ export const VipBadge: React.FC<VipBadgeProps> = ({ level, className = '' }) => 
   const rib = VIP_RIBBON_STYLES[safeLevel] || VIP_RIBBON_STYLES[1];
   return (
     <span
-      className={`relative shrink-0 inline-flex items-center h-[clamp(26px,7vw,31px)] select-none pointer-events-none ${className}`}
+      className={`relative shrink-0 inline-flex items-center h-[26px] select-none pointer-events-none ${className}`}
       aria-label={`VIP${safeLevel}`}
     >
-      {/* Slim slanted metallic ribbon matching exact VIP1/VIP2 screenshots */}
+      {/* Slanted metallic ribbon locked to exact pixel proportions matching VIP0 & real VIP1/VIP2 screenshots */}
       <span
-        className="flex items-center justify-center h-[58%] mt-[1px] pl-[12px] pr-[11px] -ml-[10px] order-2"
+        className="flex items-center justify-center h-[15px] translate-y-[1.5px] pl-[16px] pr-[9px] -ml-[13px] order-2"
         style={{
           background: rib.bg,
-          clipPath: 'polygon(0 0, 100% 0, 90% 100%, 0 100%)',
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 1px 2px rgba(0,0,0,0.1)',
-          minWidth: safeLevel >= 10 ? '50px' : '42px',
+          clipPath: 'polygon(0 0, 100% 0, 91% 100%, 0 100%)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.42), inset 0 -1px 0 rgba(0,0,0,0.1)',
+          minWidth: safeLevel >= 10 ? '58px' : '50px',
         }}
       >
         <span
-          className="text-[clamp(10.5px,2.85vw,12px)] font-bold tracking-[0.02em] leading-none whitespace-nowrap"
+          className="text-[11px] font-bold tracking-[0.02em] leading-none whitespace-nowrap italic"
           style={{
             color: rib.text,
             textShadow: rib.shadow,
-            fontFamily: "'DM Sans', 'Roboto', sans-serif",
+            fontFamily: "'Roboto', 'DM Sans', sans-serif",
           }}
         >
           VIP{safeLevel}
         </span>
       </span>
-      {/* Real 3D star medallion emblem sitting cleanly over the left end of the ribbon */}
+      {/* 3D star medallion sitting cleanly over the left end of the ribbon */}
       <img
         src={tier.emblemSrc}
         alt=""
         draggable={false}
-        className="relative z-10 order-1 h-full w-auto shrink-0 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.18)]"
+        className="relative z-10 order-1 h-[26px] w-auto shrink-0 object-contain"
       />
     </span>
   );

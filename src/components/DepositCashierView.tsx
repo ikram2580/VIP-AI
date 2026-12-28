@@ -13,6 +13,8 @@ const PAY_BKASH_IMG = `${BASE}assets/pay-bkash-clean.png`;
 const PAY_USDT_IMG = `${BASE}assets/pay-usdt-clean.png`;
 const NAGAD_SEND_IMG = `${BASE}assets/nagad-send-money.png`;
 const NAGAD_CASHOUT_NO_IMG = `${BASE}assets/nagad-cash-out-no.png`;
+import bkashSendImg from '../assets/images/bkash_send_money_1798460221445.jpg';
+import bkashCashoutNoImg from '../assets/images/bkash_cashout_no_1798460223540.jpg';
 
 const NOT_FOUND_MESSAGES_BN = [
   'ট্রানজ্যাকশন পাওয়া যায়নি।',
@@ -396,10 +398,10 @@ export const DepositCashierView: React.FC<DepositCashierViewProps> = ({
             <div className="grid grid-cols-2 gap-4 pt-1 pb-0.5 px-3">
               <div className="flex flex-col items-center">
                 <img
-                  src={NAGAD_SEND_IMG}
-                  alt="Send Money"
+                  src={isBkash ? bkashSendImg : NAGAD_SEND_IMG}
+                  alt={isBkash ? 'bKash Send Money' : 'Nagad Send Money'}
                   draggable={false}
-                  className="w-[74px] h-[68px] object-contain pointer-events-none select-none"
+                  className="w-[74px] h-[68px] object-contain pointer-events-none select-none rounded-[14px]"
                 />
                 <span className="mt-1 text-[14px] font-bold text-[#086943]">
                   {isBn ? '✓ সেন্ড মানি করুন' : '✓ Send Money'}
@@ -407,10 +409,10 @@ export const DepositCashierView: React.FC<DepositCashierViewProps> = ({
               </div>
               <div className="flex flex-col items-center">
                 <img
-                  src={NAGAD_CASHOUT_NO_IMG}
-                  alt="No Cash Out"
+                  src={isBkash ? bkashCashoutNoImg : NAGAD_CASHOUT_NO_IMG}
+                  alt={isBkash ? 'No bKash Cash Out' : 'No Nagad Cash Out'}
                   draggable={false}
-                  className="w-[78px] h-[68px] object-contain pointer-events-none select-none"
+                  className="w-[78px] h-[68px] object-contain pointer-events-none select-none rounded-[14px]"
                 />
                 <span className="mt-1 text-[14px] font-bold text-[#E11D25]">
                   {isBn ? '✕ ক্যাশ আউট নয়' : '✕ No Cash Out'}

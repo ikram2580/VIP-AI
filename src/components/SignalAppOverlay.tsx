@@ -13,19 +13,23 @@ import {
 import type { DepositRecord } from './DepositView';
 import type { Lang } from './WinGoView';
 import {
+  buildLiveWinGoStateSync,
   calculateSignalEntitlement,
   computeBigSmallAnalysis,
   computeNumberSignalCandidate,
   fetchLiveWinGoState,
-  fetchWinGo30SHistory,
+  fetchWinGoHistoryForMode,
   formatSignalTimestamp,
+  getLocalRoundInfo,
   getTodayKey,
   loadSignalLog,
   saveSignalLog,
   settleSignalLogWithHistory,
+  WINGO_MODE_META,
   type LiveApiRound,
   type LiveWinGoState,
   type SignalLogEntry,
+  type WinGoMarketMode,
 } from '../lib/wingoSignalEngine';
 
 const BASE = import.meta.env.BASE_URL;
@@ -43,6 +47,7 @@ interface SignalAppOverlayProps {
   dockElement?: HTMLDivElement | null;
   lang: Lang;
   activeScreen: string;
+  activeMarketMode?: WinGoMarketMode;
   hasBottomNav: boolean;
   isAuthenticated: boolean;
   uid: string;
@@ -54,7 +59,7 @@ interface SignalAppOverlayProps {
 }
 
 type PanelTab = 'signal' | 'history' | 'log';
-type HistoryMode = '1m' | '30s';
+type HistoryMode = WinGoMarketMode;
 
 function getBallBgClass(color: LiveApiRound['color']): string {
   if (color === 'green') return 'bg-[#18B660] text-white';
@@ -71,6 +76,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   dockElement = null,
   lang,
   activeScreen,
+  activeMarketMode = '30s',
   hasBottomNav,
   isAuthenticated,
   uid,
@@ -86,27 +92,23 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   const [minimized, setMinimized] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<PanelTab>('signal');
-  const [historyMode, setHistoryMode] = useState<HistoryMode>('1m');
-  const [history30s, setHistory30s] = useState<LiveApiRound[]>([]);
-  const [loading30s, setLoading30s] = useState(false);
+  const [historyMode, setHistoryMode] = useState<HistoryMode>(activeMarketMode);
+  const [altHistory, setAltHistory] = useState<LiveApiRound[]>([]);
+  const [loadingAltHistory, setLoadingAltHistory] = useState(false);
   const [localBoxNotice, setLocalBoxNotice] = useState<string | null>(null);
 
   // Hide dock & floating box ONLY on payment cashier/receipt views so registration/login/home/wingo all show Signal Box
   const hideDock = activeScreen === 'cashier' || activeScreen === 'receipt';
   const hideOverlayChrome = hideDock;
 
-  // Local synchronized WinGo market state
-  const [apiState, setApiState] = useState<LiveWinGoState>(() => ({
-    currentPeriod: '----',
-    previousPeriod: null,
-    endTime: (Math.floor(Date.now() / 60000) + 1) * 60000,
-    history: [],
-    latestRound: null,
-    source: 'local-market',
-    lastSyncedAt: 0,
-  }));
+  // Auto-synced local WinGo market state matching the active game timer (30s / 1m / 3m / 5m)
+  const [apiState, setApiState] = useState<LiveWinGoState>(() =>
+    buildLiveWinGoStateSync(activeMarketMode)
+  );
   const [syncing, setSyncing] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(60);
+  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
+    getLocalRoundInfo(activeMarketMode).remaining
+  );
 
   // Per-account persisted Signal Usage Log
   const [signalLog, setSignalLog] = useState<SignalLogEntry[]>(() =>
@@ -314,29 +316,60 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!minimized && !hideOverlayChrome) tryPlayVideo();
+    const v = videoRef.current;
+    if (!v) return;
+    if (!minimized && !hideOverlayChrome) {
+      tryPlayVideo();
+    } else {
+      v.pause();
+    }
   }, [minimized, hideOverlayChrome, tryPlayVideo]);
 
-  // Poll live real WINGO 30S API endpoint
-  const poll30s = useCallback(async (showSpinner = false) => {
-    if (showSpinner) setLoading30s(true);
-    try {
-      const list = await fetchWinGo30SHistory();
-      if (list.length > 0) setHistory30s(list);
-    } finally {
-      if (showSpinner) setLoading30s(false);
-    }
-  }, []);
+  // Keep history mode selector auto-synced when active market switches
+  useEffect(() => {
+    setHistoryMode(activeMarketMode);
+  }, [activeMarketMode]);
 
-  // Poll live real WINGO API endpoints
+  // Load local market history for whichever tab the user selects in History drawer
+  const pollAltHistory = useCallback(
+    async (modeToLoad: WinGoMarketMode, showSpinner = false) => {
+      if (showSpinner) setLoadingAltHistory(true);
+      try {
+        const list = await fetchWinGoHistoryForMode(modeToLoad);
+        if (list.length > 0) setAltHistory(list);
+      } finally {
+        if (showSpinner) setLoadingAltHistory(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!panelOpen || panelTab !== 'history') return;
+    if (historyMode === activeMarketMode) return;
+    void pollAltHistory(historyMode, true);
+  }, [panelOpen, panelTab, historyMode, activeMarketMode, pollAltHistory]);
+
+  // Sync local market state strictly for the auto-detected active market (30s / 1m / 3m / 5m)
   const pollApi = useCallback(
     async (manual = false) => {
       if (busyPollRef.current) return;
       busyPollRef.current = true;
       if (manual) setSyncing(true);
       try {
-        const next = await fetchLiveWinGoState();
-        setApiState(next);
+        const next = await fetchLiveWinGoState(activeMarketMode);
+        setApiState((prev) =>
+          !manual &&
+          prev.mode === next.mode &&
+          prev.currentPeriod === next.currentPeriod &&
+          prev.source === next.source &&
+          prev.latestRound?.period === next.latestRound?.period &&
+          prev.history.length > 0
+            ? prev
+            : next
+        );
+        const rem = Math.max(0, Math.ceil((next.endTime - Date.now()) / 1000));
+        setSecondsLeft((prev) => (prev === rem ? prev : rem));
 
         if (isAuthenticated && uid && next.history.length > 0) {
           setSignalLog((prev) => {
@@ -350,17 +383,24 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         if (manual) setSyncing(false);
       }
     },
-    [isAuthenticated, uid]
+    [activeMarketMode, isAuthenticated, uid]
   );
 
+  // Immediately resync whenever the active WinGo market changes (e.g., 30s <-> 1m <-> 3m <-> 5m)
   useEffect(() => {
-    if (!panelOpen || panelTab !== 'history' || historyMode !== '30s') return;
-    void poll30s(history30s.length === 0);
-    const id = window.setInterval(() => {
-      if (!document.hidden) void poll30s(false);
-    }, 5000);
-    return () => window.clearInterval(id);
-  }, [panelOpen, panelTab, historyMode, history30s.length, poll30s]);
+    const next = buildLiveWinGoStateSync(activeMarketMode);
+    setApiState(next);
+    const rem = Math.max(0, Math.ceil((next.endTime - Date.now()) / 1000));
+    setSecondsLeft(rem);
+    if (isAuthenticated && uid && next.history.length > 0) {
+      setSignalLog((prev) => {
+        const { entries, changed } = settleSignalLogWithHistory(prev, next.history);
+        if (changed) saveSignalLog(uid, entries);
+        return changed ? entries : prev;
+      });
+    }
+    void pollApi(false);
+  }, [activeMarketMode, isAuthenticated, uid, pollApi]);
 
   // Sync activeSignal outcome OR clear when new period starts so stale signals never mislead
   useEffect(() => {
@@ -380,44 +420,17 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     }
   }, [activeSignal, apiState.currentPeriod, signalLog]);
 
-  // Adaptive live API polling
-  useEffect(() => {
-    let alive = true;
-    let timerId: number | null = null;
-
-    const tickPoll = async () => {
-      if (!alive) return;
-      if (!document.hidden) await pollApi(false);
-      const lm = apiStateRef.current.endTime - Date.now();
-      const delay =
-        lm <= 6000 || lm >= 54000 || apiStateRef.current.history.length === 0 ? 1000 : 2500;
-      if (alive) timerId = window.setTimeout(tickPoll, delay);
-    };
-
-    pollApi(false).then(() => {
-      if (alive) timerId = window.setTimeout(tickPoll, 1800);
-    });
-
-    return () => {
-      alive = false;
-      if (timerId) window.clearTimeout(timerId);
-    };
-  }, [pollApi]);
-
-  // Countdown clock synced to API endTime
+  // Lightweight countdown clock — only triggers React render when integer second changes
   useEffect(() => {
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       const lm = apiStateRef.current.endTime - Date.now();
       const s = Math.max(0, Math.ceil(lm / 1000));
-      setSecondsLeft(s);
+      setSecondsLeft((prev) => (prev === s ? prev : s));
       if (lm <= 0) {
-        setApiState((prev) => ({
-          ...prev,
-          endTime: (Math.floor((Date.now() + 500) / 60000) + 1) * 60000,
-        }));
-        pollApi(false);
+        void pollApi(false);
       }
-    }, 250);
+    }, 500);
     return () => window.clearInterval(id);
   }, [pollApi]);
 
@@ -825,9 +838,15 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     };
 
     let rafId = 0;
-    const loop = () => {
+    let lastFrameTime = 0;
+    const loop = (ts: number) => {
       rafId = window.requestAnimationFrame(loop);
       if (document.hidden || minimizedRef.current) return;
+      // Throttle canvas rendering to keep mobile UI silky smooth (~20fps idle, ~30fps active)
+      const isAnimating = gPhaseRef.current !== 'idle' || Boolean(activeCharRef.current);
+      const minDelta = isAnimating ? 32 : 52;
+      if (ts - lastFrameTime < minDelta) return;
+      lastFrameTime = ts;
 
       const fxC = fxCanvasRef.current;
       const fxCtx = fxC?.getContext('2d');
@@ -836,7 +855,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
       if (fxC && fxCtx && headEl && fxW > 0) {
         const now = performance.now();
-        gTickRef.current += 0.034;
+        gTickRef.current += isAnimating ? 0.068 : 0.095;
         const gTick = gTickRef.current;
         fxCtx.clearRect(0, 0, fxW, fxH);
 
@@ -1490,9 +1509,15 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     }
 
     const targetPeriod = apiState.currentPeriod;
-    if (targetPeriod === '----') {
+    if (targetPeriod === '----' || apiState.history.length === 0) {
       void pollApi(true);
-      onToast(isBn ? 'মার্কেট পিরিয়ড সিঙ্ক হচ্ছে, একটু অপেক্ষা করুন...' : 'Syncing market period...');
+      setLocalBoxNotice('Syncing Live API...');
+      setMinimized(false);
+      onToast(
+        isBn
+          ? 'আসল API হিস্টোরি লোড হচ্ছে, একটু অপেক্ষা করুন...'
+          : 'Waiting for real live API history...'
+      );
       return;
     }
 
@@ -1503,11 +1528,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       setMinimized(false);
       setPanelOpen(false);
       triggerDragonAnimation(existing.mode === 'number' ? existing.signalValue : existing.signalValue[0]);
-      onToast(
-        isBn
-          ? `পিরিয়ড #${targetPeriod.slice(-4)}-এর সিগন্যাল ইতিমধ্যেই আনলক করা হয়েছে`
-          : `Signal for period #${targetPeriod.slice(-4)} is already active.`
-      );
       return;
     }
 
@@ -1535,6 +1555,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           period: targetPeriod,
           mode: 'big_small',
           signalValue: bigSmallAnalysis.prediction,
+          runnerUps: [numberAnalysis.digit, ...numberAnalysis.runnerUps],
           confidencePct: bigSmallAnalysis.confidencePct,
           depositOrderId: quota.depositId,
           depositOrderNumber: quota.orderNumber,
@@ -1552,39 +1573,43 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     setActiveSignal(entry);
     setMinimized(false);
     setPanelOpen(false);
-    triggerDragonAnimation(isNumMode ? String(numberAnalysis.digit) : bigSmallAnalysis.prediction[0]);
-
-    onToast(
-      isBn
-        ? isNumMode
-          ? `পিরিয়ড #${targetPeriod.slice(-4)} Number Signal: ${entry.signalValue} (বিশ্লেষণ)`
-          : `পিরিয়ড #${targetPeriod.slice(-4)} BIG/SMALL Signal: ${entry.signalValue}`
-        : isNumMode
-        ? `Period #${targetPeriod.slice(-4)} Number Estimate: ${entry.signalValue}`
-        : `Period #${targetPeriod.slice(-4)} BIG/SMALL Analysis: ${entry.signalValue}`
-    );
+    // Always display analyzed digit (0–9) inside the pure DRAGON X box with its BIG/SMALL direction underneath
+    triggerDragonAnimation(String(numberAnalysis.digit));
   };
 
   const handleReloadSync = async () => {
-    await Promise.all([pollApi(true), poll30s(historyMode === '30s')]);
+    await Promise.all([
+      pollApi(true),
+      historyMode !== activeMarketMode ? pollAltHistory(historyMode, true) : Promise.resolve(),
+    ]);
     tryPlayVideo();
-    onToast(isBn ? 'নিজস্ব WinGo 1M ও 30S মার্কেট সিঙ্ক হয়েছে' : 'Synced local WinGo 1M & 30S market');
+    onToast(
+      isBn
+        ? `নিজস্ব ${WINGO_MODE_META[activeMarketMode].label} মার্কেট সিঙ্ক হয়েছে`
+        : `Synced local ${WINGO_MODE_META[activeMarketMode].label} market`
+    );
   };
 
   if (hideDock) return null;
 
-  const pct = Math.max(0, Math.min(1, secondsLeft / 60));
+  const activeDuration = apiState.durationSec || WINGO_MODE_META[activeMarketMode].duration;
+  const activeModeShort = WINGO_MODE_META[activeMarketMode].shortLabel;
+  const pct = Math.max(0, Math.min(1, secondsLeft / activeDuration));
   const urgent = secondsLeft <= 6 && secondsLeft > 0;
   const periodShort = apiState.currentPeriod === '----' ? '----' : apiState.currentPeriod.slice(-4);
+  const timerText =
+    secondsLeft >= 60
+      ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
+      : String(secondsLeft).padStart(2, '0');
   const orbDrag = makeDragHandlers(true);
   const boxDrag = makeDragHandlers(false);
-  const activeHistoryList = historyMode === '30s' ? history30s : apiState.history;
+  const activeHistoryList = historyMode === activeMarketMode ? apiState.history : altHistory;
 
   const sourceBadge =
-    apiState.source === 'local-market'
-      ? { label: isBn ? 'নিজস্ব মার্কেট' : 'LOCAL MARKET', cls: 'text-[#34D399] border-[#34D399]/40 bg-[#064E3B]/40' }
-      : apiState.source === 'api-live'
+    apiState.source === 'api-live'
       ? { label: isBn ? 'লাইভ API' : 'API LIVE', cls: 'text-[#34D399] border-[#34D399]/40 bg-[#064E3B]/40' }
+      : apiState.source === 'api-offline'
+      ? { label: isBn ? 'API অফলাইন' : 'API OFFLINE', cls: 'text-[#F87171] border-[#F87171]/40 bg-[#7F1D1D]/40' }
       : apiState.source === 'api-partial'
       ? { label: isBn ? 'আংশিক API' : 'PARTIAL', cls: 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#78350F]/40' }
       : { label: isBn ? 'UTC সিঙ্ক' : 'UTC SYNC', cls: 'text-[#93C5FD] border-[#93C5FD]/40 bg-[#1E3A8A]/40' };
@@ -1875,7 +1900,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
             {/* Top HUD Row: Exact Period Plaque + Chrono Arc */}
             <div className="relative z-20 flex items-start justify-between px-[10px] pt-[10px] gap-1 pointer-events-none">
-              <div className="flex items-center gap-[6px] rounded-[4px] px-[6px] py-[2px] bg-gradient-to-br from-[#0c0a10]/90 to-[#06060c]/95 border border-[#f0b44c]/50 backdrop-blur-[3px]">
+              <div className="flex items-center gap-[5px] rounded-[4px] px-[6px] py-[2px] bg-[#09070d]/92 border border-[#f0b44c]/50">
                 <div className="w-[14px] h-[14px] rounded-[4px] overflow-hidden bg-[#070203] border border-[#f0b44c]/55 grid place-items-center shrink-0">
                   <img
                     src={CREST_IMG}
@@ -1884,6 +1909,9 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                   />
                 </div>
                 <div className="flex items-baseline gap-[2px] tabular-nums">
+                  <span className="text-[8.5px] font-extrabold text-[#34D399] mr-[2px]">
+                    {activeModeShort}
+                  </span>
                   <span className="text-[10px] font-bold text-[#f0b44c]/90">#</span>
                   <span className="text-[11px] font-black text-white leading-none">
                     {periodShort}
@@ -1914,11 +1942,11 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                   />
                 </svg>
                 <span
-                  className={`absolute inset-0 grid place-items-center text-[9.5px] font-extrabold tabular-nums leading-none ${
-                    urgent ? 'text-[#ffe39f]' : 'text-white'
-                  }`}
+                  className={`absolute inset-0 grid place-items-center font-extrabold tabular-nums leading-none ${
+                    secondsLeft >= 60 ? 'text-[7.5px]' : 'text-[9.5px]'
+                  } ${urgent ? 'text-[#ffe39f]' : 'text-white'}`}
                 >
-                  {String(secondsLeft).padStart(2, '0')}
+                  {timerText}
                 </span>
               </div>
             </div>
@@ -1945,7 +1973,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               </div>
             ) : (
               <div className="absolute inset-x-[14px] top-[62%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
-                <div className="px-2.5 py-1 rounded-[5px] bg-black/60 border border-[#f0b44c]/45 backdrop-blur-[2px] text-center">
+                <div className="px-2.5 py-1 rounded-[5px] bg-black/75 border border-[#f0b44c]/45 text-center">
                   <p className="text-[10.5px] font-bold tracking-[0.02em] leading-[1.35] text-[#ffe19c] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
                     {!isAuthenticated
                       ? 'Register a New Account'
@@ -1961,9 +1989,13 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
             {/* Minimal subtle bottom-right status label */}
             <div className="relative z-20 flex items-end justify-end px-[10px] pb-[6px] min-h-[20px] pointer-events-none">
-              {activeSignal && activeSignal.mode === 'big_small' && (
+              {activeSignal && (
                 <span className="text-[8.5px] font-bold tracking-[0.16em] text-[#ffe19c] uppercase drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
-                  {activeSignal.signalValue}
+                  {activeSignal.mode === 'number'
+                    ? Number(activeSignal.signalValue) >= 5
+                      ? 'BIG'
+                      : 'SMALL'
+                    : activeSignal.signalValue}
                 </span>
               )}
             </div>
@@ -1993,7 +2025,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       {/* Expandable Signal App Panel Drawer */}
       {panelOpen && (
         <div
-          className="absolute inset-0 z-[52] bg-black/60 backdrop-blur-[2px] flex items-end justify-center"
+          className="absolute inset-0 z-[52] bg-black/72 flex items-end justify-center"
           onClick={() => setPanelOpen(false)}
         >
           <div
@@ -2015,12 +2047,11 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                       DRAGON X
                     </span>
                     <span className={`px-1.5 py-[1px] rounded border text-[9px] font-bold ${sourceBadge.cls}`}>
-                      {sourceBadge.label}
+                      {sourceBadge.label} · {activeModeShort}
                     </span>
                   </div>
                   <p className="text-[10.5px] text-white/65 tabular-nums truncate">
-                    {isBn ? 'পিরিয়ড' : 'Period'}: #{apiState.currentPeriod} ·{' '}
-                    {String(secondsLeft).padStart(2, '0')}s
+                    {WINGO_MODE_META[activeMarketMode].label} · #{apiState.currentPeriod} · {timerText}
                   </p>
                 </div>
               </div>
@@ -2279,8 +2310,10 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                     <div className="inline-flex rounded-md border border-[#f0b44c]/35 bg-[#120609] p-0.5">
                       {(
                         [
-                          { id: '1m', label: 'WinGo 1M' },
-                          { id: '30s', label: 'WinGo 30S' },
+                          { id: '30s', label: '30S' },
+                          { id: '1m', label: '1M' },
+                          { id: '3m', label: '3M' },
+                          { id: '5m', label: '5M' },
                         ] as const
                       ).map((m) => {
                         const active = historyMode === m.id;
@@ -2314,10 +2347,10 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                     </div>
                     {activeHistoryList.length === 0 ? (
                       <div className="py-8 text-center text-[11.5px] text-white/55">
-                        {historyMode === '30s' && loading30s
+                        {loadingAltHistory
                           ? isBn
-                            ? 'WinGo 30S মার্কেট হিস্টোরি লোড হচ্ছে...'
-                            : 'Loading WinGo 30S market history...'
+                            ? `WinGo ${historyMode.toUpperCase()} মার্কেট হিস্টোরি লোড হচ্ছে...`
+                            : `Loading WinGo ${historyMode.toUpperCase()} market history...`
                           : isBn
                           ? 'মার্কেট হিস্টোরি লোড হচ্ছে...'
                           : 'Loading market history...'}

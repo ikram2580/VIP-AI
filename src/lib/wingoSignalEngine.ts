@@ -18,13 +18,27 @@ export interface LiveApiRound {
   time?: string;
 }
 
+export type WinGoMarketMode = '30s' | '1m' | '3m' | '5m';
+
+export const WINGO_MODE_META: Record<
+  WinGoMarketMode,
+  { duration: number; code: string; label: string; shortLabel: string }
+> = {
+  '30s': { duration: 30, code: '10005', label: 'WinGo 30sec', shortLabel: '30S' },
+  '1m': { duration: 60, code: '10001', label: 'WinGo 1 Min', shortLabel: '1M' },
+  '3m': { duration: 180, code: '10002', label: 'WinGo 3 Min', shortLabel: '3M' },
+  '5m': { duration: 300, code: '10003', label: 'WinGo 5 Min', shortLabel: '5M' },
+};
+
 export interface LiveWinGoState {
+  mode: WinGoMarketMode;
   currentPeriod: string;
   previousPeriod: string | null;
   endTime: number;
+  durationSec: number;
   history: LiveApiRound[];
   latestRound: LiveApiRound | null;
-  source: 'local-market' | 'api-live' | 'api-partial' | 'utc-sync';
+  source: 'local-market' | 'api-live' | 'api-partial' | 'utc-sync' | 'api-offline';
   lastSyncedAt: number;
 }
 
@@ -220,26 +234,27 @@ function localHashNumber(seedStr: string): number {
 }
 
 export function getLocalRoundInfo(
-  mode: '1m' | '30s',
+  mode: WinGoMarketMode,
   nowMs = Date.now()
-): { period: string; remaining: number; endTime: number; roundIndex: number } {
-  const duration = mode === '30s' ? 30 : 60;
-  const code = mode === '30s' ? '10005' : '10001';
+): { period: string; remaining: number; endTime: number; durationSec: number; roundIndex: number } {
+  const meta = WINGO_MODE_META[mode];
+  const duration = meta.duration;
+  const code = meta.code;
   const nowSec = Math.floor(nowMs / 1000);
   const elapsedInDay = nowSec % 86400;
   const roundIndex = Math.floor(elapsedInDay / duration) + 1;
   const remaining = duration - (elapsedInDay % duration);
   const period = `${getLocalDateStamp(nowMs)}${code}${String(roundIndex).padStart(4, '0')}`;
   const endTime = (Math.floor(nowSec / duration) + 1) * duration * 1000;
-  return { period, remaining, endTime, roundIndex };
+  return { period, remaining, endTime, durationSec: duration, roundIndex };
 }
 
 export function buildLocalMarketHistory(
-  mode: '1m' | '30s',
+  mode: WinGoMarketMode,
   nowMs = Date.now(),
   count = 60
 ): LiveApiRound[] {
-  const duration = mode === '30s' ? 30 : 60;
+  const duration = WINGO_MODE_META[mode].duration;
   const list: LiveApiRound[] = [];
   for (let i = 1; i <= count; i++) {
     const pastMs = nowMs - i * duration * 1000;
@@ -255,25 +270,84 @@ export function buildLocalMarketHistory(
   return list;
 }
 
-export async function fetchLiveWinGoState(): Promise<LiveWinGoState> {
-  const now = Date.now();
-  const current = getLocalRoundInfo('1m', now);
-  const history = buildLocalMarketHistory('1m', now, 60);
-  const latestRound = history.length > 0 ? history[0] : null;
-
+export function buildLiveWinGoStateSync(
+  mode: WinGoMarketMode = '30s',
+  now = Date.now()
+): LiveWinGoState {
+  const current = getLocalRoundInfo(mode, now);
   return {
+    mode,
     currentPeriod: current.period,
-    previousPeriod: latestRound ? latestRound.period : null,
+    previousPeriod: null,
     endTime: current.endTime,
-    history,
-    latestRound,
-    source: 'local-market',
-    lastSyncedAt: now,
+    durationSec: current.durationSec,
+    history: [],
+    latestRound: null,
+    source: 'api-offline',
+    lastSyncedAt: 0,
   };
 }
 
+const MODE_API_KEY: Record<WinGoMarketMode, string> = {
+  '30s': 'WinGo_30S',
+  '1m': 'WinGo_1M',
+  '3m': 'WinGo_3M',
+  '5m': 'WinGo_5M',
+};
+
+function getHistoryApiUrl(mode: WinGoMarketMode): string {
+  return `https://draw.ar-lottery01.com/WinGo/${MODE_API_KEY[mode]}/GetHistoryIssuePage.json`;
+}
+
+export async function fetchLiveWinGoState(
+  mode: WinGoMarketMode = '30s'
+): Promise<LiveWinGoState> {
+  const now = Date.now();
+  const base = buildLiveWinGoStateSync(mode, now);
+
+  try {
+    const payload = await fetchJsonWithTimeout(getHistoryApiUrl(mode), 3500);
+    const liveList = extractHistoryList(payload);
+    if (liveList.length > 0) {
+      liveList.sort((a, b) => comparePeriodDesc(a.period, b.period));
+      const latestRound = liveList[0];
+      return {
+        mode,
+        currentPeriod: base.currentPeriod,
+        previousPeriod: latestRound.period,
+        endTime: base.endTime,
+        durationSec: base.durationSec,
+        history: liveList.slice(0, 60),
+        latestRound,
+        source: 'api-live',
+        lastSyncedAt: Date.now(),
+      };
+    }
+  } catch {
+    // Do NOT fabricate fake history when real API is unreachable
+  }
+
+  return base;
+}
+
+export async function fetchWinGoHistoryForMode(
+  mode: WinGoMarketMode
+): Promise<LiveApiRound[]> {
+  try {
+    const payload = await fetchJsonWithTimeout(getHistoryApiUrl(mode), 3500);
+    const liveList = extractHistoryList(payload);
+    if (liveList.length > 0) {
+      liveList.sort((a, b) => comparePeriodDesc(a.period, b.period));
+      return liveList.slice(0, 60);
+    }
+  } catch {
+    // Return empty instead of fake history
+  }
+  return [];
+}
+
 export async function fetchWinGo30SHistory(): Promise<LiveApiRound[]> {
-  return buildLocalMarketHistory('30s', Date.now(), 40);
+  return fetchWinGoHistoryForMode('30s');
 }
 
 // Kept for reference when external API is re-enabled later

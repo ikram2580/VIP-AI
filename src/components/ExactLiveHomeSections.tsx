@@ -167,6 +167,7 @@ export const ExactWinningInfo: React.FC<ExactWinningInfoProps> = ({
   useEffect(() => {
     let counter = Math.floor(Date.now() / 1000);
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       counter += 7;
       setRows((prev) => {
         const next = makeWinner(
@@ -305,6 +306,7 @@ export const ExactEarningsChart: React.FC<ExactEarningsChartProps> = ({
   // Automatically roll the entire leaderboard over whenever the date changes
   useEffect(() => {
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       const next = getDailySeed();
       setDaySeed((prev) => (prev === next ? prev : next));
     }, 30000);
