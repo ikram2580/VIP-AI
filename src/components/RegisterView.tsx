@@ -30,6 +30,7 @@ interface RegisterViewProps {
   lang: Lang;
   initialCountryCode: string;
   initialInviteCode: string;
+  noticeMessage?: string | null;
   onSelectLang: (next: Lang) => void;
   onCheckPhoneExists: (countryCode: string, phone: string) => boolean;
   onSubmit: (payload: RegisterPayload) => boolean;
@@ -70,6 +71,7 @@ export function isValidRegisterPhone(
 export const RegisterView: React.FC<RegisterViewProps> = ({
   initialCountryCode,
   initialInviteCode,
+  noticeMessage,
   onSelectLang,
   onCheckPhoneExists,
   onSubmit,
@@ -339,6 +341,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
         {/* Form Body */}
         <div className="px-[21px] pt-3 pb-10">
+          {noticeMessage && (
+            <div
+              role="alert"
+              className="mb-3 rounded-[10px] border border-[#F95959]/40 bg-[#FFF2F2] px-3.5 py-2.5 flex items-start gap-2.5 text-[#D93B3B] text-[12.5px] font-semibold leading-snug shadow-sm"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#F95959]" />
+              <span>{noticeMessage}</span>
+            </div>
+          )}
           {/* Exact Centered "Register your phone" Tab */}
           <div className="flex flex-col items-center pb-[12px] border-b-[2px] border-[#FA6160] mb-[22px]">
             <img

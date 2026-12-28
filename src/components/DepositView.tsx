@@ -23,6 +23,7 @@ export interface DepositRecord {
   status: 'pending' | 'complete' | 'failed' | 'review';
   createdAt: string;
   trxId?: string;
+  userUid?: string;
 }
 
 interface DepositViewProps {

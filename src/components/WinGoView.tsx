@@ -461,6 +461,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   const beepEndAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastBeepKeyRef = useRef<string>('');
   const prevPeriodRef = useRef<string>('');
+  const prevModeRef = useRef<GameMode>(mode);
   const tabBarRef = useRef<HTMLDivElement | null>(null);
 
   // Bet sheet state
@@ -911,30 +912,15 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
     };
   }, []);
 
-  // Play exact countdown beep every second during last 5 seconds (5, 4, 3, 2, 1) and on round draw
+  // Play countdown beep strictly during the last 5 seconds (5, 4, 3, 2, 1) — never on entry, mode switch, or rollover
   useEffect(() => {
     const prevPeriod = prevPeriodRef.current;
+    const prevMode = prevModeRef.current;
     prevPeriodRef.current = round.period;
+    prevModeRef.current = mode;
 
     if (!soundOn) return;
-
-    // Rollover into new round after previous countdown ended -> play final beep
-    if (prevPeriod && prevPeriod !== round.period) {
-      const endKey = `end-${round.period}`;
-      if (lastBeepKeyRef.current !== endKey) {
-        lastBeepKeyRef.current = endKey;
-        const endEl = beepEndAudioRef.current;
-        if (endEl) {
-          try {
-            endEl.currentTime = 0;
-            void endEl.play().catch(() => {});
-          } catch {
-            // ignore playback failure
-          }
-        }
-      }
-      return;
-    }
+    if (prevMode !== mode || !prevPeriod || prevPeriod !== round.period) return;
 
     if (round.remaining >= 1 && round.remaining <= 5) {
       const tickKey = `${mode}-${round.period}-${round.remaining}`;

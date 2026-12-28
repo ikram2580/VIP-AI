@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronLeft, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Loader2 } from 'lucide-react';
 import type { Lang } from './WinGoView';
 
 const DOWNLOAD_BANNER_IMG = `${import.meta.env.BASE_URL}assets/download/download-banner.jpg`;
@@ -125,101 +125,83 @@ export const DownloadPageView: React.FC<DownloadPageViewProps> = ({
           />
         </div>
 
-        {/* Exact pill buttons stacked cleanly */}
+        {/* Exact pill buttons stacked cleanly — design stays 100% identical even after one-time download */}
         <div className="mt-7 flex flex-col items-center gap-[18px] px-[26px]">
-          {!isDownloadLocked ? (
-            <>
-              {/* 1. Quick installation — warm gold pill */}
-              <button
-                type="button"
-                disabled={isDownloading}
-                onClick={() => onDownloadOnce('quick')}
-                className={`relative w-full h-[46px] rounded-full bg-[#F7BC14] text-white font-medium text-[15.5px] flex items-center justify-center gap-2 transition-transform overflow-hidden ${
-                  isDownloading
-                    ? downloadingKind === 'quick'
-                      ? 'opacity-95 cursor-wait'
-                      : 'opacity-55 cursor-not-allowed'
-                    : 'active:scale-[0.98] cursor-pointer shadow-[0_3px_10px_rgba(247,188,20,0.22)]'
-                }`}
-              >
-                {isDownloading && downloadingKind === 'quick' && downloadProgress > 0 && (
-                  <span
-                    className="absolute inset-y-0 left-0 bg-black/10 transition-[width] duration-150"
-                    style={{ width: `${Math.min(100, downloadProgress)}%` }}
-                  />
+          {/* 1. Quick installation — warm gold pill */}
+          <button
+            type="button"
+            disabled={isDownloading}
+            onClick={() => {
+              if (isDownloadLocked) return;
+              onDownloadOnce('quick');
+            }}
+            className={`relative w-full h-[46px] rounded-full bg-[#F7BC14] text-white font-medium text-[15.5px] flex items-center justify-center gap-2 transition-transform overflow-hidden ${
+              isDownloading
+                ? downloadingKind === 'quick'
+                  ? 'opacity-95 cursor-wait'
+                  : 'opacity-55 cursor-not-allowed'
+                : 'active:scale-[0.98] cursor-pointer shadow-[0_3px_10px_rgba(247,188,20,0.22)]'
+            }`}
+          >
+            {isDownloading && downloadingKind === 'quick' && downloadProgress > 0 && (
+              <span
+                className="absolute inset-y-0 left-0 bg-black/10 transition-[width] duration-150"
+                style={{ width: `${Math.min(100, downloadProgress)}%` }}
+              />
+            )}
+            <span className="relative z-10 flex items-center gap-2">
+              {isDownloading && downloadingKind === 'quick' ? (
+                <Loader2 size={17} className="animate-spin text-white" />
+              ) : (
+                <BoltIcon />
+              )}
+              <span>
+                {progressLabel(
+                  'Quick installation',
+                  'দ্রুত ইনস্টলেশন',
+                  isDownloading && downloadingKind === 'quick'
                 )}
-                <span className="relative z-10 flex items-center gap-2">
-                  {isDownloading && downloadingKind === 'quick' ? (
-                    <Loader2 size={17} className="animate-spin text-white" />
-                  ) : (
-                    <BoltIcon />
-                  )}
-                  <span>
-                    {progressLabel(
-                      'Quick installation',
-                      'দ্রুত ইনস্টলেশন',
-                      isDownloading && downloadingKind === 'quick'
-                    )}
-                  </span>
-                </span>
-              </button>
+              </span>
+            </span>
+          </button>
 
-              {/* 2. Complete Installation — coral-red pill */}
-              <button
-                type="button"
-                disabled={isDownloading}
-                onClick={() => onDownloadOnce('complete')}
-                className={`relative w-full h-[46px] rounded-full bg-[#FB5E5E] text-white font-medium text-[15.5px] flex items-center justify-center gap-2 transition-transform overflow-hidden ${
-                  isDownloading
-                    ? downloadingKind === 'complete'
-                      ? 'opacity-95 cursor-wait'
-                      : 'opacity-55 cursor-not-allowed'
-                    : 'active:scale-[0.98] cursor-pointer shadow-[0_3px_10px_rgba(251,94,94,0.22)]'
-                }`}
-              >
-                {isDownloading && downloadingKind === 'complete' && downloadProgress > 0 && (
-                  <span
-                    className="absolute inset-y-0 left-0 bg-black/10 transition-[width] duration-150"
-                    style={{ width: `${Math.min(100, downloadProgress)}%` }}
-                  />
+          {/* 2. Complete Installation — coral-red pill */}
+          <button
+            type="button"
+            disabled={isDownloading}
+            onClick={() => {
+              if (isDownloadLocked) return;
+              onDownloadOnce('complete');
+            }}
+            className={`relative w-full h-[46px] rounded-full bg-[#FB5E5E] text-white font-medium text-[15.5px] flex items-center justify-center gap-2 transition-transform overflow-hidden ${
+              isDownloading
+                ? downloadingKind === 'complete'
+                  ? 'opacity-95 cursor-wait'
+                  : 'opacity-55 cursor-not-allowed'
+                : 'active:scale-[0.98] cursor-pointer shadow-[0_3px_10px_rgba(251,94,94,0.22)]'
+            }`}
+          >
+            {isDownloading && downloadingKind === 'complete' && downloadProgress > 0 && (
+              <span
+                className="absolute inset-y-0 left-0 bg-black/10 transition-[width] duration-150"
+                style={{ width: `${Math.min(100, downloadProgress)}%` }}
+              />
+            )}
+            <span className="relative z-10 flex items-center gap-2">
+              {isDownloading && downloadingKind === 'complete' ? (
+                <Loader2 size={17} className="animate-spin text-white" />
+              ) : (
+                <TrayDownloadIcon />
+              )}
+              <span>
+                {progressLabel(
+                  'Complete Installation',
+                  'সম্পূর্ণ ইনস্টলেশন',
+                  isDownloading && downloadingKind === 'complete'
                 )}
-                <span className="relative z-10 flex items-center gap-2">
-                  {isDownloading && downloadingKind === 'complete' ? (
-                    <Loader2 size={17} className="animate-spin text-white" />
-                  ) : (
-                    <TrayDownloadIcon />
-                  )}
-                  <span>
-                    {progressLabel(
-                      'Complete Installation',
-                      'সম্পূর্ণ ইনস্টলেশন',
-                      isDownloading && downloadingKind === 'complete'
-                    )}
-                  </span>
-                </span>
-              </button>
-            </>
-          ) : (
-            <div className="w-full rounded-[14px] bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-3.5 flex items-start gap-2.5 text-[#065F46]">
-              <CheckCircle2 size={20} className="text-[#10B981] shrink-0 mt-0.5" />
-              <div className="text-[12.5px] leading-snug">
-                <div className="font-semibold text-[#065F46]">
-                  {isBn
-                    ? 'একবার ডাউনলোড সম্পন্ন হয়েছে'
-                    : 'One-time download completed'}
-                </div>
-                <p className="mt-0.5 text-[#047857]">
-                  {isStandaloneHtml
-                    ? isBn
-                      ? 'এই অফলাইন অ্যাপ ফাইল থেকে পুনরায় ডাউনলোড করা যাবে না।'
-                      : 'Downloads are disabled inside the exported offline app file.'
-                    : isBn
-                    ? 'আপনি ইতিমধ্যে এই প্রিভিউ থেকে একবার ডাউনলোড করেছেন। দ্বিতীয়বার ডাউনলোড বন্ধ রাখা হয়েছে।'
-                    : 'This preview allows only one HTML download. Repeat downloads are disabled.'}
-                </p>
-              </div>
-            </div>
-          )}
+              </span>
+            </span>
+          </button>
 
           {/* 3. Version history — sky-blue expandable pill */}
           <button

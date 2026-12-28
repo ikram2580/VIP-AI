@@ -69,6 +69,7 @@ import {
   type MissionDef,
   type RebateRecord,
 } from './components/ActivityBonusViews';
+import { SignalAppOverlay } from './components/SignalAppOverlay';
 
 const DESKTOP_APP_ICON = `${import.meta.env.BASE_URL}assets/home-float/desktop-app-icon.png`;
 
@@ -145,8 +146,8 @@ interface ActiveProfile {
   email: string;
 }
 
-const USERS_KEY = 'hgnice_users_v1';
-const SESSION_KEY = 'hgnice_session_v1';
+const USERS_KEY = 'hgnice_users_v2';
+const SESSION_KEY = 'hgnice_session_v3';
 const REMEMBER_KEY = 'hgnice_remember_v1';
 const BALANCE_KEY = 'hgnice_balance_v1';
 const DEPOSITS_KEY = 'hgnice_deposits_v3';
@@ -158,7 +159,7 @@ const GIFTS_KEY = 'hgnice_gifts_v1';
 const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
 const DEVICE_ID_KEY = 'hgnice_device_id_v1';
-const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v2';
+const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v3';
 const TRANSACTIONS_KEY = 'hgnice_transactions_v1';
 const BONUS_STATE_KEY = 'hgnice_bonus_state_v1';
 const ATTENDANCE_KEY = 'hgnice_attendance_v1';
@@ -618,6 +619,32 @@ function saveUsers(users: StoredUser[]) {
   }
 }
 
+function hasValidRegisteredSession(): boolean {
+  try {
+    const sessionRaw = localStorage.getItem(SESSION_KEY);
+    if (!sessionRaw) return false;
+    const session = JSON.parse(sessionRaw) as {
+      countryCode?: string;
+      phone?: string;
+    };
+    if (!session?.phone || !session?.countryCode) {
+      localStorage.removeItem(SESSION_KEY);
+      return false;
+    }
+    const users = loadUsers();
+    const exists = users.some(
+      (u) => u.countryCode === session.countryCode && u.phone === session.phone
+    );
+    if (!exists) {
+      localStorage.removeItem(SESSION_KEY);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function loadBalance(): number {
   try {
     const raw = localStorage.getItem(BALANCE_KEY);
@@ -710,17 +737,14 @@ function normalizePhone(raw: string): string {
 
 export function App() {
   const frameRef = useRef<HTMLDivElement>(null);
+  const [dockEl, setDockEl] = useState<HTMLDivElement | null>(null);
   const homeScrollRef = useRef<HTMLDivElement>(null);
   const accountScrollRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const [screen, setScreen] = useState<Screen>(() => {
-    try {
-      return localStorage.getItem(SESSION_KEY) ? 'home' : 'login';
-    } catch {
-      return 'login';
-    }
-  });
+  const [screen, setScreen] = useState<Screen>(() =>
+    hasValidRegisteredSession() ? 'home' : 'register'
+  );
   const [returnScreen, setReturnScreen] = useState<Screen>('account');
   const [homeSection, setHomeSection] = useState<HomeSection>('lottery');
   const [receiptTarget, setReceiptTarget] = useState<DepositRecord | null>(null);
@@ -844,27 +868,99 @@ export function App() {
     });
   };
 
-  // Register invite code (optional URL prefill) & live user registry trigger
+  // Register invite code (URL prefill or default code) & live user registry trigger
   const [regInvite, setRegInvite] = useState(() => {
     try {
       const p = new URLSearchParams(window.location.search).get('invite') || '';
-      return p.replace(/\D/g, '').slice(0, 16);
+      const clean = p.replace(/\D/g, '').slice(0, 16);
+      return clean || '48392017';
     } catch {
-      return '';
+      return '48392017';
     }
   });
   const [usersVersion, setUsersVersion] = useState(0);
 
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [signalBoxAlert, setSignalBoxAlert] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
+  const triggerSignalBoxAlert = (text: string) => {
+    setSignalBoxAlert({ id: Date.now(), text });
+  };
+  const [registerRefreshKey, setRegisterRefreshKey] = useState(0);
+  // Do NOT show the register banner on initial page load — only after an unregistered login attempt
+  const [registerNotice, setRegisterNotice] = useState<string | null>(null);
   const [accountRefreshing, setAccountRefreshing] = useState(false);
   const [bannerIndex, setBannerIndex] = useState(0);
-  const [announcementOpen, setAnnouncementOpen] = useState<boolean>(() => {
-    try {
-      return !!localStorage.getItem(SESSION_KEY);
-    } catch {
-      return false;
+  const [announcementOpen, setAnnouncementOpen] = useState<boolean>(() =>
+    hasValidRegisteredSession()
+  );
+
+  // Hard runtime guard:
+  // 1) Never allow Login page when zero registered accounts exist.
+  // 2) Never allow any app page without a valid registered session.
+  // 3) Never allow Win Go game page without a verified deposit for this account.
+  useEffect(() => {
+    const isAuthScreen =
+      screen === 'register' || screen === 'login' || screen === 'forgot';
+    if (screen === 'login' && loadUsers().length === 0) {
+      const msg = 'আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।';
+      setRegisterNotice(msg);
+      setRegisterRefreshKey((k) => k + 1);
+      triggerSignalBoxAlert('Register a New Account');
+      showToast(msg);
+      setScreen('register');
+      return;
     }
-  });
+    if (!isAuthScreen && !hasValidRegisteredSession()) {
+      setAnnouncementOpen(false);
+      setScreen('register');
+      return;
+    }
+    if (screen === 'wingo') {
+      const hasVerifiedDep = deposits.some(
+        (d) =>
+          d.status === 'complete' &&
+          d.amount > 0 &&
+          d.userUid === activeProfile.uid
+      );
+      if (!hasVerifiedDep) {
+        const msg = 'আগে ডিপোজিট করুন, তারপর সিগন্যাল নিবেন।';
+        triggerSignalBoxAlert('Deposit Required');
+        showToast(msg);
+        openDepositFrom('home');
+      }
+    }
+  }, [screen, deposits, activeProfile.uid]);
+
+  const openWinGoGuarded = (tab: 'game' | 'my', from: Screen) => {
+    if (!hasValidRegisteredSession()) {
+      const msg = 'আগে রেজিস্ট্রেশন করুন, তারপর একাউন্ট করুন।';
+      setAnnouncementOpen(false);
+      setRegisterNotice(msg);
+      setRegisterRefreshKey((k) => k + 1);
+      triggerSignalBoxAlert('Register a New Account');
+      showToast(msg);
+      setScreen('register');
+      return;
+    }
+    const hasVerifiedDep = deposits.some(
+      (d) =>
+        d.status === 'complete' &&
+        d.amount > 0 &&
+        d.userUid === activeProfile.uid
+    );
+    if (!hasVerifiedDep) {
+      const msg = 'আগে ডিপোজিট করুন, তারপর সিগন্যাল নিবেন।';
+      triggerSignalBoxAlert('Deposit Required');
+      showToast(msg);
+      openDepositFrom(from);
+      return;
+    }
+    setWingoInitialTab(tab);
+    setScreen('wingo');
+  };
   const [firstDepModalOpen, setFirstDepModalOpen] = useState<boolean>(false);
   const [claimedBonusTiers, setClaimedBonusTiers] = useState<number[]>(() =>
     loadClaimedBonusTiers(ensureProfileForSession().uid)
@@ -1038,9 +1134,9 @@ export function App() {
   }, []);
 
   const showToast = (message: string) => {
-    setToast(message);
+    setToast({ id: Date.now(), text: message });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
   };
 
   const updateBalance = (next: number) => {
@@ -1074,6 +1170,7 @@ export function App() {
       ).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(
         now.getSeconds()
       ).padStart(2, '0')}`,
+      userUid: activeProfile.uid,
     };
     const nextList = [record, ...deposits].slice(0, 30);
     setDeposits(nextList);
@@ -1097,10 +1194,10 @@ export function App() {
     const nextList = deposits.some((item) => item.id === orderId)
       ? deposits.map((item) =>
           item.id === orderId
-            ? { ...item, status: 'complete' as const, trxId }
+            ? { ...item, status: 'complete' as const, trxId, userUid: item.userUid || activeProfile.uid }
             : item
         )
-      : [{ ...target, status: 'complete' as const, trxId }, ...deposits].slice(
+      : [{ ...target, status: 'complete' as const, trxId, userUid: target.userUid || activeProfile.uid }, ...deposits].slice(
           0,
           30
         );
@@ -1184,8 +1281,17 @@ export function App() {
     setCashierTarget(null);
     setReceiptTarget(null);
     setScreen('account');
+    const unlockedCredits = target.amount >= 500 ? Math.floor(target.amount / 500) : 1;
+    const signalNote =
+      target.amount >= 500
+        ? isBn
+          ? ` • ${unlockedCredits}টি Number Signal আনলক!`
+          : ` • ${unlockedCredits} Number Signal(s) unlocked!`
+        : isBn
+        ? ' • ১টি BIG/SMALL Signal আনলক!'
+        : ' • 1 BIG/SMALL Signal unlocked!';
     showToast(
-      awardedBonus > 0
+      (awardedBonus > 0
         ? isBn
           ? `ডিপোজিট সফল! ৳${target.amount.toFixed(2)} + ৳${awardedBonus.toFixed(
               2
@@ -1195,7 +1301,8 @@ export function App() {
             )} bonus credited`
         : isBn
         ? `${target.channel} ডিপোজিট সফল হয়েছে! ৳${target.amount.toFixed(2)} যুক্ত হয়েছে`
-        : `${target.channel} deposit complete! ৳${target.amount.toFixed(2)} credited`
+        : `${target.channel} deposit complete! ৳${target.amount.toFixed(2)} credited`) +
+        (!alreadyCompleted ? signalNote : '')
     );
   };
 
@@ -1685,11 +1792,14 @@ export function App() {
       return u.countryCode === countryCode && uClean === normalizedForMatch;
     });
     if (!matched) {
-      showToast(
-        isBn
-          ? 'এই নাম্বারটি রেজিস্ট্রেশন করা নেই, আগে রেজিস্ট্রেশন করুন'
-          : 'Account not found. Please register first'
-      );
+      const topMsg = 'আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।';
+      setPhone('');
+      setPassword('');
+      setRegisterNotice(topMsg);
+      setRegisterRefreshKey((k) => k + 1);
+      triggerSignalBoxAlert('Register a New Account');
+      showToast(topMsg);
+      setScreen('register');
       return;
     }
     if (matched.password !== password) {
@@ -1813,6 +1923,7 @@ export function App() {
     setPassword('');
     setRemember(false);
     setRegInvite('');
+    setRegisterNotice(null);
     setScreen('home');
     return true;
   };
@@ -2437,11 +2548,9 @@ export function App() {
 
   return (
     <div className="min-h-[100dvh] w-full bg-[#ECEEF7] flex items-stretch md:items-center justify-center md:py-3 md:px-4">
-      {/* Mobile viewport shell */}
-      <div
-        ref={frameRef}
-        className="relative w-full max-w-[430px] h-[100dvh] md:h-[min(100dvh-24px,920px)] md:rounded-[28px] md:border md:border-[#DDE2EF] bg-[#F7F8FF] overflow-hidden shadow-[0_14px_44px_rgba(24,29,56,0.14)]"
-      >
+      {/* Mobile viewport shell (club app on top + DRAGON X dock cleanly underneath) */}
+      <div className="relative flex flex-col w-full max-w-[430px] h-[100dvh] md:h-[min(100dvh-24px,920px)] md:rounded-[28px] md:border md:border-[#DDE2EF] bg-[#F7F8FF] overflow-hidden shadow-[0_14px_44px_rgba(24,29,56,0.14)]">
+        <div ref={frameRef} className="relative flex-1 min-h-0 w-full overflow-hidden">
         {/* LOGIN PAGE — exact screenshot overlay */}
         {screen === 'login' && (
           <div className="w-full h-full overflow-y-auto bg-[#F7F8FF] flex items-start justify-center">
@@ -2582,13 +2691,27 @@ export function App() {
         {/* REGISTER PAGE */}
         {screen === 'register' && (
           <RegisterView
+            key={registerRefreshKey}
             lang={lang}
             initialCountryCode={countryCode}
             initialInviteCode={regInvite}
+            noticeMessage={registerNotice}
             onSelectLang={handleSelectLang}
             onCheckPhoneExists={checkPhoneExists}
             onSubmit={handleRegisterSubmit}
-            onGoLogin={() => setScreen('login')}
+            onGoLogin={() => {
+              if (loadUsers().length === 0) {
+                const msg = 'আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।';
+                setRegisterNotice(msg);
+                setRegisterRefreshKey((k) => k + 1);
+                triggerSignalBoxAlert('Register a New Account');
+                showToast(msg);
+                setScreen('register');
+                return;
+              }
+              setRegisterNotice(null);
+              setScreen('login');
+            }}
           />
         )}
 
@@ -2745,10 +2868,7 @@ export function App() {
                   <button
                     type="button"
                     aria-label="Open Win Go"
-                    onClick={() => {
-                      setWingoInitialTab('game');
-                      setScreen('wingo');
-                    }}
+                    onClick={() => openWinGoGuarded('game', 'home')}
                     className="absolute left-[3.43%] top-[28.80%] w-[93.15%] h-[5.18%] rounded-2xl bg-transparent cursor-pointer active:bg-white/20"
                   />
 
@@ -3321,10 +3441,7 @@ export function App() {
                 <button
                   type="button"
                   aria-label="Game History"
-                  onClick={() => {
-                    setWingoInitialTab('my');
-                    setScreen('wingo');
-                  }}
+                  onClick={() => openWinGoGuarded('my', 'account')}
                   className="absolute left-[3.24%] top-[34.20%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
                 />
 
@@ -3598,10 +3715,7 @@ export function App() {
             withdrawals={withdrawals}
             onOpenDeposit={() => openDepositFrom('wallet')}
             onOpenWithdraw={(view) => openWithdrawFrom('wallet', view)}
-            onOpenLottery={() => {
-              setWingoInitialTab('game');
-              setScreen('wingo');
-            }}
+            onOpenLottery={() => openWinGoGuarded('game', 'wallet')}
             onBack={() => setScreen(returnScreen === 'wallet' ? 'home' : returnScreen)}
             onBottomNav={(t) => handleBottomNav(t, 'wallet')}
             onToast={showToast}
@@ -3689,10 +3803,7 @@ export function App() {
             claimedMissionIds={bonusState.claimedMissionIds}
             claimRecords={bonusState.claimRecords}
             onClaimMission={handleClaimMission}
-            onGoBet={() => {
-              setWingoInitialTab('game');
-              setScreen('wingo');
-            }}
+            onGoBet={() => openWinGoGuarded('game', 'activity-award')}
             onBack={() => setScreen('activity')}
           />
         )}
@@ -3723,10 +3834,7 @@ export function App() {
         {screen === 'super-jackpot' && (
           <SuperJackpotView
             lang={lang}
-            onGoBet={() => {
-              setWingoInitialTab('game');
-              setScreen('wingo');
-            }}
+            onGoBet={() => openWinGoGuarded('game', 'super-jackpot')}
             onBack={() => setScreen('activity')}
           />
         )}
@@ -3912,15 +4020,45 @@ export function App() {
           />
         )}
 
-        {/* Minimal transient feedback toast */}
+        {/* Floating DRAGON X Signal App Panel Overlay (live WINGO API synced, pure box + bottom dock) */}
+        <SignalAppOverlay
+          containerRef={frameRef}
+          dockElement={dockEl}
+          lang={lang}
+          activeScreen={screen}
+          hasBottomNav={
+            screen === 'home' ||
+            screen === 'account' ||
+            screen === 'wallet' ||
+            screen === 'promotion' ||
+            screen === 'activity'
+          }
+          isAuthenticated={screen !== 'login' && screen !== 'register' && screen !== 'forgot'}
+          uid={activeProfile.uid}
+          deposits={deposits}
+          signalBoxAlert={signalBoxAlert}
+          onGoRegister={(notice) => {
+            setRegisterNotice(notice);
+            triggerSignalBoxAlert(notice);
+            setScreen('register');
+          }}
+          onGoDeposit={() => openDepositFrom(screen)}
+          onToast={showToast}
+        />
+
+        {/* Animated center-screen feedback message (outside Signal Box) */}
         {toast && (
           <div
+            key={toast.id}
             role="status"
-            className="pointer-events-none fixed md:absolute left-1/2 -translate-x-1/2 bottom-[112px] z-50 max-w-[88%] rounded-full bg-[#1E2637]/90 text-white text-[13px] font-medium px-4 py-2 text-center shadow-lg"
+            className="pointer-events-none animate-popup-bounce absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] w-[82%] max-w-[320px] rounded-2xl bg-[#14070a]/95 border border-[#f0b44c]/65 text-[#ffe19c] text-[14px] font-bold leading-relaxed px-5 py-3.5 text-center shadow-[0_18px_46px_rgba(0,0,0,0.55),0_0_24px_rgba(240,180,76,0.2)]"
           >
-            {toast}
+            {toast.text}
           </div>
         )}
+        </div>
+        {/* Dedicated bottom slot for DRAGON X dock — sits strictly below the club container */}
+        <div ref={setDockEl} className="shrink-0 w-full z-[47]" />
       </div>
     </div>
   );

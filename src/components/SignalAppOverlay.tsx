@@ -1,0 +1,2504 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Activity,
+  History,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Wallet,
+  X,
+} from 'lucide-react';
+import type { DepositRecord } from './DepositView';
+import type { Lang } from './WinGoView';
+import {
+  calculateSignalEntitlement,
+  computeBigSmallAnalysis,
+  computeNumberSignalCandidate,
+  fetchLiveWinGoState,
+  fetchWinGo30SHistory,
+  formatSignalTimestamp,
+  getTodayKey,
+  loadSignalLog,
+  saveSignalLog,
+  settleSignalLogWithHistory,
+  type LiveApiRound,
+  type LiveWinGoState,
+  type SignalLogEntry,
+} from '../lib/wingoSignalEngine';
+
+const BASE = import.meta.env.BASE_URL;
+const CREST_IMG = `${BASE}assets/signal/crest.jpg`;
+const HEAD_IMG = `${BASE}assets/signal/dragon-head.png`;
+const HAND_IMG = `${BASE}assets/signal/hand.png`;
+const POSTER_IMG = `${BASE}assets/signal/bg-poster.jpg`;
+const BG_VIDEO = `${BASE}assets/signal/bg-video.mp4`;
+
+const CIRC = 2 * Math.PI * 11.5;
+const ORB_CIRC = 2 * Math.PI * 31;
+
+interface SignalAppOverlayProps {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  dockElement?: HTMLDivElement | null;
+  lang: Lang;
+  activeScreen: string;
+  hasBottomNav: boolean;
+  isAuthenticated: boolean;
+  uid: string;
+  deposits: DepositRecord[];
+  signalBoxAlert?: { id: number; text: string } | null;
+  onGoRegister: (notice: string) => void;
+  onGoDeposit: () => void;
+  onToast: (msg: string) => void;
+}
+
+type PanelTab = 'signal' | 'history' | 'log';
+type HistoryMode = '1m' | '30s';
+
+function getBallBgClass(color: LiveApiRound['color']): string {
+  if (color === 'green') return 'bg-[#18B660] text-white';
+  if (color === 'red') return 'bg-[#F95959] text-white';
+  if (color === 'violet') return 'bg-[#9B51E0] text-white';
+  if (color === 'green-violet') {
+    return 'bg-gradient-to-br from-[#18B660] via-[#18B660] to-[#9B51E0] text-white';
+  }
+  return 'bg-gradient-to-br from-[#F95959] via-[#F95959] to-[#9B51E0] text-white';
+}
+
+export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
+  containerRef,
+  dockElement = null,
+  lang,
+  activeScreen,
+  hasBottomNav,
+  isAuthenticated,
+  uid,
+  deposits,
+  signalBoxAlert = null,
+  onGoRegister,
+  onGoDeposit,
+  onToast,
+}) => {
+  const isBn = lang === 'bn';
+
+  // Starts visible so users immediately see DRAGON X Signal Box status (Hide/Show button minimizes to orb)
+  const [minimized, setMinimized] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState<PanelTab>('signal');
+  const [historyMode, setHistoryMode] = useState<HistoryMode>('1m');
+  const [history30s, setHistory30s] = useState<LiveApiRound[]>([]);
+  const [loading30s, setLoading30s] = useState(false);
+  const [localBoxNotice, setLocalBoxNotice] = useState<string | null>(null);
+
+  // Hide dock & floating box ONLY on payment cashier/receipt views so registration/login/home/wingo all show Signal Box
+  const hideDock = activeScreen === 'cashier' || activeScreen === 'receipt';
+  const hideOverlayChrome = hideDock;
+
+  // Local synchronized WinGo market state
+  const [apiState, setApiState] = useState<LiveWinGoState>(() => ({
+    currentPeriod: '----',
+    previousPeriod: null,
+    endTime: (Math.floor(Date.now() / 60000) + 1) * 60000,
+    history: [],
+    latestRound: null,
+    source: 'local-market',
+    lastSyncedAt: 0,
+  }));
+  const [syncing, setSyncing] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(60);
+
+  // Per-account persisted Signal Usage Log
+  const [signalLog, setSignalLog] = useState<SignalLogEntry[]>(() =>
+    isAuthenticated ? loadSignalLog(uid) : []
+  );
+
+  // Reload log & clear active glyph whenever account changes
+  useEffect(() => {
+    setSignalLog(isAuthenticated ? loadSignalLog(uid) : []);
+    setActiveSignal(null);
+    activeCharRef.current = null;
+  }, [isAuthenticated, uid]);
+
+  // Currently active unlocked signal displayed inside the pure DRAGON X box
+  const [activeSignal, setActiveSignal] = useState<SignalLogEntry | null>(null);
+  const [flashActive, setFlashActive] = useState(false);
+  const [impactActive, setImpactActive] = useState(false);
+  const [digitPopKey, setDigitPopKey] = useState(0);
+
+  // Derived per-account entitlement & real API analysis
+  const entitlement = useMemo(
+    () => calculateSignalEntitlement(deposits, signalLog, getTodayKey(), uid),
+    [deposits, signalLog, uid]
+  );
+
+  const bigSmallAnalysis = useMemo(
+    () => computeBigSmallAnalysis(apiState.history),
+    [apiState.history]
+  );
+
+  const numberAnalysis = useMemo(
+    () => computeNumberSignalCandidate(apiState.history, apiState.currentPeriod),
+    [apiState.history, apiState.currentPeriod]
+  );
+
+  const settledStats = useMemo(() => {
+    const matched = signalLog.filter((e) => e.status === 'matched').length;
+    const missed = signalLog.filter((e) => e.status === 'missed').length;
+    const pending = signalLog.filter((e) => e.status === 'pending').length;
+    const settled = matched + missed;
+    const winRatePct = settled > 0 ? Math.round((matched / settled) * 100) : 0;
+    const totalVerifiedDeposits = entitlement.quotas.length;
+    const totalDepositedAmount = entitlement.quotas.reduce((sum, q) => sum + q.amount, 0);
+    return {
+      matched,
+      missed,
+      pending,
+      settled,
+      winRatePct,
+      totalVerifiedDeposits,
+      totalDepositedAmount,
+    };
+  }, [signalLog, entitlement.quotas]);
+
+  // Auto-open floating Signal Box & show notice when parent triggers an auth/deposit alert
+  useEffect(() => {
+    if (!signalBoxAlert?.text) return;
+    setLocalBoxNotice(signalBoxAlert.text);
+    setMinimized(false);
+    setPanelOpen(false);
+  }, [signalBoxAlert?.id, signalBoxAlert?.text]);
+
+  // Clear stale notice automatically once user registers/logs in or gets a verified deposit
+  useEffect(() => {
+    if (isAuthenticated && entitlement.remainingTotal > 0) {
+      setLocalBoxNotice(null);
+    }
+  }, [isAuthenticated, entitlement.remainingTotal]);
+
+  // Auto-open floating Signal Box when user enters WinGo with valid unused deposit credits
+  const prevScreenRef = useRef<string>(activeScreen);
+  useEffect(() => {
+    const prev = prevScreenRef.current;
+    prevScreenRef.current = activeScreen;
+    if (
+      activeScreen === 'wingo' &&
+      prev !== 'wingo' &&
+      isAuthenticated &&
+      entitlement.remainingTotal > 0 &&
+      !entitlement.dailyLimitReached
+    ) {
+      setMinimized(false);
+    }
+  }, [activeScreen, isAuthenticated, entitlement.remainingTotal, entitlement.dailyLimitReached]);
+
+  // Refs for pure DRAGON X box, guardian dragon, FX canvas, fire/ice canvas, and video
+  const floatRef = useRef<HTMLDivElement | null>(null);
+  const orbRef = useRef<HTMLDivElement | null>(null);
+  const headRef = useRef<HTMLDivElement | null>(null);
+  const handLRef = useRef<HTMLImageElement | null>(null);
+  const handRRef = useRef<HTMLImageElement | null>(null);
+  const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fireCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const posRef = useRef<{ x: number; y: number }>({ x: 80, y: 112 });
+  const orbPosRef = useRef<{ x: number; y: number }>({ x: 14, y: 420 });
+  const initializedPosRef = useRef(false);
+
+  // Full-fidelity animation refs (matching nexo-signal HTML exactly)
+  const gPhaseRef = useRef<'idle' | 'liquid' | 'freeze_hold' | 'charge' | 'fire'>('idle');
+  const pStartRef = useRef<number>(0);
+  const didHitRef = useRef(false);
+  const gTickRef = useRef(0);
+  const puffsRef = useRef<
+    Array<{ x: number; y: number; vx: number; vy: number; r: number; l: number; m: number; k: number }>
+  >([]);
+  const lastRingRef = useRef(0);
+  const lastIceRingRef = useRef(0);
+
+  const activeCharRef = useRef<string | null>(null);
+  const dIgnitedRef = useRef(false);
+  const igniteAmtRef = useRef(0);
+  const wasIgnRef = useRef(false);
+  const flashBRef = useRef(0);
+  const fdTickRef = useRef(0);
+  const ignFbRef = useRef<number | null>(null);
+  const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bufCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fFlamesRef = useRef<
+    Array<{ x: number; y: number; vx: number; vy: number; r: number; l: number; m: number; h: number }>
+  >([]);
+  const oTongRef = useRef<
+    Array<{ x: number; y: number; vx: number; vy: number; r: number; l: number; m: number; h: number }>
+  >([]);
+  const fPartsRef = useRef<
+    Array<{ x: number; y: number; vx: number; vy: number; r: number; a: number; d: number; k: string }>
+  >([]);
+
+  const busyPollRef = useRef(false);
+  const apiStateRef = useRef(apiState);
+  apiStateRef.current = apiState;
+  const minimizedRef = useRef(minimized);
+  minimizedRef.current = minimized;
+
+  // Clamp coordinates cleanly inside the app container
+  const clampBox = useCallback(
+    (x: number, y: number, isOrb: boolean) => {
+      const box = containerRef.current?.getBoundingClientRect();
+      const cw = box?.width || 420;
+      const ch = box?.height || 760;
+      const w = isOrb ? 68 : 228;
+      const h = isOrb ? 68 : 158;
+      const padX = 12;
+      const padTop = isOrb ? 14 : 90;
+      // Container itself now ends cleanly above the 48px dock
+      const padBottom = hasBottomNav ? 104 : 16;
+      return {
+        x: Math.min(Math.max(padX, cw - w - padX), Math.max(padX, x)),
+        y: Math.min(Math.max(padTop, ch - h - padBottom), Math.max(padTop, y)),
+      };
+    },
+    [containerRef, hasBottomNav]
+  );
+
+  const applyPositions = useCallback(() => {
+    if (orbRef.current) {
+      const p = clampBox(orbPosRef.current.x, orbPosRef.current.y, true);
+      orbPosRef.current = p;
+      orbRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
+    }
+    if (floatRef.current) {
+      const p = clampBox(posRef.current.x, posRef.current.y, false);
+      posRef.current = p;
+      floatRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
+    }
+  }, [clampBox]);
+
+  useEffect(() => {
+    if (initializedPosRef.current) return;
+    const rect = containerRef.current?.getBoundingClientRect();
+    const cw = rect?.width || 400;
+    const ch = rect?.height || 760;
+    orbPosRef.current = clampBox(12, ch - 230, true);
+    posRef.current = clampBox(Math.round((cw - 228) / 2), Math.max(120, ch - 190), false);
+    initializedPosRef.current = true;
+    applyPositions();
+  }, [applyPositions, clampBox, containerRef]);
+
+  useEffect(() => {
+    applyPositions();
+    const onResize = () => applyPositions();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [applyPositions, minimized, hasBottomNav, hideOverlayChrome]);
+
+  // Auto-play background looping video
+  const tryPlayVideo = useCallback(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.defaultMuted = true;
+    v.muted = true;
+    v.volume = 0;
+    const p = v.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!minimized && !hideOverlayChrome) tryPlayVideo();
+  }, [minimized, hideOverlayChrome, tryPlayVideo]);
+
+  // Poll live real WINGO 30S API endpoint
+  const poll30s = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading30s(true);
+    try {
+      const list = await fetchWinGo30SHistory();
+      if (list.length > 0) setHistory30s(list);
+    } finally {
+      if (showSpinner) setLoading30s(false);
+    }
+  }, []);
+
+  // Poll live real WINGO API endpoints
+  const pollApi = useCallback(
+    async (manual = false) => {
+      if (busyPollRef.current) return;
+      busyPollRef.current = true;
+      if (manual) setSyncing(true);
+      try {
+        const next = await fetchLiveWinGoState();
+        setApiState(next);
+
+        if (isAuthenticated && uid && next.history.length > 0) {
+          setSignalLog((prev) => {
+            const { entries, changed } = settleSignalLogWithHistory(prev, next.history);
+            if (changed) saveSignalLog(uid, entries);
+            return changed ? entries : prev;
+          });
+        }
+      } finally {
+        busyPollRef.current = false;
+        if (manual) setSyncing(false);
+      }
+    },
+    [isAuthenticated, uid]
+  );
+
+  useEffect(() => {
+    if (!panelOpen || panelTab !== 'history' || historyMode !== '30s') return;
+    void poll30s(history30s.length === 0);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void poll30s(false);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [panelOpen, panelTab, historyMode, history30s.length, poll30s]);
+
+  // Sync activeSignal outcome OR clear when new period starts so stale signals never mislead
+  useEffect(() => {
+    if (!activeSignal) return;
+    if (
+      apiState.currentPeriod !== '----' &&
+      activeSignal.period !== apiState.currentPeriod
+    ) {
+      // Clear expired period's glyph cleanly from the DRAGON X box
+      setActiveSignal(null);
+      activeCharRef.current = null;
+      return;
+    }
+    const updated = signalLog.find((e) => e.id === activeSignal.id);
+    if (updated && updated.status !== activeSignal.status) {
+      setActiveSignal(updated);
+    }
+  }, [activeSignal, apiState.currentPeriod, signalLog]);
+
+  // Adaptive live API polling
+  useEffect(() => {
+    let alive = true;
+    let timerId: number | null = null;
+
+    const tickPoll = async () => {
+      if (!alive) return;
+      if (!document.hidden) await pollApi(false);
+      const lm = apiStateRef.current.endTime - Date.now();
+      const delay =
+        lm <= 6000 || lm >= 54000 || apiStateRef.current.history.length === 0 ? 1000 : 2500;
+      if (alive) timerId = window.setTimeout(tickPoll, delay);
+    };
+
+    pollApi(false).then(() => {
+      if (alive) timerId = window.setTimeout(tickPoll, 1800);
+    });
+
+    return () => {
+      alive = false;
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, [pollApi]);
+
+  // Countdown clock synced to API endTime
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const lm = apiStateRef.current.endTime - Date.now();
+      const s = Math.max(0, Math.ceil(lm / 1000));
+      setSecondsLeft(s);
+      if (lm <= 0) {
+        setApiState((prev) => ({
+          ...prev,
+          endTime: (Math.floor((Date.now() + 500) / 60000) + 1) * 60000,
+        }));
+        pollApi(false);
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [pollApi]);
+
+  // Initialize offscreen mask/buffer canvases & flame particles (exact math from nexo-signal)
+  useEffect(() => {
+    const FW = 200;
+    const FH = 200;
+    const mc = document.createElement('canvas');
+    mc.width = FW;
+    mc.height = FH;
+    maskCanvasRef.current = mc;
+    const bc = document.createElement('canvas');
+    bc.width = FW;
+    bc.height = FH;
+    bufCanvasRef.current = bc;
+
+    const seed: typeof fFlamesRef.current = [];
+    for (let i = 0; i < 65; i++) {
+      const r = Math.random();
+      const h = r < 0.14 ? 4 : r < 0.3 ? 0 : r < 0.58 ? 1 : r < 0.84 ? 2 : 3;
+      seed.push({
+        x: 42 + Math.random() * (FW - 84),
+        y: 45 + Math.random() * (FH - 60),
+        vx: (Math.random() - 0.5) * 1.3,
+        vy: -(2.4 + Math.random() * 3.1),
+        r: h === 4 ? 12 + Math.random() * 10 : 18 + Math.random() * 24,
+        l: Math.random() * 24,
+        m: 30 + Math.random() * 30,
+        h,
+      });
+    }
+    fFlamesRef.current = seed;
+  }, []);
+
+  const drawGlyph = (ctx: CanvasRenderingContext2D, ch: string, mode: 'f' | 's') => {
+    const isLetter = !/^[0-9]$/.test(ch);
+    ctx.font = isLetter
+      ? '900 112px "Outfit","Arial Black",sans-serif'
+      : '900 132px "Outfit","Arial Black",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (mode === 'f') ctx.fillText(ch, 100, 104);
+    else ctx.strokeText(ch, 100, 104);
+  };
+
+  const setAnimatedGlyph = useCallback((ch: string, igniteNow: boolean) => {
+    activeCharRef.current = ch;
+    dIgnitedRef.current = igniteNow;
+    igniteAmtRef.current = igniteNow ? 1 : 0;
+    wasIgnRef.current = igniteNow;
+    const mc = maskCanvasRef.current;
+    if (mc) {
+      const mctx = mc.getContext('2d');
+      if (mctx) {
+        mctx.clearRect(0, 0, 200, 200);
+        mctx.fillStyle = '#fff';
+        drawGlyph(mctx, ch, 'f');
+      }
+    }
+  }, []);
+
+  const igniteDigit = useCallback(() => {
+    if (ignFbRef.current) {
+      window.clearTimeout(ignFbRef.current);
+      ignFbRef.current = null;
+    }
+    dIgnitedRef.current = true;
+    setFlashActive(false);
+    setImpactActive(false);
+    window.requestAnimationFrame(() => {
+      setFlashActive(true);
+      setImpactActive(true);
+      window.setTimeout(() => setFlashActive(false), 450);
+      window.setTimeout(() => setImpactActive(false), 320);
+    });
+  }, []);
+
+  const triggerDragonAnimation = useCallback(
+    (glyph: string) => {
+      if (ignFbRef.current) {
+        window.clearTimeout(ignFbRef.current);
+        ignFbRef.current = null;
+      }
+      setAnimatedGlyph(glyph, false);
+      setDigitPopKey((k) => k + 1);
+      gPhaseRef.current = 'liquid';
+      pStartRef.current = performance.now();
+      didHitRef.current = false;
+      ignFbRef.current = window.setTimeout(igniteDigit, 5600);
+    },
+    [igniteDigit, setAnimatedGlyph]
+  );
+
+  // Full-fidelity guardian dragon + laser eye rays + fire breath + ice-to-roaring-fire numeral loop
+  useEffect(() => {
+    if (minimized || hideOverlayChrome) return;
+
+    const FW = 200;
+    const FH = 200;
+    const getPad = () => ({ top: 104, side: 36, bot: 24 });
+    let fxW = 0;
+    let fxH = 0;
+    let boxW = 228;
+    let boxH = 154;
+
+    const resizeFx = () => {
+      const fxC = fxCanvasRef.current;
+      const boxEl = floatRef.current?.querySelector('.dx-box-shell') as HTMLElement | null;
+      if (!fxC || !boxEl) return;
+      const r = boxEl.getBoundingClientRect();
+      if (r.width === 0) return;
+      const pd = getPad();
+      boxW = r.width;
+      boxH = r.height;
+      fxW = Math.ceil(boxW + pd.side * 2);
+      fxH = Math.ceil(boxH + pd.top + pd.bot);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      fxC.width = Math.floor(fxW * dpr);
+      fxC.height = Math.floor(fxH * dpr);
+      fxC.style.left = `${-pd.side}px`;
+      fxC.style.top = `${-pd.top}px`;
+      fxC.style.width = `${fxW}px`;
+      fxC.style.height = `${fxH}px`;
+      const fxCtx = fxC.getContext('2d');
+      fxCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    resizeFx();
+    window.addEventListener('resize', resizeFx);
+
+    const drawGlint = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      r: number,
+      al: number,
+      col: string
+    ) => {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = al;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.quadraticCurveTo(x + r * 0.14, y - r * 0.14, x + r, y);
+      ctx.quadraticCurveTo(x + r * 0.14, y + r * 0.14, x, y + r);
+      ctx.quadraticCurveTo(x - r * 0.14, y + r * 0.14, x - r, y);
+      ctx.quadraticCurveTo(x - r * 0.14, y - r * 0.14, x, y - r);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const drawIrisFlare = (
+      fxCtx: CanvasRenderingContext2D,
+      ex: number,
+      ey: number,
+      al: number,
+      dir: number,
+      gTick: number
+    ) => {
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      const h = fxCtx.createRadialGradient(ex, ey, 0.5, ex, ey, 19);
+      h.addColorStop(0, `rgba(255,255,255,${0.95 * al})`);
+      h.addColorStop(0.28, `rgba(125,211,252,${0.78 * al})`);
+      h.addColorStop(0.65, `rgba(56,189,248,${0.32 * al})`);
+      h.addColorStop(1, 'rgba(14,165,233,0)');
+      fxCtx.fillStyle = h;
+      fxCtx.beginPath();
+      fxCtx.arc(ex, ey, 19, 0, Math.PI * 2);
+      fxCtx.fill();
+      fxCtx.translate(ex, ey);
+      fxCtx.rotate(gTick * 2.1 * dir);
+      fxCtx.strokeStyle = `rgba(255,236,178,${0.88 * al})`;
+      fxCtx.lineWidth = 1.2;
+      fxCtx.setLineDash([3.8, 3.8]);
+      fxCtx.beginPath();
+      fxCtx.arc(0, 0, 9.2 + Math.sin(gTick * 8) * 0.8, 0, Math.PI * 2);
+      fxCtx.stroke();
+      fxCtx.setLineDash([]);
+      fxCtx.strokeStyle = `rgba(224,247,255,${0.94 * al})`;
+      fxCtx.lineWidth = 0.95;
+      fxCtx.beginPath();
+      fxCtx.arc(0, 0, 4.8, 0, Math.PI * 2);
+      fxCtx.stroke();
+      fxCtx.restore();
+      drawGlint(fxCtx, ex, ey, 7.6 + Math.sin(gTick * 14) * 1.4, al * 0.94, '#e0f7ff');
+    };
+
+    const drawLiquid = (
+      fxCtx: CanvasRenderingContext2D,
+      sx: number,
+      sy: number,
+      tx: number,
+      ty: number,
+      pr: number,
+      pOff: number,
+      gTick: number
+    ) => {
+      const al = pr < 0.8 ? Math.min(1, pr * 5.2) : Math.max(0, (1 - pr) / 0.2);
+      const reach = Math.min(1, pr / 0.24);
+      const ex = sx + (tx - sx) * reach;
+      const ey = sy + (ty - sy) * reach;
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      fxCtx.lineCap = 'round';
+      const og = fxCtx.createLinearGradient(sx, sy, ex, ey);
+      og.addColorStop(0, `rgba(56,189,248,${al * 0.72})`);
+      og.addColorStop(0.55, `rgba(125,211,252,${al * 0.58})`);
+      og.addColorStop(1, `rgba(255,226,132,${al * 0.68})`);
+      fxCtx.strokeStyle = og;
+      fxCtx.lineWidth = 7.2;
+      fxCtx.beginPath();
+      fxCtx.moveTo(sx, sy);
+      fxCtx.lineTo(ex, ey);
+      fxCtx.stroke();
+      const mg = fxCtx.createLinearGradient(sx, sy, ex, ey);
+      mg.addColorStop(0, `rgba(186,230,253,${al * 0.94})`);
+      mg.addColorStop(0.35, `rgba(255,228,130,${al * 0.96})`);
+      mg.addColorStop(0.75, `rgba(245,198,86,${al * 0.92})`);
+      mg.addColorStop(1, `rgba(224,247,255,${al * 0.96})`);
+      fxCtx.strokeStyle = mg;
+      fxCtx.lineWidth = 2.9;
+      fxCtx.beginPath();
+      fxCtx.moveTo(sx, sy);
+      fxCtx.lineTo(ex, ey);
+      fxCtx.stroke();
+      fxCtx.strokeStyle = `rgba(255,255,255,${al * 0.94})`;
+      fxCtx.lineWidth = 1.25;
+      fxCtx.beginPath();
+      fxCtx.moveTo(sx, sy);
+      fxCtx.lineTo(ex, ey);
+      fxCtx.stroke();
+      fxCtx.restore();
+      for (let k = 0; k < 2; k++) {
+        const u = ((gTick * 1.1 + pOff + k * 0.5) % 1) * reach;
+        drawGlint(
+          fxCtx,
+          sx + (tx - sx) * u,
+          sy + (ty - sy) * u,
+          4.6,
+          al * 0.95,
+          k === 0 ? '#ffffff' : '#ffe8a3'
+        );
+      }
+      if (Math.random() < 0.45 * al) {
+        const u = Math.random() * reach;
+        puffsRef.current.push({
+          x: sx + (tx - sx) * u + (Math.random() - 0.5) * 2.5,
+          y: sy + (ty - sy) * u + (Math.random() - 0.5) * 2.5,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: 0.25 + Math.random() * 0.6,
+          r: 1 + Math.random() * 1.3,
+          l: 0,
+          m: 16 + Math.random() * 10,
+          k: Math.random() < 0.55 ? 6 : 7,
+        });
+      }
+    };
+
+    const drawFireBeam = (
+      fxCtx: CanvasRenderingContext2D,
+      mx: number,
+      my: number,
+      tx: number,
+      ty: number,
+      it: number,
+      gTick: number
+    ) => {
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      fxCtx.lineCap = 'round';
+      const og = fxCtx.createLinearGradient(mx, my, tx, ty);
+      og.addColorStop(0, `rgba(255,212,82,${0.86 * it})`);
+      og.addColorStop(0.45, `rgba(255,58,16,${0.82 * it})`);
+      og.addColorStop(1, `rgba(210,14,18,${0.46 * it})`);
+      fxCtx.strokeStyle = og;
+      fxCtx.lineWidth = (15 + Math.sin(gTick * 28) * 2.4) * it;
+      fxCtx.beginPath();
+      fxCtx.moveTo(mx, my);
+      fxCtx.lineTo(tx, ty);
+      fxCtx.stroke();
+      const mg = fxCtx.createLinearGradient(mx, my, tx, ty);
+      mg.addColorStop(0, `rgba(255,240,160,${0.95 * it})`);
+      mg.addColorStop(0.55, `rgba(255,134,24,${0.9 * it})`);
+      mg.addColorStop(1, `rgba(255,48,16,${0.65 * it})`);
+      fxCtx.strokeStyle = mg;
+      fxCtx.lineWidth = (8.2 + Math.sin(gTick * 32) * 1.4) * it;
+      fxCtx.beginPath();
+      fxCtx.moveTo(mx, my);
+      fxCtx.lineTo(tx, ty);
+      fxCtx.stroke();
+      const cg = fxCtx.createLinearGradient(mx, my, tx, ty);
+      cg.addColorStop(0, `rgba(255,255,252,${0.98 * it})`);
+      cg.addColorStop(0.55, `rgba(255,242,178,${0.92 * it})`);
+      cg.addColorStop(1, `rgba(255,190,62,${0.6 * it})`);
+      fxCtx.strokeStyle = cg;
+      fxCtx.lineWidth = (4.2 + Math.sin(gTick * 36) * 0.9) * it;
+      fxCtx.beginPath();
+      fxCtx.moveTo(mx, my);
+      fxCtx.lineTo(tx, ty);
+      fxCtx.stroke();
+      fxCtx.restore();
+    };
+
+    const spawnBreath = (
+      mx: number,
+      my: number,
+      tx: number,
+      ty: number,
+      now: number,
+      fa: number
+    ) => {
+      const ba = Math.atan2(ty - my, tx - mx);
+      for (let i = 0; i < 7; i++) {
+        const a = ba + (Math.random() - 0.5) * 0.2;
+        const sp = 3.8 + Math.random() * 4.2;
+        const k = i === 0 ? 8 : i <= 2 ? 0 : i <= 4 ? 1 : i === 5 ? 2 : 3;
+        puffsRef.current.push({
+          x: mx + (Math.random() - 0.5) * 5,
+          y: my + (Math.random() - 0.5) * 2,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          r:
+            k === 8
+              ? 4.6 + Math.random() * 2.4
+              : k === 0
+              ? 6 + Math.random() * 3.4
+              : k === 3
+              ? 7.8 + Math.random() * 4
+              : 8.2 + Math.random() * 5.2,
+          l: 0,
+          m: k === 3 ? 22 + Math.random() * 10 : 18 + Math.random() * 10,
+          k,
+        });
+      }
+      if (fa > 0.35) {
+        for (let i = 0; i < 3; i++) {
+          const dr = Math.random() < 0.5 ? -1 : 1;
+          puffsRef.current.push({
+            x: tx + (Math.random() - 0.5) * 10,
+            y: ty + (Math.random() - 0.5) * 8,
+            vx: dr * (1.6 + Math.random() * 3),
+            vy: -(0.7 + Math.random() * 2.4),
+            r: 1.1 + Math.random() * 1.4,
+            l: 0,
+            m: 18 + Math.random() * 12,
+            k: 4,
+          });
+        }
+        if (now - lastRingRef.current > 260) {
+          lastRingRef.current = now;
+          puffsRef.current.push({ x: tx, y: ty, vx: 0, vy: 0, r: 8, l: 0, m: 20, k: 9 });
+        }
+      }
+    };
+
+    const paintFlame = (
+      tgt: CanvasRenderingContext2D,
+      f: { x: number; y: number; r: number; h: number },
+      a: number
+    ) => {
+      const g = tgt.createRadialGradient(f.x, f.y, 1, f.x, f.y, f.r);
+      if (f.h === 4) {
+        g.addColorStop(0, `rgba(240,252,255,${a})`);
+        g.addColorStop(0.42, `rgba(255,224,128,${a * 0.85})`);
+        g.addColorStop(1, 'rgba(255,92,16,0)');
+      } else if (f.h === 0) {
+        g.addColorStop(0, `rgba(255,253,224,${a})`);
+        g.addColorStop(0.45, `rgba(255,212,72,${a * 0.88})`);
+        g.addColorStop(1, 'rgba(255,90,0,0)');
+      } else if (f.h === 1) {
+        g.addColorStop(0, `rgba(255,218,72,${a})`);
+        g.addColorStop(0.52, `rgba(255,118,12,${a * 0.8})`);
+        g.addColorStop(1, 'rgba(200,12,12,0)');
+      } else if (f.h === 2) {
+        g.addColorStop(0, `rgba(255,128,18,${a})`);
+        g.addColorStop(0.55, `rgba(235,26,14,${a * 0.72})`);
+        g.addColorStop(1, 'rgba(130,0,8,0)');
+      } else {
+        g.addColorStop(0, `rgba(245,32,22,${a * 0.9})`);
+        g.addColorStop(0.55, `rgba(165,6,12,${a * 0.62})`);
+        g.addColorStop(1, 'rgba(55,0,4,0)');
+      }
+      tgt.fillStyle = g;
+      tgt.beginPath();
+      tgt.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      tgt.fill();
+    };
+
+    const spawnFlameParticle = () => {
+      const r = Math.random();
+      const h = r < 0.14 ? 4 : r < 0.3 ? 0 : r < 0.58 ? 1 : r < 0.84 ? 2 : 3;
+      fFlamesRef.current.push({
+        x: 42 + Math.random() * (FW - 84),
+        y: 158 + Math.random() * 22,
+        vx: (Math.random() - 0.5) * 1.3,
+        vy: -(2.4 + Math.random() * 3.1),
+        r: h === 4 ? 12 + Math.random() * 10 : 18 + Math.random() * 24,
+        l: 0,
+        m: 30 + Math.random() * 30,
+        h,
+      });
+    };
+
+    let rafId = 0;
+    const loop = () => {
+      rafId = window.requestAnimationFrame(loop);
+      if (document.hidden || minimizedRef.current) return;
+
+      const fxC = fxCanvasRef.current;
+      const fxCtx = fxC?.getContext('2d');
+      const headEl = headRef.current;
+      const puffs = puffsRef.current;
+
+      if (fxC && fxCtx && headEl && fxW > 0) {
+        const now = performance.now();
+        gTickRef.current += 0.034;
+        const gTick = gTickRef.current;
+        fxCtx.clearRect(0, 0, fxW, fxH);
+
+        const el = now - pStartRef.current;
+        if (gPhaseRef.current === 'liquid' && el >= 1500) {
+          gPhaseRef.current = 'freeze_hold';
+          pStartRef.current = now;
+        } else if (gPhaseRef.current === 'freeze_hold' && el >= 2450) {
+          gPhaseRef.current = 'charge';
+          pStartRef.current = now;
+        } else if (gPhaseRef.current === 'charge' && el >= 700) {
+          gPhaseRef.current = 'fire';
+          pStartRef.current = now;
+        } else if (gPhaseRef.current === 'fire') {
+          if (!didHitRef.current && el >= 260) {
+            didHitRef.current = true;
+            igniteDigit();
+          }
+          if (el >= 1350) {
+            gPhaseRef.current = 'idle';
+            pStartRef.current = now;
+          }
+        }
+
+        const gPhase = gPhaseRef.current;
+        const chg = gPhase === 'charge' ? Math.min(1, el / 700) : 0;
+        const fir = gPhase === 'fire' ? Math.sin(Math.min(1, el / 1350) * Math.PI) : 0;
+        const sEye = Math.min(0.85, 0.14 + chg * 0.44 + fir * 0.56);
+        const bY = Math.sin(gTick * 1.8) * 0.9;
+        const hS = 1 + chg * 0.03 + fir * 0.06 + Math.sin(gTick * 1.8) * 0.006;
+        const hD = fir * 2.5 - chg * 0.8;
+
+        headEl.style.transform = `translate3d(-50%, ${(bY + hD).toFixed(2)}px, 0) scale(${hS.toFixed(3)})`;
+        const cOff = boxW < 240 ? 50 : 56;
+        const cFl = Math.sin(gTick * 1.8) * 0.35 + fir;
+        if (handLRef.current) {
+          handLRef.current.style.transform = `translate3d(calc(-50% - ${cOff}px), ${cFl.toFixed(2)}px, 0)`;
+        }
+        if (handRRef.current) {
+          handRRef.current.style.transform = `translate3d(calc(-50% + ${cOff}px), ${cFl.toFixed(2)}px, 0) scaleX(-1)`;
+        }
+
+        const hr = headEl.getBoundingClientRect();
+        const cr = fxC.getBoundingClientRect();
+        if (cr.width > 0) {
+          const hx = hr.left - cr.left;
+          const hy = hr.top - cr.top;
+          const hw = hr.width;
+          const hh = hr.height;
+          const dLx = hx + hw * 0.31;
+          const dRx = hx + hw * 0.685;
+          const dEy = hy + hh * 0.453;
+          const mx = hx + hw * 0.5;
+          const my = hy + hh * 0.745;
+          const fLx = hx + hw * 0.38;
+          const fRx = hx + hw * 0.615;
+          const fY = hy + hh * 0.725;
+
+          const pd = getPad();
+          const tx = pd.side + boxW * 0.5;
+          const ty = pd.top + boxH * 0.64;
+          const vIns = boxW < 240 ? 6 : 7;
+          const vW = Math.max(80, boxW - vIns * 2);
+          const vH = Math.max(60, boxH - vIns * 2);
+          const vLx = pd.side + vIns + vW * 0.215;
+          const vLy = pd.top + vIns + vH * 0.432;
+          const vRx = pd.side + vIns + vW * 0.782;
+          const vRy = pd.top + vIns + vH * 0.388;
+
+          if (gPhase === 'liquid') {
+            const lp = Math.min(1, el / 1500);
+            const eAl = lp < 0.8 ? Math.min(1, lp * 4.5) : Math.max(0, (1 - lp) / 0.2);
+            drawIrisFlare(fxCtx, vLx, vLy, eAl, 1, gTick);
+            drawIrisFlare(fxCtx, vRx, vRy, eAl, -1, gTick);
+            drawLiquid(fxCtx, vLx, vLy, tx, ty, lp, 0, gTick);
+            drawLiquid(fxCtx, vRx, vRy, tx, ty, lp, 0.35, gTick);
+            const pR = 26 + Math.sin(lp * Math.PI) * 10;
+            fxCtx.save();
+            fxCtx.globalCompositeOperation = 'lighter';
+            const pg = fxCtx.createRadialGradient(tx, ty, 2, tx, ty, pR);
+            pg.addColorStop(0, `rgba(255,252,228,${0.78 * eAl})`);
+            pg.addColorStop(0.45, `rgba(125,211,252,${0.52 * eAl})`);
+            pg.addColorStop(1, 'rgba(56,189,248,0)');
+            fxCtx.fillStyle = pg;
+            fxCtx.beginPath();
+            fxCtx.arc(tx, ty, pR, 0, Math.PI * 2);
+            fxCtx.fill();
+            fxCtx.restore();
+            if (now - lastIceRingRef.current > 320 && lp > 0.16 && lp < 0.92) {
+              lastIceRingRef.current = now;
+              puffs.push({ x: tx, y: ty, vx: 0, vy: 0, r: 6, l: 0, m: 22, k: 11 });
+            }
+            if (Math.random() < 0.38 * eAl && lp > 0.2) {
+              const ag = Math.random() * Math.PI * 2;
+              const sp = 1.3 + Math.random() * 2;
+              puffs.push({
+                x: tx + Math.cos(ag) * 3,
+                y: ty + Math.sin(ag) * 3,
+                vx: Math.cos(ag) * sp,
+                vy: Math.sin(ag) * sp,
+                r: 1.5 + Math.random() * 1.2,
+                l: 0,
+                m: 16 + Math.random() * 10,
+                k: 12,
+              });
+            }
+          }
+
+          [dLx, dRx].forEach((ex) => {
+            if (Math.random() < (sEye > 0.5 ? 0.16 : 0.035)) {
+              const a = -Math.PI * 0.5 + (Math.random() - 0.5) * 0.8;
+              const sp = 0.22 + Math.random() * 0.4;
+              puffs.push({
+                x: ex + (Math.random() - 0.5) * 1.8,
+                y: dEy,
+                vx: Math.cos(a) * sp,
+                vy: Math.sin(a) * sp - 0.1,
+                r: 1.1 + Math.random(),
+                l: 0,
+                m: 16 + Math.random() * 10,
+                k: 5,
+              });
+            }
+          });
+
+          fxCtx.save();
+          fxCtx.globalCompositeOperation = 'lighter';
+          const eR = 4.8 + sEye * 5.6;
+          [dLx, dRx].forEach((ex) => {
+            const eg = fxCtx.createRadialGradient(ex, dEy, 0.3, ex, dEy, eR);
+            eg.addColorStop(0, `rgba(255,246,204,${0.3 + sEye * 0.42})`);
+            eg.addColorStop(0.45, `rgba(255,134,24,${0.14 + sEye * 0.34})`);
+            eg.addColorStop(1, 'rgba(180,12,12,0)');
+            fxCtx.fillStyle = eg;
+            fxCtx.beginPath();
+            fxCtx.arc(ex, dEy, eR, 0, Math.PI * 2);
+            fxCtx.fill();
+          });
+
+          const mh = Math.max(chg * 0.92, fir);
+          if (mh > 0.05) {
+            const mg = fxCtx.createRadialGradient(mx, my, 1.5, mx, my, 12 + mh * 19);
+            mg.addColorStop(0, `rgba(255,255,246,${mh * 0.96})`);
+            mg.addColorStop(0.32, `rgba(255,208,76,${mh * 0.86})`);
+            mg.addColorStop(0.68, `rgba(232,36,16,${mh * 0.52})`);
+            mg.addColorStop(1, 'rgba(120,0,8,0)');
+            fxCtx.fillStyle = mg;
+            fxCtx.beginPath();
+            fxCtx.arc(mx, my, 12 + mh * 19, 0, Math.PI * 2);
+            fxCtx.fill();
+          }
+          fxCtx.restore();
+
+          const fAl =
+            mh > 0.05
+              ? Math.min(1, 0.45 + mh * 0.55)
+              : Math.max(0, Math.sin(gTick * 2.1) - 0.65) * 1.4;
+          if (fAl > 0.05) {
+            const fSz = 3.5 + mh * 4.6 + Math.sin(gTick * 28) * mh;
+            drawGlint(fxCtx, fLx, fY, fSz, fAl, mh > 0.2 ? '#fff4bd' : '#e6f4ff');
+            drawGlint(fxCtx, fRx, fY, fSz * 0.94, fAl, mh > 0.2 ? '#ffd978' : '#e6f4ff');
+          }
+          if (mh > 0.15) {
+            [
+              [fLx, fY],
+              [fRx, fY],
+            ].forEach(([fx, fy]) => {
+              if (Math.random() <= mh * 0.48) {
+                puffs.push({
+                  x: fx + (Math.random() - 0.5) * 3,
+                  y: fy + (Math.random() - 0.5) * 1.8,
+                  vx: Math.random() - 0.5,
+                  vy: 0.4 + Math.random() * 1.3,
+                  r: 1 + Math.random() * 1.4,
+                  l: 0,
+                  m: 14 + Math.random() * 10,
+                  k: 10,
+                });
+              }
+            });
+          }
+
+          if (gPhase === 'fire') {
+            drawFireBeam(fxCtx, mx, my, tx, ty, Math.max(0.2, fir), gTick);
+            spawnBreath(mx, my, tx, ty, now, fir);
+          }
+
+          for (let i = puffs.length - 1; i >= 0; i--) {
+            const p = puffs[i];
+            p.l += 1;
+            p.x += p.vx;
+            p.y += p.vy;
+            const pc = p.l / p.m;
+            if (pc >= 1) {
+              puffs.splice(i, 1);
+              continue;
+            }
+            const a = 1 - pc;
+            if (p.k === 9 || p.k === 11) {
+              p.r += p.k === 11 ? 1.9 : 2.1;
+              fxCtx.save();
+              fxCtx.globalCompositeOperation = 'lighter';
+              fxCtx.strokeStyle =
+                p.k === 11
+                  ? `rgba(186,230,253,${a * 0.8})`
+                  : `rgba(255,224,132,${a * 0.7})`;
+              fxCtx.lineWidth = Math.max(0.8, 2.6 * a);
+              fxCtx.beginPath();
+              fxCtx.ellipse(p.x, p.y, p.r, p.r * 0.62, 0, 0, Math.PI * 2);
+              fxCtx.stroke();
+              fxCtx.restore();
+              continue;
+            }
+            if (p.k === 12) {
+              p.vx *= 0.93;
+              p.vy *= 0.93;
+              fxCtx.save();
+              fxCtx.globalCompositeOperation = 'lighter';
+              fxCtx.globalAlpha = a * 0.94;
+              fxCtx.fillStyle = p.r > 2.2 ? '#ffe9a8' : '#e0f7ff';
+              fxCtx.translate(p.x, p.y);
+              fxCtx.rotate(Math.atan2(p.vy, p.vx));
+              fxCtx.beginPath();
+              fxCtx.moveTo(p.r * 2.1, 0);
+              fxCtx.lineTo(0, p.r * 0.65);
+              fxCtx.lineTo(-p.r * 1.3, 0);
+              fxCtx.lineTo(0, -p.r * 0.65);
+              fxCtx.closePath();
+              fxCtx.fill();
+              fxCtx.restore();
+              continue;
+            }
+            if (p.k === 3) {
+              p.vx *= 0.96;
+              p.vy = p.vy * 0.96 - 0.04;
+              p.r *= 1.028;
+            } else if (p.k === 4 || p.k === 10) {
+              p.vx *= 0.955;
+              p.vy = p.vy * 0.955 + (p.k === 10 ? 0.055 : 0.035);
+            } else if (p.k === 6 || p.k === 7) {
+              p.vx *= 0.96;
+              p.vy = p.vy * 0.97 + (p.k === 6 ? 0.03 : -0.02);
+              p.r *= p.k === 7 ? 1.03 : 0.97;
+            } else if (p.k === 5) {
+              p.vx *= 0.95;
+              p.vy = p.vy * 0.95 - 0.03;
+              p.r *= 0.96;
+            } else {
+              p.vx *= 0.955;
+              p.vy *= 0.955;
+              p.r *= 1.02;
+            }
+
+            fxCtx.save();
+            if (p.k === 3) {
+              fxCtx.fillStyle = `rgba(24,7,10,${a * 0.34})`;
+              fxCtx.beginPath();
+              fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              fxCtx.fill();
+            } else if (p.k === 4 || p.k === 10) {
+              fxCtx.globalCompositeOperation = 'lighter';
+              fxCtx.fillStyle =
+                p.k === 10 ? `rgba(255,248,200,${a})` : `rgba(255,224,130,${a})`;
+              fxCtx.beginPath();
+              fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              fxCtx.fill();
+            } else if (p.k === 6) {
+              fxCtx.globalCompositeOperation = 'lighter';
+              fxCtx.fillStyle = `rgba(255,228,132,${a * 0.94})`;
+              fxCtx.beginPath();
+              fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              fxCtx.fill();
+            } else if (p.k === 7) {
+              fxCtx.globalCompositeOperation = 'lighter';
+              const mg = fxCtx.createRadialGradient(p.x, p.y, 0.3, p.x, p.y, p.r * 2.1);
+              mg.addColorStop(0, `rgba(224,247,255,${a * 0.56})`);
+              mg.addColorStop(1, 'rgba(56,189,248,0)');
+              fxCtx.fillStyle = mg;
+              fxCtx.beginPath();
+              fxCtx.arc(p.x, p.y, p.r * 2.1, 0, Math.PI * 2);
+              fxCtx.fill();
+            } else if (p.k === 5) {
+              fxCtx.globalCompositeOperation = 'lighter';
+              const eg = fxCtx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, p.r * 1.9);
+              eg.addColorStop(0, `rgba(255,242,196,${a * 0.72})`);
+              eg.addColorStop(0.5, `rgba(255,118,24,${a * 0.48})`);
+              eg.addColorStop(1, 'rgba(180,12,12,0)');
+              fxCtx.fillStyle = eg;
+              fxCtx.beginPath();
+              fxCtx.arc(p.x, p.y, p.r * 1.9, 0, Math.PI * 2);
+              fxCtx.fill();
+            } else if (p.k === 8) {
+              fxCtx.globalCompositeOperation = 'lighter';
+              const pg = fxCtx.createRadialGradient(p.x, p.y, 0.8, p.x, p.y, p.r);
+              pg.addColorStop(0, `rgba(250,254,255,${a * 0.98})`);
+              pg.addColorStop(0.45, `rgba(255,226,130,${a * 0.88})`);
+              pg.addColorStop(1, 'rgba(255,102,18,0)');
+              fxCtx.fillStyle = pg;
+              fxCtx.beginPath();
+              fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              fxCtx.fill();
+            } else {
+              fxCtx.globalCompositeOperation = 'lighter';
+              const g = fxCtx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r);
+              if (p.k === 0) {
+                g.addColorStop(0, `rgba(255,253,226,${a * 0.95})`);
+                g.addColorStop(0.45, `rgba(255,202,64,${a * 0.86})`);
+                g.addColorStop(1, 'rgba(255,76,10,0)');
+              } else if (p.k === 1) {
+                g.addColorStop(0, `rgba(255,148,22,${a * 0.92})`);
+                g.addColorStop(0.55, `rgba(232,32,16,${a * 0.72})`);
+                g.addColorStop(1, 'rgba(130,0,8,0)');
+              } else {
+                g.addColorStop(0, `rgba(245,38,22,${a * 0.84})`);
+                g.addColorStop(0.6, `rgba(150,8,12,${a * 0.5})`);
+                g.addColorStop(1, 'rgba(40,0,4,0)');
+              }
+              fxCtx.fillStyle = g;
+              fxCtx.beginPath();
+              fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              fxCtx.fill();
+            }
+            fxCtx.restore();
+          }
+        }
+      }
+
+      // Ice -> Roaring Outer-Tongue Fire Numeral Renderer
+      const fdCanvas = fireCanvasRef.current;
+      const maskC = maskCanvasRef.current;
+      const bufC = bufCanvasRef.current;
+      const activeChar = activeCharRef.current;
+      if (fdCanvas && maskC && bufC && activeChar) {
+        const fdCtx = fdCanvas.getContext('2d');
+        const bctx = bufC.getContext('2d');
+        if (fdCtx && bctx) {
+          fdTickRef.current += 0.088;
+          const fdTick = fdTickRef.current;
+
+          if (dIgnitedRef.current && !wasIgnRef.current) {
+            flashBRef.current = 1;
+            for (let i = 0; i < 34; i++) {
+              const a = Math.random() * Math.PI * 2;
+              const sp = 2 + Math.random() * 4.8;
+              fPartsRef.current.push({
+                x: FW / 2 + (Math.random() - 0.5) * 32,
+                y: FH / 2 + 4 + (Math.random() - 0.5) * 30,
+                vx: Math.cos(a) * sp,
+                vy: Math.sin(a) * sp - 1.4,
+                r: 1.4 + Math.random() * 2.5,
+                a: 1,
+                d: 0.019 + Math.random() * 0.016,
+                k: i % 4 === 0 ? 'i' : i % 3 === 0 ? 'a' : i % 2 === 0 ? 'g' : 'r',
+              });
+            }
+          }
+          wasIgnRef.current = dIgnitedRef.current;
+          const tgt = dIgnitedRef.current ? 1 : 0;
+          igniteAmtRef.current += (tgt - igniteAmtRef.current) * (dIgnitedRef.current ? 0.14 : 0.4);
+          if (Math.abs(tgt - igniteAmtRef.current) < 0.008) igniteAmtRef.current = tgt;
+          const igniteAmt = igniteAmtRef.current;
+          flashBRef.current = Math.max(0, flashBRef.current - 0.048);
+
+          fdCtx.clearRect(0, 0, FW, FH);
+
+          if (igniteAmt > 0.12) {
+            for (let k = 0; k < 2; k++) {
+              if (Math.random() < 0.78 * igniteAmt) {
+                const r = Math.random();
+                oTongRef.current.push({
+                  x: 56 + Math.random() * 88,
+                  y: 66 + Math.random() * 68,
+                  vx: (Math.random() - 0.5) * 1.2,
+                  vy: -(2.2 + Math.random() * 2.8),
+                  r: 9 + Math.random() * 12,
+                  l: 0,
+                  m: 24 + Math.random() * 18,
+                  h: r < 0.25 ? 0 : r < 0.65 ? 1 : 2,
+                });
+              }
+            }
+          }
+          for (let i = oTongRef.current.length - 1; i >= 0; i--) {
+            const f = oTongRef.current[i];
+            f.l += 1;
+            f.x += f.vx + Math.sin(fdTick * 3 + i) * 0.5;
+            f.y += f.vy;
+            f.r *= 0.962;
+            const lp = f.l / f.m;
+            if (lp >= 1 || f.r < 2) {
+              oTongRef.current.splice(i, 1);
+              continue;
+            }
+            paintFlame(fdCtx, f, Math.sin(lp * Math.PI) * 0.75 * igniteAmt);
+          }
+
+          fdCtx.save();
+          if (igniteAmt > 0.05) {
+            fdCtx.shadowColor = `rgba(255,58,16,${0.95 * igniteAmt})`;
+            fdCtx.shadowBlur = 26;
+            fdCtx.fillStyle = `rgba(255,36,16,${0.52 * igniteAmt})`;
+            drawGlyph(fdCtx, activeChar, 'f');
+          }
+          if (igniteAmt < 0.95) {
+            const ia = 1 - igniteAmt;
+            fdCtx.shadowColor = `rgba(125,211,252,${0.88 * ia})`;
+            fdCtx.shadowBlur = 20;
+            fdCtx.fillStyle = `rgba(186,230,253,${0.38 * ia})`;
+            drawGlyph(fdCtx, activeChar, 'f');
+          }
+          fdCtx.restore();
+
+          fdCtx.save();
+          fdCtx.lineJoin = 'round';
+          fdCtx.lineWidth = 9;
+          fdCtx.strokeStyle = igniteAmt > 0.5 ? 'rgba(10,2,3,0.92)' : 'rgba(6,16,36,0.9)';
+          drawGlyph(fdCtx, activeChar, 's');
+          fdCtx.restore();
+
+          if (igniteAmt < 0.99) {
+            const ia = 1 - igniteAmt * 0.94;
+            bctx.globalCompositeOperation = 'source-over';
+            bctx.clearRect(0, 0, FW, FH);
+            const ig = bctx.createLinearGradient(0, 32, 0, 168);
+            ig.addColorStop(0, '#fff');
+            ig.addColorStop(0.24, '#e0f7ff');
+            ig.addColorStop(0.55, '#7dd3fc');
+            ig.addColorStop(0.84, '#38bdf8');
+            ig.addColorStop(1, '#fff3c4');
+            bctx.fillStyle = ig;
+            bctx.fillRect(0, 0, FW, FH);
+            // Ice crack lines
+            bctx.strokeStyle = 'rgba(255,255,255,0.52)';
+            bctx.lineWidth = 2.8;
+            bctx.beginPath();
+            bctx.moveTo(52, 158);
+            bctx.lineTo(116, 48);
+            bctx.moveTo(82, 162);
+            bctx.lineTo(148, 54);
+            bctx.moveTo(54, 108);
+            bctx.lineTo(132, 138);
+            bctx.stroke();
+            // Shimmer sweep
+            const gx = ((fdTick * 16) % 260) - 40;
+            const gg = bctx.createLinearGradient(gx - 22, 0, gx + 22, 0);
+            gg.addColorStop(0, 'rgba(255,255,255,0)');
+            gg.addColorStop(0.5, 'rgba(255,255,255,0.78)');
+            gg.addColorStop(1, 'rgba(255,255,255,0)');
+            bctx.fillStyle = gg;
+            bctx.fillRect(0, 0, FW, FH);
+            bctx.globalCompositeOperation = 'destination-in';
+            bctx.drawImage(maskC, 0, 0);
+            fdCtx.save();
+            fdCtx.globalAlpha = ia;
+            fdCtx.drawImage(bufC, 0, 0);
+            fdCtx.lineJoin = 'round';
+            fdCtx.lineWidth = 2.5;
+            const ri = fdCtx.createLinearGradient(0, 32, 0, 166);
+            ri.addColorStop(0, '#fff');
+            ri.addColorStop(0.45, '#bae6fd');
+            ri.addColorStop(0.82, '#38bdf8');
+            ri.addColorStop(1, '#fff3c4');
+            fdCtx.strokeStyle = ri;
+            drawGlyph(fdCtx, activeChar, 's');
+            fdCtx.restore();
+            if (Math.random() < 0.25 * ia) {
+              fPartsRef.current.push({
+                x: 52 + Math.random() * 96,
+                y: 44 + Math.random() * 84,
+                vx: (Math.random() - 0.5) * 0.55,
+                vy: 0.4 + Math.random() * 0.85,
+                r: 1.2 + Math.random() * 1.9,
+                a: 0.9,
+                d: 0.016 + Math.random() * 0.014,
+                k: Math.random() < 0.72 ? 'i' : 'g',
+              });
+            }
+          }
+
+          if (igniteAmt > 0.01) {
+            bctx.globalCompositeOperation = 'source-over';
+            const bg = bctx.createLinearGradient(0, 174, 0, 28);
+            bg.addColorStop(0, '#fff');
+            bg.addColorStop(0.22, '#ffcf38');
+            bg.addColorStop(0.54, '#ff3414');
+            bg.addColorStop(0.84, '#9b050d');
+            bg.addColorStop(1, '#3b0205');
+            bctx.fillStyle = bg;
+            bctx.fillRect(0, 0, FW, FH);
+
+            for (let i = 0; i < 5; i++) spawnFlameParticle();
+            const flames = fFlamesRef.current;
+            for (let i = flames.length - 1; i >= 0; i--) {
+              const f = flames[i];
+              f.l += 1;
+              f.x += f.vx + Math.sin(fdTick * 2.5 + i * 0.7) * 0.78;
+              f.y += f.vy;
+              f.r *= 0.984;
+              const lp = f.l / f.m;
+              if (lp >= 1 || f.r < 3.2) {
+                flames.splice(i, 1);
+                continue;
+              }
+              paintFlame(bctx, f, Math.sin(lp * Math.PI) * 0.95);
+            }
+            const by = 166 - ((fdTick * 22) % 138);
+            const hg = bctx.createLinearGradient(0, by + 18, 0, by - 18);
+            hg.addColorStop(0, 'rgba(255,224,96,0)');
+            hg.addColorStop(0.5, 'rgba(255,246,185,0.44)');
+            hg.addColorStop(1, 'rgba(255,80,16,0)');
+            bctx.fillStyle = hg;
+            bctx.fillRect(0, by - 18, FW, 36);
+            bctx.globalCompositeOperation = 'destination-in';
+            bctx.drawImage(maskC, 0, 0);
+            fdCtx.save();
+            fdCtx.globalAlpha = igniteAmt;
+            fdCtx.drawImage(bufC, 0, 0);
+            fdCtx.lineJoin = 'round';
+            fdCtx.lineWidth = 2.6;
+            const rg = fdCtx.createLinearGradient(0, 32, 0, 166);
+            rg.addColorStop(0, '#fff2c2');
+            rg.addColorStop(0.32, '#f5b038');
+            rg.addColorStop(0.68, '#ff341a');
+            rg.addColorStop(1, '#fff9d3');
+            fdCtx.strokeStyle = rg;
+            drawGlyph(fdCtx, activeChar, 's');
+            fdCtx.restore();
+
+            if (flashBRef.current > 0.02) {
+              fdCtx.save();
+              fdCtx.globalCompositeOperation = 'lighter';
+              fdCtx.globalAlpha = flashBRef.current * 0.9;
+              fdCtx.fillStyle = '#fff9e0';
+              drawGlyph(fdCtx, activeChar, 'f');
+              fdCtx.restore();
+            }
+            if (Math.random() < 0.42 * igniteAmt) {
+              fPartsRef.current.push({
+                x: 56 + Math.random() * 88,
+                y: 38 + Math.random() * 90,
+                vx: (Math.random() - 0.5) * 1.15,
+                vy: -(1.2 + Math.random() * 2.4),
+                r: 1 + Math.random() * 1.9,
+                a: 0.95,
+                d: 0.02 + Math.random() * 0.02,
+                k: Math.random() < 0.58 ? 'g' : 'r',
+              });
+            }
+          }
+
+          fdCtx.save();
+          fdCtx.globalCompositeOperation = 'lighter';
+          for (let i = fPartsRef.current.length - 1; i >= 0; i--) {
+            const s = fPartsRef.current[i];
+            s.x += s.vx;
+            s.y += s.vy;
+            s.a -= s.d;
+            if (s.a <= 0.03) {
+              fPartsRef.current.splice(i, 1);
+              continue;
+            }
+            fdCtx.globalAlpha = s.a;
+            fdCtx.fillStyle =
+              s.k === 'i' ? '#e0f7ff' : s.k === 'a' ? '#7dd3fc' : s.k === 'g' ? '#ffe49e' : '#ff3b22';
+            fdCtx.beginPath();
+            fdCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            fdCtx.fill();
+          }
+          fdCtx.restore();
+        }
+      }
+    };
+
+    rafId = window.requestAnimationFrame(loop);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resizeFx);
+    };
+  }, [hideOverlayChrome, igniteDigit, minimized]);
+
+  // Smooth drag handlers
+  const makeDragHandlers = (isOrb: boolean) => {
+    let start: { id: number; sx: number; sy: number; ox: number; oy: number } | null = null;
+    let moved = false;
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        moved = false;
+        const cur = isOrb ? orbPosRef.current : posRef.current;
+        start = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: cur.x, oy: cur.y };
+      },
+      onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!start || start.id !== e.pointerId) return;
+        const dx = e.clientX - start.sx;
+        const dy = e.clientY - start.sy;
+        if (Math.hypot(dx, dy) > 5) moved = true;
+        const next = clampBox(start.ox + dx, start.oy + dy, isOrb);
+        if (isOrb) {
+          orbPosRef.current = next;
+          if (orbRef.current) orbRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0)`;
+        } else {
+          posRef.current = next;
+          if (floatRef.current) floatRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0)`;
+        }
+      },
+      onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!start || start.id !== e.pointerId) return;
+        start = null;
+        if (isOrb && !moved) {
+          if (!isAuthenticated) {
+            onGoRegister('Please Register a New Account First, Then Login.');
+            return;
+          }
+          setMinimized(false);
+        }
+      },
+    };
+  };
+
+  // Strict automated flow: Registration -> Daily Limit -> Verified Deposit -> Signal Unlock
+  const handleUnlockSignal = () => {
+    if (!isAuthenticated) {
+      setPanelOpen(false);
+      setLocalBoxNotice('Register a New Account');
+      setMinimized(false);
+      onToast('আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।');
+      onGoRegister('আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।');
+      return;
+    }
+
+    if (entitlement.dailyLimitReached) {
+      setPanelOpen(true);
+      setPanelTab('log');
+      onToast(
+        isBn
+          ? `আজকের ডেইলি সিগন্যাল লিমিট (${entitlement.dailyLimit}) শেষ হয়েছে।`
+          : `Daily signal limit (${entitlement.dailyLimit}) reached for today.`
+      );
+      return;
+    }
+
+    const quota = entitlement.nextAvailableQuota;
+    if (!quota) {
+      setPanelOpen(false);
+      setLocalBoxNotice('Deposit Required');
+      setMinimized(false);
+      onToast('আগে ডিপোজিট করুন, তারপর সিগন্যাল নিবেন।');
+      onGoDeposit();
+      return;
+    }
+
+    const targetPeriod = apiState.currentPeriod;
+    if (targetPeriod === '----') {
+      void pollApi(true);
+      onToast(isBn ? 'মার্কেট পিরিয়ড সিঙ্ক হচ্ছে, একটু অপেক্ষা করুন...' : 'Syncing market period...');
+      return;
+    }
+
+    // Re-show existing unlocked signal for same period without double-charging
+    const existing = signalLog.find((e) => e.period === targetPeriod);
+    if (existing) {
+      setActiveSignal(existing);
+      setMinimized(false);
+      setPanelOpen(false);
+      triggerDragonAnimation(existing.mode === 'number' ? existing.signalValue : existing.signalValue[0]);
+      onToast(
+        isBn
+          ? `পিরিয়ড #${targetPeriod.slice(-4)}-এর সিগন্যাল ইতিমধ্যেই আনলক করা হয়েছে`
+          : `Signal for period #${targetPeriod.slice(-4)} is already active.`
+      );
+      return;
+    }
+
+    const now = Date.now();
+    const isNumMode = quota.mode === 'number';
+    const entry: SignalLogEntry = isNumMode
+      ? {
+          id: `sig-${now}-${Math.floor(Math.random() * 9999)}`,
+          period: targetPeriod,
+          mode: 'number',
+          signalValue: String(numberAnalysis.digit),
+          runnerUps: numberAnalysis.runnerUps,
+          confidencePct: numberAnalysis.confidencePct,
+          depositOrderId: quota.depositId,
+          depositOrderNumber: quota.orderNumber,
+          depositAmount: quota.amount,
+          dateKey: getTodayKey(),
+          createdAt: formatSignalTimestamp(now),
+          createdAtMs: now,
+          status: 'pending',
+          source: apiState.source,
+        }
+      : {
+          id: `sig-${now}-${Math.floor(Math.random() * 9999)}`,
+          period: targetPeriod,
+          mode: 'big_small',
+          signalValue: bigSmallAnalysis.prediction,
+          confidencePct: bigSmallAnalysis.confidencePct,
+          depositOrderId: quota.depositId,
+          depositOrderNumber: quota.orderNumber,
+          depositAmount: quota.amount,
+          dateKey: getTodayKey(),
+          createdAt: formatSignalTimestamp(now),
+          createdAtMs: now,
+          status: 'pending',
+          source: apiState.source,
+        };
+
+    const nextLog = [entry, ...signalLog].slice(0, 100);
+    setSignalLog(nextLog);
+    saveSignalLog(uid, nextLog);
+    setActiveSignal(entry);
+    setMinimized(false);
+    setPanelOpen(false);
+    triggerDragonAnimation(isNumMode ? String(numberAnalysis.digit) : bigSmallAnalysis.prediction[0]);
+
+    onToast(
+      isBn
+        ? isNumMode
+          ? `পিরিয়ড #${targetPeriod.slice(-4)} Number Signal: ${entry.signalValue} (বিশ্লেষণ)`
+          : `পিরিয়ড #${targetPeriod.slice(-4)} BIG/SMALL Signal: ${entry.signalValue}`
+        : isNumMode
+        ? `Period #${targetPeriod.slice(-4)} Number Estimate: ${entry.signalValue}`
+        : `Period #${targetPeriod.slice(-4)} BIG/SMALL Analysis: ${entry.signalValue}`
+    );
+  };
+
+  const handleReloadSync = async () => {
+    await Promise.all([pollApi(true), poll30s(historyMode === '30s')]);
+    tryPlayVideo();
+    onToast(isBn ? 'নিজস্ব WinGo 1M ও 30S মার্কেট সিঙ্ক হয়েছে' : 'Synced local WinGo 1M & 30S market');
+  };
+
+  if (hideDock) return null;
+
+  const pct = Math.max(0, Math.min(1, secondsLeft / 60));
+  const urgent = secondsLeft <= 6 && secondsLeft > 0;
+  const periodShort = apiState.currentPeriod === '----' ? '----' : apiState.currentPeriod.slice(-4);
+  const orbDrag = makeDragHandlers(true);
+  const boxDrag = makeDragHandlers(false);
+  const activeHistoryList = historyMode === '30s' ? history30s : apiState.history;
+
+  const sourceBadge =
+    apiState.source === 'local-market'
+      ? { label: isBn ? 'নিজস্ব মার্কেট' : 'LOCAL MARKET', cls: 'text-[#34D399] border-[#34D399]/40 bg-[#064E3B]/40' }
+      : apiState.source === 'api-live'
+      ? { label: isBn ? 'লাইভ API' : 'API LIVE', cls: 'text-[#34D399] border-[#34D399]/40 bg-[#064E3B]/40' }
+      : apiState.source === 'api-partial'
+      ? { label: isBn ? 'আংশিক API' : 'PARTIAL', cls: 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#78350F]/40' }
+      : { label: isBn ? 'UTC সিঙ্ক' : 'UTC SYNC', cls: 'text-[#93C5FD] border-[#93C5FD]/40 bg-[#1E3A8A]/40' };
+
+  // Bottom dock rendered cleanly BELOW the club container (never overlapping!)
+  const dockBar = (
+    <div
+      className="relative w-full h-[48px] border-t border-[#f0b44c]/35 px-2 flex items-center justify-between gap-1.5 shadow-[0_-4px_18px_rgba(0,0,0,0.45)]"
+      style={{
+        backgroundColor: 'rgba(9,3,4,0.97)',
+        backgroundImage:
+          'radial-gradient(circle at 50% 0%, rgba(240,180,76,0.08) 0%, transparent 65%), radial-gradient(circle at 10px 10px, rgba(255,255,255,0.025) 1.5px, transparent 1.6px)',
+        backgroundSize: '100% 100%, 16px 16px',
+      }}
+    >
+      <div
+        aria-hidden="true"
+        className="dx-dock-line absolute left-0 right-0 top-0 h-[1.5px] overflow-hidden bg-white/5 pointer-events-none"
+      />
+      <button
+        type="button"
+        onClick={() => {
+          setPanelTab('signal');
+          setPanelOpen(true);
+        }}
+        className="flex items-center gap-1.5 min-w-0 shrink cursor-pointer active:opacity-80"
+      >
+        <div className="w-[22px] h-[22px] rounded-[4px] overflow-hidden bg-[#070203] border border-[#f0b44c]/55 grid place-items-center shrink-0 shadow-[0_0_12px_rgba(240,180,76,0.28)]">
+          <img
+            src={CREST_IMG}
+            alt=""
+            className="w-[118%] h-[118%] object-contain mix-blend-screen scale-110"
+          />
+        </div>
+        <span
+          className="dx-font-dragon text-[10.5px] font-extrabold tracking-[0.09em] whitespace-nowrap text-transparent bg-clip-text truncate"
+          style={{
+            backgroundImage: 'linear-gradient(180deg, #fff1c9, #f0b44c 58%, #b9771d)',
+          }}
+        >
+          DRAGON X
+        </span>
+      </button>
+
+      <div className="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={handleUnlockSignal}
+          className="min-h-[30px] px-2 rounded-[4px] text-[10px] font-bold text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#ffd985]/65 shadow-[0_4px_12px_rgba(184,11,22,0.4),inset_0_1px_0_rgba(255,232,178,0.32)] active:scale-95"
+          style={{ background: 'linear-gradient(180deg, #b80b16, #7d050c)' }}
+        >
+          <Sparkles className="w-2.5 h-2.5 shrink-0" />
+          <span>
+            {entitlement.remainingTotal > 0
+              ? isBn
+                ? `সিগন্যাল (${entitlement.remainingTotal})`
+                : `Signal (${entitlement.remainingTotal})`
+              : isBn
+              ? 'সিগন্যাল'
+              : 'Signal'}
+          </span>
+        </button>
+        {!hideOverlayChrome && (
+          <button
+            type="button"
+            onClick={() => setMinimized((m) => !m)}
+            className="min-h-[30px] px-2 rounded-[4px] text-[10px] font-semibold text-white cursor-pointer inline-flex items-center justify-center whitespace-nowrap border border-[#f0b44c]/38 shadow-[inset_0_1px_0_rgba(255,225,156,0.16)] active:scale-95"
+            style={{
+              background: 'linear-gradient(180deg, rgba(28,12,13,0.94), rgba(12,4,5,0.96))',
+            }}
+          >
+            {minimized ? (isBn ? 'দেখান' : 'Show') : isBn ? 'লুকান' : 'Hide'}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            if (!isAuthenticated) {
+              setPanelOpen(false);
+              setLocalBoxNotice('Register a New Account');
+              setMinimized(false);
+              onToast('আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।');
+              onGoRegister('আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।');
+              return;
+            }
+            setPanelTab('log');
+            setPanelOpen(true);
+          }}
+          className="min-h-[30px] px-2 rounded-[4px] text-[10px] font-semibold text-[#ffe19c] cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#f0b44c]/48 shadow-[inset_0_1px_0_rgba(255,225,156,0.16)] active:scale-95"
+          style={{
+            background: 'linear-gradient(180deg, rgba(42,16,14,0.96), rgba(16,6,6,0.98))',
+          }}
+        >
+          <History className="w-2.5 h-2.5 shrink-0" />
+          <span>{isBn ? 'হিস্টোরি' : 'History'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleReloadSync()}
+          className="min-h-[30px] px-2 rounded-[4px] text-[10px] font-bold text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#ffd985]/65 shadow-[0_4px_12px_rgba(184,11,22,0.4),inset_0_1px_0_rgba(255,232,178,0.32)] active:scale-95"
+          style={{ background: 'linear-gradient(180deg, #b80b16, #7d050c)' }}
+        >
+          <RefreshCw className={`w-2.5 h-2.5 shrink-0 ${syncing ? 'animate-spin' : ''}`} />
+          <span>{isBn ? 'রিলোড' : 'Reload'}</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Full-frame ignition flash */}
+      {!hideOverlayChrome && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 z-[55] opacity-0 ${
+            flashActive ? 'dx-flash-run' : ''
+          }`}
+          style={{
+            background:
+              'radial-gradient(circle at 50% 34%, rgba(255,232,178,0.38), rgba(217,10,22,0.3) 36%, transparent 70%)',
+          }}
+        />
+      )}
+
+      {/* Minimized Draggable DRAGON X Orb */}
+      {!hideOverlayChrome && (
+      <div
+        ref={orbRef}
+        role="button"
+        tabIndex={0}
+        aria-label="Open DRAGON X signal box"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            if (!isAuthenticated) onGoRegister('Please Register a New Account First, Then Login.');
+            else setMinimized(false);
+          }
+        }}
+        {...orbDrag}
+        className={`absolute left-0 top-0 z-[48] w-[68px] h-[68px] touch-none cursor-grab active:cursor-grabbing select-none items-center justify-center ${
+          minimized ? 'flex' : 'hidden'
+        }`}
+      >
+        <span className="dx-orb-pulse absolute inset-0 rounded-full border-[1.8px] border-[#f0b44c]/80 shadow-[0_0_16px_rgba(255,34,42,0.55)] pointer-events-none" />
+        <span className="dx-orb-pulse-delay absolute inset-0 rounded-full border-[1.8px] border-[#ff2a2e]/75 pointer-events-none" />
+        <span className="dx-orb-orbit absolute -inset-[7px] rounded-full pointer-events-none">
+          <span className="absolute left-1/2 top-0 w-[6px] h-[6px] -ml-[3px] -mt-[3px] rounded-full bg-[#ffe19c] shadow-[0_0_10px_#f0b44c,0_0_16px_#ff262e]" />
+          <span className="absolute left-1/2 bottom-0 w-[5px] h-[5px] -ml-[2.5px] -mb-[2.5px] rounded-full bg-[#ff2d36] shadow-[0_0_10px_#ff262e]" />
+        </span>
+        <div className="dx-orb-shell relative w-[64px] h-[64px] rounded-full p-[2.5px] overflow-hidden bg-[#140506] flex items-center justify-center shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_24px_rgba(217,10,22,0.52),0_0_10px_rgba(240,180,76,0.45)]">
+          <div className="relative w-[58px] h-[58px] rounded-full bg-[#070203] overflow-hidden flex items-center justify-center">
+            <img
+              src={CREST_IMG}
+              alt="DRAGON X"
+              draggable={false}
+              className="w-[106%] h-[106%] object-contain mix-blend-screen pointer-events-none"
+            />
+          </div>
+          <svg
+            viewBox="0 0 68 68"
+            className="absolute -inset-[2px] w-[68px] h-[68px] -rotate-90 pointer-events-none"
+            aria-hidden="true"
+          >
+            <circle
+              cx="34"
+              cy="34"
+              r="31"
+              fill="none"
+              stroke={urgent ? '#ffe19c' : '#ff2d36'}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeDasharray={ORB_CIRC}
+              strokeDashoffset={ORB_CIRC * (1 - pct)}
+            />
+          </svg>
+        </div>
+      </div>
+      )}
+
+      {/* PURE Floating Draggable DRAGON X Signal Box (Exact match to attached nexo-signal HTML — zero buttons inside or attached!) */}
+      {!hideOverlayChrome && (
+      <div
+        ref={floatRef}
+        {...boxDrag}
+        className={`absolute left-0 top-0 z-[48] w-[228px] touch-none cursor-grab active:cursor-grabbing select-none ${
+          minimized ? 'hidden' : 'block'
+        }`}
+      >
+        <img
+          ref={handLRef}
+          src={HAND_IMG}
+          alt=""
+          draggable={false}
+          aria-hidden="true"
+          className="absolute left-1/2 -top-[5px] w-[35px] h-auto z-30 pointer-events-none origin-top drop-shadow-[0_6px_10px_rgba(0,0,0,0.92)]"
+          style={{ transform: 'translate3d(calc(-50% - 50px), 0, 0)' }}
+        />
+        <img
+          ref={handRRef}
+          src={HAND_IMG}
+          alt=""
+          draggable={false}
+          aria-hidden="true"
+          className="absolute left-1/2 -top-[5px] w-[35px] h-auto z-30 pointer-events-none origin-top drop-shadow-[0_6px_10px_rgba(0,0,0,0.92)]"
+          style={{ transform: 'translate3d(calc(-50% + 50px), 0, 0) scaleX(-1)' }}
+        />
+        <div
+          ref={headRef}
+          aria-hidden="true"
+          className="absolute left-1/2 -top-[80px] w-[86px] z-30 pointer-events-none origin-bottom"
+          style={{ transform: 'translate3d(-50%, 0, 0)' }}
+        >
+          <img
+            src={HEAD_IMG}
+            alt=""
+            draggable={false}
+            className="w-full h-auto block drop-shadow-[0_14px_22px_rgba(0,0,0,0.92)]"
+          />
+        </div>
+
+        <div
+          className={`dx-box-shell relative z-20 overflow-hidden rounded-[10px] p-[2.5px] bg-gradient-to-br from-[#2a1d14] via-[#0a0910] to-[#1d0c0e] shadow-[0_24px_60px_rgba(0,0,0,0.92),0_8px_24px_rgba(0,0,0,0.78),0_0_28px_rgba(56,189,248,0.22),0_0_1px_rgba(255,225,156,0.78)] ${
+            urgent ? 'dx-urgent' : ''
+          } ${impactActive ? 'dx-impact' : ''}`}
+        >
+          <div className="relative w-full h-[154px] rounded-[7px] overflow-hidden bg-[#05060e] flex flex-col justify-between">
+            {/* Video + Scrim + Scanline */}
+            <div className="absolute inset-[6px] rounded-[5px] overflow-hidden border border-[#f0b44c]/30 bg-[#04060d] pointer-events-none">
+              <video
+                ref={videoRef}
+                poster={POSTER_IMG}
+                src={BG_VIDEO}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                disablePictureInPicture
+                className="w-full h-full object-cover object-center brightness-105 contrast-110 saturate-115"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 80% 76% at 50% 42%, rgba(4,6,14,0) 0%, rgba(4,6,14,0.14) 68%, rgba(3,4,10,0.72) 100%), linear-gradient(180deg, rgba(4,6,14,0.42) 0%, rgba(4,6,14,0) 26%, rgba(4,6,14,0.08) 70%, rgba(4,5,10,0.68) 100%)',
+                }}
+              />
+              <div className="dx-scan-line absolute inset-0" />
+            </div>
+
+            {urgent && (
+              <div className="dx-urgent-edge absolute inset-0 pointer-events-none border-2 border-[#f0b44c]/75 shadow-[inset_0_0_24px_rgba(255,34,42,0.52)]" />
+            )}
+
+            {/* Exact 4 ornate brass corner clasps */}
+            {[
+              'left-0 top-0',
+              'right-0 top-0 -scale-x-100',
+              'left-0 bottom-0 -scale-y-100',
+              'right-0 bottom-0 -scale-x-100 -scale-y-100',
+            ].map((pos, idx) => (
+              <svg
+                key={idx}
+                viewBox="0 0 48 48"
+                fill="none"
+                aria-hidden="true"
+                className={`absolute z-20 pointer-events-none w-[32px] h-[32px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${pos}`}
+              >
+                <path
+                  d="M1 38V6L6 1H38L32 5H8L5 8V32L1 38Z"
+                  fill="#0f0b0e"
+                  fillOpacity=".92"
+                  stroke="#f0b44c"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M8.5 28V10.5L10.5 8.5H28"
+                  stroke="#f5cc78"
+                  strokeOpacity=".65"
+                  strokeWidth=".95"
+                />
+                <polygon points="4.8,4.8 11.4,6.4 8.8,8.8 6.4,11.4" fill="#ffe8a8" />
+                <circle cx="16.5" cy="3.2" r="1" fill="#ffe19c" />
+                <circle cx="3.2" cy="16.5" r="1" fill="#ffe19c" />
+              </svg>
+            ))}
+
+            {/* Top HUD Row: Exact Period Plaque + Chrono Arc */}
+            <div className="relative z-20 flex items-start justify-between px-[10px] pt-[10px] gap-1 pointer-events-none">
+              <div className="flex items-center gap-[6px] rounded-[4px] px-[6px] py-[2px] bg-gradient-to-br from-[#0c0a10]/90 to-[#06060c]/95 border border-[#f0b44c]/50 backdrop-blur-[3px]">
+                <div className="w-[14px] h-[14px] rounded-[4px] overflow-hidden bg-[#070203] border border-[#f0b44c]/55 grid place-items-center shrink-0">
+                  <img
+                    src={CREST_IMG}
+                    alt=""
+                    className="w-[118%] h-[118%] object-contain mix-blend-screen scale-110"
+                  />
+                </div>
+                <div className="flex items-baseline gap-[2px] tabular-nums">
+                  <span className="text-[10px] font-bold text-[#f0b44c]/90">#</span>
+                  <span className="text-[11px] font-black text-white leading-none">
+                    {periodShort}
+                  </span>
+                </div>
+              </div>
+
+              <div className="relative w-[28px] h-[28px] grid place-items-center shrink-0">
+                <svg viewBox="0 0 28 28" className="w-[28px] h-[28px] -rotate-90">
+                  <circle
+                    cx="14"
+                    cy="14"
+                    r="11.5"
+                    fill="rgba(5,6,12,0.78)"
+                    stroke="rgba(240,180,76,0.22)"
+                    strokeWidth="2.1"
+                  />
+                  <circle
+                    cx="14"
+                    cy="14"
+                    r="11.5"
+                    fill="none"
+                    stroke={urgent ? '#ffe19c' : '#38bdf8'}
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeDasharray={CIRC}
+                    strokeDashoffset={CIRC * (1 - pct)}
+                  />
+                </svg>
+                <span
+                  className={`absolute inset-0 grid place-items-center text-[9.5px] font-extrabold tabular-nums leading-none ${
+                    urgent ? 'text-[#ffe39f]' : 'text-white'
+                  }`}
+                >
+                  {String(secondsLeft).padStart(2, '0')}
+                </span>
+              </div>
+            </div>
+
+            {/* Center Stage: Ice->Fire Digit when unlocked OR crisp notice text inside Signal Box when locked */}
+            {activeSignal ? (
+              <div className="absolute left-0 right-0 top-[64%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+                <div key={digitPopKey} className="dx-digit-pop relative grid place-items-center">
+                  <span
+                    aria-hidden="true"
+                    className="dx-aura absolute left-1/2 top-[52%] w-[134px] h-[134px] rounded-full mix-blend-screen"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(255,178,42,0.48), rgba(255,32,18,0.38) 38%, transparent 72%)',
+                    }}
+                  />
+                  <canvas
+                    ref={fireCanvasRef}
+                    width={200}
+                    height={200}
+                    className="w-[80px] h-[80px] block pointer-events-none"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="absolute inset-x-[14px] top-[62%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+                <div className="px-2.5 py-1 rounded-[5px] bg-black/60 border border-[#f0b44c]/45 backdrop-blur-[2px] text-center">
+                  <p className="text-[10.5px] font-bold tracking-[0.02em] leading-[1.35] text-[#ffe19c] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                    {!isAuthenticated
+                      ? 'Register a New Account'
+                      : entitlement.remainingTotal > 0
+                      ? `READY (${entitlement.remainingTotal})`
+                      : localBoxNotice === 'Deposit Required' || !localBoxNotice
+                      ? 'Deposit Required'
+                      : localBoxNotice}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Minimal subtle bottom-right status label */}
+            <div className="relative z-20 flex items-end justify-end px-[10px] pb-[6px] min-h-[20px] pointer-events-none">
+              {activeSignal && activeSignal.mode === 'big_small' && (
+                <span className="text-[8.5px] font-bold tracking-[0.16em] text-[#ffe19c] uppercase drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                  {activeSignal.signalValue}
+                </span>
+              )}
+            </div>
+
+            {/* Bottom Progress Track */}
+            <div className="relative z-20 h-[3px] w-full bg-black/60 overflow-hidden">
+              <div
+                className="h-full w-full origin-left transition-transform duration-700 linear"
+                style={{
+                  transform: `scaleX(${pct})`,
+                  background: 'linear-gradient(90deg, #7a040c, #ff212a, #ffe5a3)',
+                  boxShadow: '0 0 12px rgba(240,180,76,0.7)',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Full-fidelity Dragon laser & fire FX canvas */}
+        <canvas ref={fxCanvasRef} aria-hidden="true" className="absolute pointer-events-none z-40" />
+      </div>
+      )}
+
+      {/* Render DRAGON X bottom dock strictly below the club container via portal (fallback inside container) */}
+      {dockElement ? createPortal(dockBar, dockElement) : dockBar}
+
+      {/* Expandable Signal App Panel Drawer */}
+      {panelOpen && (
+        <div
+          className="absolute inset-0 z-[52] bg-black/60 backdrop-blur-[2px] flex items-end justify-center"
+          onClick={() => setPanelOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-sheet-up w-full max-h-[82%] rounded-t-[18px] border-t-2 border-[#f0b44c]/65 bg-[#090305] text-[#f7f4f4] flex flex-col overflow-hidden shadow-[0_-16px_48px_rgba(0,0,0,0.85)]"
+          >
+            <div className="shrink-0 px-4 py-3 border-b border-[#f0b44c]/25 bg-gradient-to-r from-[#180508] via-[#0d0406] to-[#180508] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-md overflow-hidden border border-[#f0b44c]/60 bg-black shrink-0 shadow-[0_0_12px_rgba(240,180,76,0.28)]">
+                  <img
+                    src={CREST_IMG}
+                    alt=""
+                    className="w-full h-full object-contain mix-blend-screen"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="dx-font-dragon text-[13px] font-extrabold tracking-[0.12em] text-[#ffe19c]">
+                      DRAGON X
+                    </span>
+                    <span className={`px-1.5 py-[1px] rounded border text-[9px] font-bold ${sourceBadge.cls}`}>
+                      {sourceBadge.label}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-white/65 tabular-nums truncate">
+                    {isBn ? 'পিরিয়ড' : 'Period'}: #{apiState.currentPeriod} ·{' '}
+                    {String(secondsLeft).padStart(2, '0')}s
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  aria-label="Refresh API"
+                  onClick={() => void handleReloadSync()}
+                  className="w-8 h-8 rounded-md bg-[#1d0a0d] border border-[#f0b44c]/35 grid place-items-center text-[#ffe19c] cursor-pointer active:scale-95"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close panel"
+                  onClick={() => setPanelOpen(false)}
+                  className="w-8 h-8 rounded-md bg-[#1d0a0d] border border-[#f0b44c]/35 grid place-items-center text-white/90 cursor-pointer active:scale-95"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="shrink-0 grid grid-cols-3 border-b border-white/10 bg-[#0f0507]">
+              {[
+                { id: 'signal' as const, icon: Activity, label: isBn ? 'সিগন্যাল' : 'Signal' },
+                { id: 'history' as const, icon: History, label: isBn ? 'আসল হিস্টোরি' : 'Live History' },
+                { id: 'log' as const, icon: ShieldCheck, label: isBn ? 'আমার লগ' : 'My Log' },
+              ].map((t) => {
+                const Icon = t.icon;
+                const active = panelTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setPanelTab(t.id)}
+                    className={`py-2.5 text-[11.5px] font-bold flex items-center justify-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[#f0b44c] text-[#ffe19c] bg-[#1e080c]'
+                        : 'border-transparent text-white/60 hover:text-white/90'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+              {panelTab === 'signal' && (
+                <>
+                  {/* Latest Local Market Result Card */}
+                  <div className="rounded-lg border border-[#34D399]/35 bg-[#062119]/60 p-3 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] font-bold tracking-wider text-[#34D399] uppercase">
+                        {isBn ? 'সর্বশেষ মার্কেট ফলাফল' : 'Latest Market Result'}
+                      </div>
+                      <div className="mt-0.5 text-[12px] text-white/90 font-semibold tabular-nums">
+                        {apiState.latestRound
+                          ? `#${apiState.latestRound.period}`
+                          : isBn
+                          ? 'সিঙ্ক হচ্ছে...'
+                          : 'Syncing...'}
+                      </div>
+                    </div>
+                    {apiState.latestRound ? (
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`w-9 h-9 rounded-full text-[16px] font-black grid place-items-center shadow ${getBallBgClass(
+                            apiState.latestRound.color
+                          )}`}
+                        >
+                          {apiState.latestRound.digit}
+                        </span>
+                        <span
+                          className={`px-2 py-1 rounded text-[11px] font-extrabold ${
+                            apiState.latestRound.size === 'BIG'
+                              ? 'bg-[#FFA63F]/20 text-[#FCD34D] border border-[#FFA63F]/40'
+                              : 'bg-[#6EA7F4]/20 text-[#93C5FD] border border-[#6EA7F4]/40'
+                          }`}
+                        >
+                          {apiState.latestRound.size}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-white/50">--</span>
+                    )}
+                  </div>
+
+                  {!isAuthenticated ? (
+                    <div className="rounded-xl border border-[#f0b44c]/45 bg-[#18070a] p-4 text-center space-y-2.5">
+                      <Lock className="w-7 h-7 mx-auto text-[#f0b44c]" />
+                      <p className="text-[13.5px] font-bold text-[#ffe19c]">
+                        আগে রেজিস্ট্রেশন করুন, তারপর লগইন করুন।
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPanelOpen(false);
+                          setLocalBoxNotice('আগে রেজিস্ট্রেশন করুন, তারপর লগইন করুন।');
+                          setMinimized(false);
+                          onGoRegister('আগে রেজিস্ট্রেশন করুন, তারপর লগইন করুন।');
+                        }}
+                        className="w-full h-10 rounded-lg bg-gradient-to-b from-[#d9121e] to-[#8a060e] border border-[#ffd985]/70 text-white text-[13px] font-bold cursor-pointer active:scale-[0.98]"
+                      >
+                        {isBn ? 'এখন রেজিস্টার করুন' : 'Go to Registration'}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="rounded-lg border border-white/10 bg-[#14070a] p-2.5 text-center">
+                          <div className="text-[9.5px] text-white/60 uppercase">
+                            {isBn ? 'নাম্বার ক্রেডিট' : 'Number Mode'}
+                          </div>
+                          <div className="mt-0.5 text-[18px] font-black text-[#ffe19c] tabular-nums">
+                            {entitlement.remainingNumberSignals}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-[#14070a] p-2.5 text-center">
+                          <div className="text-[9.5px] text-white/60 uppercase">
+                            {isBn ? 'BIG/SMALL' : 'Big/Small'}
+                          </div>
+                          <div className="mt-0.5 text-[18px] font-black text-[#7dd3fc] tabular-nums">
+                            {entitlement.remainingBigSmallSignals}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-[#14070a] p-2.5 text-center">
+                          <div className="text-[9.5px] text-white/60 uppercase">
+                            {isBn ? 'আজকের লিমিট' : 'Daily Limit'}
+                          </div>
+                          <div className="mt-0.5 text-[16px] font-black text-white tabular-nums">
+                            {entitlement.todayUsedSignals}/{entitlement.dailyLimit}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg border border-white/10 bg-[#120609] p-3 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-[#7dd3fc]">
+                            {isBn ? 'মার্কেট BIG/SMALL বিশ্লেষণ' : 'Market BIG/SMALL Analysis'}
+                          </span>
+                          <span className="text-[10px] font-semibold text-white/60">
+                            {bigSmallAnalysis.sampleSize} rounds
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-white/75 leading-relaxed">
+                          {isBn ? bigSmallAnalysis.summaryBn : bigSmallAnalysis.summaryEn}
+                        </p>
+                      </div>
+
+                      {activeSignal && (
+                        <div className="rounded-xl border border-[#f0b44c]/60 bg-gradient-to-br from-[#23070b] to-[#110406] p-3.5 space-y-1.5 shadow-[0_0_24px_rgba(200,11,22,0.25)]">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10.5px] font-extrabold tracking-wider text-[#ffe19c] uppercase">
+                              {activeSignal.mode === 'number'
+                                ? isBn
+                                  ? 'নাম্বার সিগন্যাল (বিশ্লেষণ)'
+                                  : 'Number Signal Estimate'
+                                : isBn
+                                ? 'BIG/SMALL সিগন্যাল (বিশ্লেষণ)'
+                                : 'BIG/SMALL Trend Signal'}
+                            </span>
+                            <span className="text-[10px] font-bold tabular-nums text-white/70">
+                              #{activeSignal.period.slice(-4)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-[28px] font-black text-white leading-none">
+                                {activeSignal.signalValue}
+                              </span>
+                              {activeSignal.mode === 'number' && activeSignal.runnerUps && (
+                                <span className="text-[11px] text-white/70">
+                                  {isBn ? 'বিকল্প' : 'Alt'}: {activeSignal.runnerUps.join(', ')}
+                                </span>
+                              )}
+                            </div>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-[#F59E0B]/25 text-[#FCD34D]">
+                              {isBn ? 'ফলাফলের অপেক্ষায়' : 'Pending Result'}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {entitlement.remainingTotal > 0 ? (
+                        <button
+                          type="button"
+                          onClick={handleUnlockSignal}
+                          disabled={entitlement.dailyLimitReached}
+                          className="w-full h-11 rounded-lg bg-gradient-to-b from-[#d9121e] to-[#8a060e] border border-[#ffd985]/70 text-white text-[13px] font-extrabold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                        >
+                          <Sparkles className="w-4 h-4" />
+                          <span>
+                            {entitlement.nextAvailableQuota?.mode === 'number'
+                              ? isBn
+                                ? `পিরিয়ড #${periodShort} Number Signal আনলক করুন`
+                                : `Unlock Period #${periodShort} Number Signal`
+                              : isBn
+                              ? `পিরিয়ড #${periodShort} BIG/SMALL Signal আনলক করুন`
+                              : `Unlock Period #${periodShort} BIG/SMALL Signal`}
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="rounded-xl border border-[#f0b44c]/40 bg-[#1a0709] p-3.5 space-y-2.5">
+                          <div className="flex items-start gap-2.5">
+                            <Wallet className="w-5 h-5 text-[#f0b44c] shrink-0 mt-0.5" />
+                            <div className="text-[11.5px] leading-relaxed text-white/85">
+                              <div className="font-bold text-[#ffe19c]">
+                                {isBn
+                                  ? 'সিগন্যাল আনলক করতে ডিপোজিট ভেরিফিকেশন প্রয়োজন'
+                                  : 'New Deposit Verification Required'}
+                              </div>
+                              <ul className="mt-1 space-y-0.5 text-white/75 text-[11px]">
+                                <li>
+                                  • {isBn ? '৳৫০০ এর নিচে: BIG/SMALL Signal Mode' : 'Below ৳500: BIG/SMALL Signal Mode'}
+                                </li>
+                                <li>
+                                  • {isBn ? '৳৫০০ ডিপোজিট = ১টি Number Signal' : '৳500 Deposit = 1 Number Signal'}
+                                </li>
+                                <li>
+                                  • {isBn ? '৳১০০০ ডিপোজিট = ২টি Number Signal' : '৳1000 Deposit = 2 Number Signals'}
+                                </li>
+                              </ul>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPanelOpen(false);
+                              setMinimized(true);
+                              onGoDeposit();
+                            }}
+                            className="w-full h-10 rounded-lg bg-gradient-to-b from-[#d9121e] to-[#8a060e] border border-[#ffd985]/70 text-white text-[12.5px] font-bold cursor-pointer active:scale-[0.98]"
+                          >
+                            {isBn ? 'ডিপোজিট ভেরিফাই করুন' : 'Verify Deposit Now'}
+                          </button>
+                        </div>
+                      )}
+
+                      <p className="text-[10px] leading-relaxed text-white/50 text-center px-1">
+                        {isBn
+                          ? 'বিঃদ্রঃ আমাদের নিজস্ব WinGo মার্কেটের পিরিয়ড ও পূর্বের হিস্টোরি বিশ্লেষণ করে সিগন্যাল দেখানো হয়। কোনো অনুমান নিশ্চিত ভবিষ্যৎ ফলাফল নয়।'
+                          : 'Note: Signals are statistical estimates based on past history from our local WinGo market. No estimate is a guaranteed future result.'}
+                      </p>
+                    </>
+                  )}
+                </>
+              )}
+
+              {panelTab === 'history' && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex rounded-md border border-[#f0b44c]/35 bg-[#120609] p-0.5">
+                      {(
+                        [
+                          { id: '1m', label: 'WinGo 1M' },
+                          { id: '30s', label: 'WinGo 30S' },
+                        ] as const
+                      ).map((m) => {
+                        const active = historyMode === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setHistoryMode(m.id)}
+                            className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#b80b16] text-white shadow'
+                                : 'text-white/65 hover:text-white'
+                            }`}
+                          >
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span className="text-[10.5px] text-white/65 tabular-nums">
+                      {activeHistoryList.length} rounds
+                    </span>
+                  </div>
+
+                  <div className="rounded-lg border border-white/10 overflow-hidden bg-[#100508]">
+                    <div className="grid grid-cols-[1.5fr_0.6fr_0.9fr_0.8fr] px-3 py-2 text-[10px] font-bold text-[#ffe19c] bg-[#1e080c] border-b border-white/10">
+                      <span>{isBn ? 'পিরিয়ড' : 'Period'}</span>
+                      <span className="text-center">{isBn ? 'সংখ্যা' : 'Num'}</span>
+                      <span className="text-center">{isBn ? 'বড়/ছোট' : 'Size'}</span>
+                      <span className="text-right">{isBn ? 'রঙ' : 'Color'}</span>
+                    </div>
+                    {activeHistoryList.length === 0 ? (
+                      <div className="py-8 text-center text-[11.5px] text-white/55">
+                        {historyMode === '30s' && loading30s
+                          ? isBn
+                            ? 'WinGo 30S মার্কেট হিস্টোরি লোড হচ্ছে...'
+                            : 'Loading WinGo 30S market history...'
+                          : isBn
+                          ? 'মার্কেট হিস্টোরি লোড হচ্ছে...'
+                          : 'Loading market history...'}
+                      </div>
+                    ) : (
+                      activeHistoryList.slice(0, 30).map((row) => (
+                        <div
+                          key={row.period}
+                          className="grid grid-cols-[1.5fr_0.6fr_0.9fr_0.8fr] items-center px-3 py-2 text-[11px] border-b border-white/5 last:border-b-0 tabular-nums"
+                        >
+                          <span className="text-white/90 font-medium">{row.period}</span>
+                          <span className="flex justify-center">
+                            <span
+                              className={`w-6 h-6 rounded-full text-[11px] font-black grid place-items-center ${getBallBgClass(
+                                row.color
+                              )}`}
+                            >
+                              {row.digit}
+                            </span>
+                          </span>
+                          <span
+                            className={`text-center font-bold text-[10.5px] ${
+                              row.size === 'BIG' ? 'text-[#FCD34D]' : 'text-[#93C5FD]'
+                            }`}
+                          >
+                            {row.size}
+                          </span>
+                          <span className="text-right text-[10px] text-white/65 capitalize">
+                            {row.color}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {panelTab === 'log' && (
+                <div className="space-y-3">
+                  {settledStats.totalVerifiedDeposits === 0 && signalLog.length === 0 ? (
+                    <div className="rounded-xl border border-[#f0b44c]/20 bg-gradient-to-b from-[#160609] to-[#0b0305] py-14 flex flex-col items-center justify-center gap-2">
+                      <div className="w-11 h-11 rounded-full border border-[#f0b44c]/30 bg-[#1f090d] grid place-items-center">
+                        <History className="w-5 h-5 text-[#f0b44c]/70" />
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Refined Deposit & Signal Summary Banner */}
+                      <div className="rounded-xl border border-[#f0b44c]/35 bg-gradient-to-br from-[#20080c] to-[#110406] p-3.5 grid grid-cols-2 gap-3 shadow-[inset_0_1px_0_rgba(255,225,156,0.08)]">
+                        <div>
+                          <div className="text-[9.5px] text-white/55 uppercase tracking-wide">
+                            {isBn ? 'ভেরিফায়েড ডিপোজিট' : 'Verified Deposits'}
+                          </div>
+                          <div className="mt-1 text-[17px] font-black text-[#ffe19c] tabular-nums leading-none">
+                            {settledStats.totalVerifiedDeposits}{' '}
+                            <span className="text-[11px] font-semibold text-white/70">
+                              · ৳{settledStats.totalDepositedAmount.toFixed(0)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[9.5px] text-white/55 uppercase tracking-wide">
+                            {isBn ? 'সিগন্যাল ব্যবহৃত / বাকি' : 'Issued / Left'}
+                          </div>
+                          <div className="mt-1 text-[17px] font-black text-white tabular-nums leading-none">
+                            {entitlement.totalUsedSignals}{' '}
+                            <span className="text-[11px] font-semibold text-[#7dd3fc]">
+                              / {entitlement.remainingTotal}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <div className="rounded-lg border border-white/10 bg-[#120609] py-2 px-1 text-center">
+                          <div className="text-[9px] text-[#34D399] uppercase font-bold">
+                            {isBn ? 'প্রফিট' : 'Matched'}
+                          </div>
+                          <div className="mt-0.5 text-[15px] font-black text-white tabular-nums">
+                            {settledStats.matched}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-[#120609] py-2 px-1 text-center">
+                          <div className="text-[9px] text-[#FCA5A5] uppercase font-bold">
+                            {isBn ? 'লস' : 'Missed'}
+                          </div>
+                          <div className="mt-0.5 text-[15px] font-black text-white tabular-nums">
+                            {settledStats.missed}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-[#120609] py-2 px-1 text-center">
+                          <div className="text-[9px] text-[#FCD34D] uppercase font-bold">
+                            {isBn ? 'পেন্ডিং' : 'Pending'}
+                          </div>
+                          <div className="mt-0.5 text-[15px] font-black text-white tabular-nums">
+                            {settledStats.pending}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-white/10 bg-[#120609] py-2 px-1 text-center">
+                          <div className="text-[9px] text-[#7dd3fc] uppercase font-bold">
+                            {isBn ? 'উইন রেট' : 'Win Rate'}
+                          </div>
+                          <div className="mt-0.5 text-[15px] font-black text-white tabular-nums">
+                            {settledStats.settled > 0 ? `${settledStats.winRatePct}%` : '--'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {entitlement.quotas.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10.5px] font-bold text-[#ffe19c] px-0.5">
+                            {isBn ? 'ভেরিফায়েড ডিপোজিট কোটা' : 'Verified Deposit Quotas'}
+                          </div>
+                          {entitlement.quotas.slice(0, 5).map((q) => (
+                            <div
+                              key={q.depositId}
+                              className="rounded-lg border border-white/10 bg-[#120609] px-3 py-2.5 flex items-center justify-between text-[11px]"
+                            >
+                              <div>
+                                <div className="font-bold text-white tabular-nums">৳{q.amount.toFixed(0)}</div>
+                                <div className="text-[9.5px] text-white/55">
+                                  {q.mode === 'number' ? 'Number Mode' : 'BIG/SMALL Mode'} ·{' '}
+                                  {q.orderNumber.slice(-8)}
+                                </div>
+                              </div>
+                              <div className="text-right tabular-nums">
+                                <span className="font-bold text-[#ffe19c]">
+                                  {q.remainingCredits}/{q.totalCredits}
+                                </span>
+                                <div className="text-[9.5px] text-white/55">
+                                  {isBn ? 'বাকি' : 'left'}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {signalLog.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10.5px] font-bold text-white/80 px-0.5">
+                            {isBn ? 'ব্যবহৃত সিগন্যাল হিস্টোরি' : 'Signal Usage History'}
+                          </div>
+                          {signalLog.slice(0, 30).map((entry) => (
+                            <div
+                              key={entry.id}
+                              className="rounded-lg border border-white/10 bg-[#120609] px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-bold text-white tabular-nums">
+                                    #{entry.period.slice(-4)}
+                                  </span>
+                                  <span className="px-1.5 py-[1px] rounded bg-white/10 text-[9px] font-bold text-[#ffe19c]">
+                                    {entry.mode === 'number'
+                                      ? `NUM ${entry.signalValue}`
+                                      : entry.signalValue}
+                                  </span>
+                                </div>
+                                <div className="text-[9.5px] text-white/50 truncate">
+                                  {entry.createdAt} · ৳{entry.depositAmount}
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                {entry.status === 'pending' ? (
+                                  <span className="text-[10px] font-bold text-[#FCD34D]">Pending</span>
+                                ) : (
+                                  <span
+                                    className={`text-[10px] font-bold ${
+                                      entry.status === 'matched'
+                                        ? 'text-[#34D399]'
+                                        : 'text-[#FCA5A5]'
+                                    }`}
+                                  >
+                                    Real: {entry.actualDigit} ({entry.actualSize})
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
