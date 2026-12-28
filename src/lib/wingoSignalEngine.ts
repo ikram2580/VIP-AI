@@ -467,14 +467,12 @@ export function calculateSignalEntitlement(
     .slice()
     .reverse(); // oldest first so FIFO credits are consumed cleanly
 
-  const usedByDeposit = new Map<string, number>();
+  const usedByKey = new Map<string, number>();
   let todayUsedSignals = 0;
 
   for (const entry of usageLog) {
-    usedByDeposit.set(
-      entry.depositOrderId,
-      (usedByDeposit.get(entry.depositOrderId) || 0) + 1
-    );
+    const key = `${entry.depositOrderId}::${entry.mode}`;
+    usedByKey.set(key, (usedByKey.get(key) || 0) + 1);
     if (entry.dateKey === todayKey) {
       todayUsedSignals += 1;
     }
@@ -486,32 +484,66 @@ export function calculateSignalEntitlement(
   let remainingBigSmallSignals = 0;
   let todayDepositCount = 0;
 
-  const quotas: DepositQuotaItem[] = verified.map((dep) => {
-    const mode: SignalMode = dep.amount >= 500 ? 'number' : 'big_small';
-    const totalCredits = mode === 'number' ? Math.floor(dep.amount / 500) : 1;
-    const usedCredits = Math.min(totalCredits, usedByDeposit.get(dep.id) || 0);
-    const remainingCredits = Math.max(0, totalCredits - usedCredits);
-
-    totalEarnedSignals += totalCredits;
-    totalUsedSignals += usedCredits;
-    if (mode === 'number') remainingNumberSignals += remainingCredits;
-    else remainingBigSmallSignals += remainingCredits;
-
+  const quotas: DepositQuotaItem[] = [];
+  for (const dep of verified) {
     if ((dep.createdAt || '').startsWith(todayKey)) {
       todayDepositCount += 1;
     }
 
-    return {
-      depositId: dep.id,
-      orderNumber: dep.orderNumber,
-      amount: dep.amount,
-      mode,
-      totalCredits,
-      usedCredits,
-      remainingCredits,
-      createdAt: dep.createdAt,
-    };
-  });
+    if (dep.amount >= 500) {
+      const units = Math.floor(dep.amount / 500);
+      const numTotal = units; // ৳500=1, ৳1000=2, ৳1500=3...
+      const numUsed = Math.min(numTotal, usedByKey.get(`${dep.id}::number`) || 0);
+      const numRem = Math.max(0, numTotal - numUsed);
+      totalEarnedSignals += numTotal;
+      totalUsedSignals += numUsed;
+      remainingNumberSignals += numRem;
+      quotas.push({
+        depositId: dep.id,
+        orderNumber: dep.orderNumber,
+        amount: dep.amount,
+        mode: 'number',
+        totalCredits: numTotal,
+        usedCredits: numUsed,
+        remainingCredits: numRem,
+        createdAt: dep.createdAt,
+      });
+
+      const bsTotal = units * 5; // 5 BIG/SMALL analysis signals per ৳500
+      const bsUsed = Math.min(bsTotal, usedByKey.get(`${dep.id}::big_small`) || 0);
+      const bsRem = Math.max(0, bsTotal - bsUsed);
+      totalEarnedSignals += bsTotal;
+      totalUsedSignals += bsUsed;
+      remainingBigSmallSignals += bsRem;
+      quotas.push({
+        depositId: dep.id,
+        orderNumber: dep.orderNumber,
+        amount: dep.amount,
+        mode: 'big_small',
+        totalCredits: bsTotal,
+        usedCredits: bsUsed,
+        remainingCredits: bsRem,
+        createdAt: dep.createdAt,
+      });
+    } else {
+      const bsTotal = 1;
+      const bsUsed = Math.min(bsTotal, usedByKey.get(`${dep.id}::big_small`) || 0);
+      const bsRem = Math.max(0, bsTotal - bsUsed);
+      totalEarnedSignals += bsTotal;
+      totalUsedSignals += bsUsed;
+      remainingBigSmallSignals += bsRem;
+      quotas.push({
+        depositId: dep.id,
+        orderNumber: dep.orderNumber,
+        amount: dep.amount,
+        mode: 'big_small',
+        totalCredits: bsTotal,
+        usedCredits: bsUsed,
+        remainingCredits: bsRem,
+        createdAt: dep.createdAt,
+      });
+    }
+  }
 
   // Prefer number-signal credit if available, else BIG/SMALL credit
   const nextAvailableQuota =
@@ -522,7 +554,7 @@ export function calculateSignalEntitlement(
   const remainingTotal = remainingNumberSignals + remainingBigSmallSignals;
   const dailyLimit = Math.max(
     MAX_BASE_DAILY_LIMIT,
-    Math.min(20, totalEarnedSignals)
+    Math.min(30, totalEarnedSignals)
   );
   const dailyLimitReached = todayUsedSignals >= dailyLimit;
 

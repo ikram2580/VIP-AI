@@ -148,8 +148,17 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     const pending = signalLog.filter((e) => e.status === 'pending').length;
     const settled = matched + missed;
     const winRatePct = settled > 0 ? Math.round((matched / settled) * 100) : 0;
-    const totalVerifiedDeposits = entitlement.quotas.length;
-    const totalDepositedAmount = entitlement.quotas.reduce((sum, q) => sum + q.amount, 0);
+    const uniqueDeposits = new Map<string, number>();
+    for (const q of entitlement.quotas) {
+      if (!uniqueDeposits.has(q.depositId)) {
+        uniqueDeposits.set(q.depositId, q.amount);
+      }
+    }
+    const totalVerifiedDeposits = uniqueDeposits.size;
+    const totalDepositedAmount = Array.from(uniqueDeposits.values()).reduce(
+      (sum, amt) => sum + amt,
+      0
+    );
     return {
       matched,
       missed,
@@ -2229,13 +2238,13 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                               </div>
                               <ul className="mt-1 space-y-0.5 text-white/75 text-[11px]">
                                 <li>
-                                  • {isBn ? '৳৫০০ এর নিচে: BIG/SMALL Signal Mode' : 'Below ৳500: BIG/SMALL Signal Mode'}
+                                  • {isBn ? '৳৫০০ এর নিচে: ১টি BIG/SMALL Signal' : 'Below ৳500: 1 BIG/SMALL Signal'}
                                 </li>
                                 <li>
-                                  • {isBn ? '৳৫০০ ডিপোজিট = ১টি Number Signal' : '৳500 Deposit = 1 Number Signal'}
+                                  • {isBn ? '৳৫০০ ডিপোজিট = ১টি Number + ৫টি BIG/SMALL Signal' : '৳500 Deposit = 1 Number + 5 BIG/SMALL Signals'}
                                 </li>
                                 <li>
-                                  • {isBn ? '৳১০০০ ডিপোজিট = ২টি Number Signal' : '৳1000 Deposit = 2 Number Signals'}
+                                  • {isBn ? '৳১০০০ ডিপোজিট = ২টি Number + ১০টি BIG/SMALL Signal' : '৳1000 Deposit = 2 Number + 10 BIG/SMALL Signals'}
                                 </li>
                               </ul>
                             </div>
@@ -2422,9 +2431,9 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                           <div className="text-[10.5px] font-bold text-[#ffe19c] px-0.5">
                             {isBn ? 'ভেরিফায়েড ডিপোজিট কোটা' : 'Verified Deposit Quotas'}
                           </div>
-                          {entitlement.quotas.slice(0, 5).map((q) => (
+                          {entitlement.quotas.slice(0, 10).map((q) => (
                             <div
-                              key={q.depositId}
+                              key={`${q.depositId}-${q.mode}`}
                               className="rounded-lg border border-white/10 bg-[#120609] px-3 py-2.5 flex items-center justify-between text-[11px]"
                             >
                               <div>
