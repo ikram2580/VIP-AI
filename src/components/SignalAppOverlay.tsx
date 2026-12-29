@@ -15,20 +15,21 @@ import type { Lang } from './WinGoView';
 import {
   buildLiveWinGoStateSync,
   calculateSignalEntitlement,
-  computeBigSmallAnalysis,
-  computeNumberSignalCandidate,
+  clearSignalLog,
+  computeCombinedSignalAnalysis,
   fetchLiveWinGoState,
   fetchWinGoHistoryForMode,
   formatSignalTimestamp,
   getLocalRoundInfo,
   getTodayKey,
-  loadSignalLog,
-  saveSignalLog,
+  loadSignalUsage,
+  recordSignalUsage,
   settleSignalLogWithHistory,
   WINGO_MODE_META,
   type LiveApiRound,
   type LiveWinGoState,
   type SignalLogEntry,
+  type SignalUsageMap,
   type WinGoMarketMode,
 } from '../lib/wingoSignalEngine';
 
@@ -48,6 +49,7 @@ interface SignalAppOverlayProps {
   lang: Lang;
   activeScreen: string;
   activeMarketMode?: WinGoMarketMode;
+  balance?: number;
   hasBottomNav: boolean;
   isAuthenticated: boolean;
   uid: string;
@@ -77,6 +79,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   lang,
   activeScreen,
   activeMarketMode = '30s',
+  balance = 0,
   hasBottomNav,
   isAuthenticated,
   uid,
@@ -110,14 +113,16 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     getLocalRoundInfo(activeMarketMode).remaining
   );
 
-  // Per-account persisted Signal Usage Log
-  const [signalLog, setSignalLog] = useState<SignalLogEntry[]>(() =>
-    isAuthenticated ? loadSignalLog(uid) : []
+  // Session-only visible signal list (never permanently accumulates) + persistent quota usage counts
+  const [signalLog, setSignalLog] = useState<SignalLogEntry[]>([]);
+  const [usageMap, setUsageMap] = useState<SignalUsageMap>(() =>
+    isAuthenticated ? loadSignalUsage(uid) : { byDepositMode: {}, byDate: {} }
   );
 
-  // Reload log & clear active glyph whenever account changes
+  // Reset visible history & reload account quota usage whenever account changes
   useEffect(() => {
-    setSignalLog(isAuthenticated ? loadSignalLog(uid) : []);
+    setSignalLog([]);
+    setUsageMap(isAuthenticated ? loadSignalUsage(uid) : { byDepositMode: {}, byDate: {} });
     setActiveSignal(null);
     activeCharRef.current = null;
   }, [isAuthenticated, uid]);
@@ -128,21 +133,23 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   const [impactActive, setImpactActive] = useState(false);
   const [digitPopKey, setDigitPopKey] = useState(0);
 
-  // Derived per-account entitlement & real API analysis
+  // Derived per-account entitlement & real API multi-factor analysis (Direction -> Color -> Number)
   const entitlement = useMemo(
-    () => calculateSignalEntitlement(deposits, signalLog, getTodayKey(), uid),
-    [deposits, signalLog, uid]
+    () => calculateSignalEntitlement(deposits, usageMap, getTodayKey(), uid),
+    [deposits, usageMap, uid]
   );
 
-  const bigSmallAnalysis = useMemo(
-    () => computeBigSmallAnalysis(apiState.history),
-    [apiState.history]
-  );
-
-  const numberAnalysis = useMemo(
-    () => computeNumberSignalCandidate(apiState.history, apiState.currentPeriod),
+  const combinedAnalysis = useMemo(
+    () => computeCombinedSignalAnalysis(apiState.history, apiState.currentPeriod),
     [apiState.history, apiState.currentPeriod]
   );
+
+  // Live balance-based automatic mode switching:
+  // balance < ৳500 => BIG/SMALL only (NO digit shown), even if user previously deposited ৳500+
+  // balance >= ৳500 => Number mode (showing BIG/SMALL prefix before the digit + color)
+  const hasHighBalance = Number.isFinite(balance) && balance >= 500;
+  const activeTierMode: 'number' | 'big_small' = hasHighBalance ? 'number' : 'big_small';
+  const showNumberMode = activeTierMode === 'number';
 
   const settledStats = useMemo(() => {
     const matched = signalLog.filter((e) => e.status === 'matched').length;
@@ -374,7 +381,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         if (isAuthenticated && uid && next.history.length > 0) {
           setSignalLog((prev) => {
             const { entries, changed } = settleSignalLogWithHistory(prev, next.history);
-            if (changed) saveSignalLog(uid, entries);
             return changed ? entries : prev;
           });
         }
@@ -395,7 +401,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     if (isAuthenticated && uid && next.history.length > 0) {
       setSignalLog((prev) => {
         const { entries, changed } = settleSignalLogWithHistory(prev, next.history);
-        if (changed) saveSignalLog(uid, entries);
         return changed ? entries : prev;
       });
     }
@@ -419,6 +424,26 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       setActiveSignal(updated);
     }
   }, [activeSignal, apiState.currentPeriod, signalLog]);
+
+  // If balance drops below ৳500 while a Number signal is on screen, immediately switch to single letter B / S
+  useEffect(() => {
+    if (!activeSignal || hasHighBalance || activeSignal.mode !== 'number') return;
+    const dir = Number(activeSignal.signalValue) >= 5 ? 'BIG' : 'SMALL';
+    const shortGlyph = dir === 'BIG' ? 'B' : 'S';
+    setActiveSignal((prev) =>
+      prev && prev.mode === 'number' ? { ...prev, mode: 'big_small', signalValue: dir } : prev
+    );
+    activeCharRef.current = shortGlyph;
+    const mc = maskCanvasRef.current;
+    if (mc) {
+      const mctx = mc.getContext('2d');
+      if (mctx) {
+        mctx.clearRect(0, 0, 200, 200);
+        mctx.fillStyle = '#fff';
+        drawGlyph(mctx, shortGlyph, 'f');
+      }
+    }
+  }, [activeSignal, hasHighBalance]);
 
   // Lightweight countdown clock — only triggers React render when integer second changes
   useEffect(() => {
@@ -467,9 +492,14 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
   const drawGlyph = (ctx: CanvasRenderingContext2D, ch: string, mode: 'f' | 's') => {
     const isLetter = !/^[0-9]$/.test(ch);
-    ctx.font = isLetter
-      ? '900 112px "Outfit","Arial Black",sans-serif'
-      : '900 132px "Outfit","Arial Black",sans-serif';
+    ctx.font =
+      ch.length >= 4
+        ? '900 50px "Outfit","Arial Black",sans-serif'
+        : ch.length >= 2
+        ? '900 62px "Outfit","Arial Black",sans-serif'
+        : isLetter
+        ? '900 112px "Outfit","Arial Black",sans-serif'
+        : '900 132px "Outfit","Arial Black",sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (mode === 'f') ctx.fillText(ch, 100, 104);
@@ -842,9 +872,9 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     const loop = (ts: number) => {
       rafId = window.requestAnimationFrame(loop);
       if (document.hidden || minimizedRef.current) return;
-      // Throttle canvas rendering to keep mobile UI silky smooth (~20fps idle, ~30fps active)
+      // Throttle canvas rendering to keep mobile UI silky smooth (~15fps idle, ~30fps active)
       const isAnimating = gPhaseRef.current !== 'idle' || Boolean(activeCharRef.current);
-      const minDelta = isAnimating ? 32 : 52;
+      const minDelta = isAnimating ? 32 : 66;
       if (ts - lastFrameTime < minDelta) return;
       lastFrameTime = ts;
 
@@ -1476,7 +1506,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     };
   };
 
-  // Strict automated flow: Registration -> Daily Limit -> Verified Deposit -> Signal Unlock
+  // Strict automated flow: Registration -> Balance > 0 -> Daily Limit / Quota -> Deposit redirect
   const handleUnlockSignal = () => {
     if (!isAuthenticated) {
       setPanelOpen(false);
@@ -1487,23 +1517,29 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       return;
     }
 
-    if (entitlement.dailyLimitReached) {
-      setPanelOpen(true);
-      setPanelTab('log');
+    if (!Number.isFinite(balance) || balance <= 0) {
+      setPanelOpen(false);
+      setLocalBoxNotice('Deposit Required');
+      setMinimized(false);
       onToast(
         isBn
-          ? `আজকের ডেইলি সিগন্যাল লিমিট (${entitlement.dailyLimit}) শেষ হয়েছে।`
-          : `Daily signal limit (${entitlement.dailyLimit}) reached for today.`
+          ? 'অ্যাকাউন্টে ব্যালেন্স নেই! আগে ডিপোজিট করুন।'
+          : 'Insufficient balance! Please deposit first.'
       );
+      onGoDeposit();
       return;
     }
 
     const quota = entitlement.nextAvailableQuota;
-    if (!quota) {
+    if (entitlement.dailyLimitReached || !quota) {
       setPanelOpen(false);
       setLocalBoxNotice('Deposit Required');
       setMinimized(false);
-      onToast('আগে ডিপোজিট করুন, তারপর সিগন্যাল নিবেন।');
+      onToast(
+        isBn
+          ? 'সিগন্যালের লিমিট শেষ হয়ে গেছে! নতুন সিগন্যাল নিতে ডিপোজিট করুন।'
+          : 'Signal limit reached! Please deposit again to get more signals.'
+      );
       onGoDeposit();
       return;
     }
@@ -1522,25 +1558,40 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     }
 
     // Re-show existing unlocked signal for same period without double-charging
+    // Respect live balance rule: >=500 => digit (0-9) ONLY; <500 => single letter B / S ONLY
     const existing = signalLog.find((e) => e.period === targetPeriod);
     if (existing) {
-      setActiveSignal(existing);
+      const isExistingNum = existing.mode === 'number';
+      const dir = isExistingNum
+        ? Number(existing.signalValue) >= 5
+          ? 'BIG'
+          : 'SMALL'
+        : existing.signalValue === 'BIG' || existing.signalValue === 'B'
+        ? 'BIG'
+        : 'SMALL';
+      const replayGlyph = isExistingNum && hasHighBalance ? existing.signalValue : dir === 'BIG' ? 'B' : 'S';
+      const replayEntry: SignalLogEntry =
+        isExistingNum && !hasHighBalance
+          ? { ...existing, mode: 'big_small', signalValue: dir }
+          : existing;
+      setActiveSignal(replayEntry);
       setMinimized(false);
       setPanelOpen(false);
-      triggerDragonAnimation(existing.mode === 'number' ? existing.signalValue : existing.signalValue[0]);
+      triggerDragonAnimation(replayGlyph);
       return;
     }
 
     const now = Date.now();
-    const isNumMode = quota.mode === 'number';
+    // Auto-switch based on live balance: >= ৳500 => Number ONLY, < ৳500 => single letter B or S ONLY
+    const isNumMode = hasHighBalance;
     const entry: SignalLogEntry = isNumMode
       ? {
           id: `sig-${now}-${Math.floor(Math.random() * 9999)}`,
           period: targetPeriod,
           mode: 'number',
-          signalValue: String(numberAnalysis.digit),
-          runnerUps: numberAnalysis.runnerUps,
-          confidencePct: numberAnalysis.confidencePct,
+          signalValue: String(combinedAnalysis.digit),
+          runnerUps: combinedAnalysis.runnerUps,
+          confidencePct: combinedAnalysis.confidencePct,
           depositOrderId: quota.depositId,
           depositOrderNumber: quota.orderNumber,
           depositAmount: quota.amount,
@@ -1554,9 +1605,8 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           id: `sig-${now}-${Math.floor(Math.random() * 9999)}`,
           period: targetPeriod,
           mode: 'big_small',
-          signalValue: bigSmallAnalysis.prediction,
-          runnerUps: [numberAnalysis.digit, ...numberAnalysis.runnerUps],
-          confidencePct: bigSmallAnalysis.confidencePct,
+          signalValue: combinedAnalysis.direction,
+          confidencePct: combinedAnalysis.directionConfidencePct,
           depositOrderId: quota.depositId,
           depositOrderNumber: quota.orderNumber,
           depositAmount: quota.amount,
@@ -1567,14 +1617,24 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           source: apiState.source,
         };
 
-    const nextLog = [entry, ...signalLog].slice(0, 100);
-    setSignalLog(nextLog);
-    saveSignalLog(uid, nextLog);
+    // Persist ONLY quota usage counter against the active deposit quota slot; keep signal list session-only
+    const nextUsage = recordSignalUsage(uid, quota.depositId, quota.mode, entry.dateKey);
+    setUsageMap(nextUsage);
+    setSignalLog((prev) => [entry, ...prev].slice(0, 20));
     setActiveSignal(entry);
     setMinimized(false);
     setPanelOpen(false);
-    // Always display analyzed digit (0–9) inside the pure DRAGON X box with its BIG/SMALL direction underneath
-    triggerDragonAnimation(String(numberAnalysis.digit));
+    // Floating box output: >= ৳500 => single digit 0–9 centered; < ৳500 => single letter B or S centered
+    triggerDragonAnimation(
+      isNumMode ? String(combinedAnalysis.digit) : combinedAnalysis.direction === 'BIG' ? 'B' : 'S'
+    );
+  };
+
+  const handleClearSignalHistory = () => {
+    setSignalLog([]);
+    setActiveSignal(null);
+    activeCharRef.current = null;
+    clearSignalLog(uid);
   };
 
   const handleReloadSync = async () => {
@@ -1585,8 +1645,8 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     tryPlayVideo();
     onToast(
       isBn
-        ? `নিজস্ব ${WINGO_MODE_META[activeMarketMode].label} মার্কেট সিঙ্ক হয়েছে`
-        : `Synced local ${WINGO_MODE_META[activeMarketMode].label} market`
+        ? `${WINGO_MODE_META[activeMarketMode].label} লাইভ হিস্টোরি সিঙ্ক হয়েছে`
+        : `Synced live ${WINGO_MODE_META[activeMarketMode].label} history`
     );
   };
 
@@ -1658,7 +1718,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         <button
           type="button"
           onClick={handleUnlockSignal}
-          className="min-h-[30px] px-2 rounded-[4px] text-[10px] font-bold text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#ffd985]/65 shadow-[0_4px_12px_rgba(184,11,22,0.4),inset_0_1px_0_rgba(255,232,178,0.32)] active:scale-95"
+          className="min-h-[30px] px-2 rounded-[4px] text-[10px] font-bold text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#ffd985]/65 shadow-[0_4px_12px_rgba(184,11,22,0.4),inset_0_1px_0_rgba(255,232,178,0.32)] active:scale-95 touch-manipulation"
           style={{ background: 'linear-gradient(180deg, #b80b16, #7d050c)' }}
         >
           <Sparkles className="w-2.5 h-2.5 shrink-0" />
@@ -1831,13 +1891,13 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         </div>
 
         <div
-          className={`dx-box-shell relative z-20 overflow-hidden rounded-[10px] p-[2.5px] bg-gradient-to-br from-[#2a1d14] via-[#0a0910] to-[#1d0c0e] shadow-[0_24px_60px_rgba(0,0,0,0.92),0_8px_24px_rgba(0,0,0,0.78),0_0_28px_rgba(56,189,248,0.22),0_0_1px_rgba(255,225,156,0.78)] ${
+          className={`dx-box-shell relative z-20 overflow-hidden rounded-[12px] p-[2.5px] bg-gradient-to-br from-[#f5cc78]/65 via-[#18121a] to-[#b81622]/55 shadow-[0_18px_46px_rgba(0,0,0,0.9),0_0_22px_rgba(56,189,248,0.2)] ${
             urgent ? 'dx-urgent' : ''
           } ${impactActive ? 'dx-impact' : ''}`}
         >
-          <div className="relative w-full h-[154px] rounded-[7px] overflow-hidden bg-[#05060e] flex flex-col justify-between">
+          <div className="relative w-full h-[154px] rounded-[9px] overflow-hidden bg-[#05060e] flex flex-col justify-between border border-[#f5cc78]/20">
             {/* Video + Scrim + Scanline */}
-            <div className="absolute inset-[6px] rounded-[5px] overflow-hidden border border-[#f0b44c]/30 bg-[#04060d] pointer-events-none">
+            <div className="absolute inset-[5px] rounded-[6px] overflow-hidden border border-[#f0b44c]/38 bg-[#04060d] pointer-events-none">
               <video
                 ref={videoRef}
                 poster={POSTER_IMG}
@@ -1854,7 +1914,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                 className="absolute inset-0"
                 style={{
                   background:
-                    'radial-gradient(ellipse 80% 76% at 50% 42%, rgba(4,6,14,0) 0%, rgba(4,6,14,0.14) 68%, rgba(3,4,10,0.72) 100%), linear-gradient(180deg, rgba(4,6,14,0.42) 0%, rgba(4,6,14,0) 26%, rgba(4,6,14,0.08) 70%, rgba(4,5,10,0.68) 100%)',
+                    'radial-gradient(ellipse 80% 76% at 50% 42%, rgba(4,6,14,0) 0%, rgba(4,6,14,0.18) 68%, rgba(3,4,10,0.78) 100%), linear-gradient(180deg, rgba(4,6,14,0.52) 0%, rgba(4,6,14,0) 28%, rgba(4,6,14,0.14) 70%, rgba(4,5,10,0.78) 100%)',
                 }}
               />
               <div className="dx-scan-line absolute inset-0" />
@@ -1864,7 +1924,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               <div className="dx-urgent-edge absolute inset-0 pointer-events-none border-2 border-[#f0b44c]/75 shadow-[inset_0_0_24px_rgba(255,34,42,0.52)]" />
             )}
 
-            {/* Exact 4 ornate brass corner clasps */}
+            {/* Crisp brass corner clasps (zero GPU drop-shadow lag during drag) */}
             {[
               'left-0 top-0',
               'right-0 top-0 -scale-x-100',
@@ -1876,7 +1936,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                 viewBox="0 0 48 48"
                 fill="none"
                 aria-hidden="true"
-                className={`absolute z-20 pointer-events-none w-[32px] h-[32px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${pos}`}
+                className={`absolute z-20 pointer-events-none w-[30px] h-[30px] ${pos}`}
               >
                 <path
                   d="M1 38V6L6 1H38L32 5H8L5 8V32L1 38Z"
@@ -1889,7 +1949,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                 <path
                   d="M8.5 28V10.5L10.5 8.5H28"
                   stroke="#f5cc78"
-                  strokeOpacity=".65"
+                  strokeOpacity=".68"
                   strokeWidth=".95"
                 />
                 <polygon points="4.8,4.8 11.4,6.4 8.8,8.8 6.4,11.4" fill="#ffe8a8" />
@@ -1898,10 +1958,10 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               </svg>
             ))}
 
-            {/* Top HUD Row: Exact Period Plaque + Chrono Arc */}
-            <div className="relative z-20 flex items-start justify-between px-[10px] pt-[10px] gap-1 pointer-events-none">
-              <div className="flex items-center gap-[5px] rounded-[4px] px-[6px] py-[2px] bg-[#09070d]/92 border border-[#f0b44c]/50">
-                <div className="w-[14px] h-[14px] rounded-[4px] overflow-hidden bg-[#070203] border border-[#f0b44c]/55 grid place-items-center shrink-0">
+            {/* Top HUD Row: ONLY Period Number + Countdown Timer */}
+            <div className="relative z-20 flex items-start justify-between px-[9px] pt-[9px] gap-1 pointer-events-none">
+              <div className="flex items-center gap-[4px] rounded-[5px] px-[6px] py-[2.5px] bg-[#08070d]/92 border border-[#f5cc78]/50">
+                <div className="w-[14px] h-[14px] rounded-[3px] overflow-hidden bg-[#070203] border border-[#f0b44c]/55 grid place-items-center shrink-0">
                   <img
                     src={CREST_IMG}
                     alt=""
@@ -1909,9 +1969,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                   />
                 </div>
                 <div className="flex items-baseline gap-[2px] tabular-nums">
-                  <span className="text-[8.5px] font-extrabold text-[#34D399] mr-[2px]">
-                    {activeModeShort}
-                  </span>
                   <span className="text-[10px] font-bold text-[#f0b44c]/90">#</span>
                   <span className="text-[11px] font-black text-white leading-none">
                     {periodShort}
@@ -1925,8 +1982,8 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                     cx="14"
                     cy="14"
                     r="11.5"
-                    fill="rgba(5,6,12,0.78)"
-                    stroke="rgba(240,180,76,0.22)"
+                    fill="rgba(5,6,12,0.84)"
+                    stroke="rgba(240,180,76,0.28)"
                     strokeWidth="2.1"
                   />
                   <circle
@@ -1951,54 +2008,48 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               </div>
             </div>
 
-            {/* Center Stage: Ice->Fire Digit when unlocked OR crisp notice text inside Signal Box when locked */}
+            {/* Center Stage: Pure dead-center ice->fire single digit (0-9) when balance >= 500 OR single letter (B / S) when balance < 500 */}
             {activeSignal ? (
-              <div className="absolute left-0 right-0 top-[64%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+              <div className="absolute inset-0 top-[14%] z-20 flex items-center justify-center pointer-events-none">
                 <div key={digitPopKey} className="dx-digit-pop relative grid place-items-center">
                   <span
                     aria-hidden="true"
                     className="dx-aura absolute left-1/2 top-[52%] w-[134px] h-[134px] rounded-full mix-blend-screen"
                     style={{
                       background:
-                        'radial-gradient(circle, rgba(255,178,42,0.48), rgba(255,32,18,0.38) 38%, transparent 72%)',
+                        'radial-gradient(circle, rgba(255,178,42,0.46), rgba(255,32,18,0.34) 38%, transparent 72%)',
                     }}
                   />
                   <canvas
                     ref={fireCanvasRef}
                     width={200}
                     height={200}
-                    className="w-[80px] h-[80px] block pointer-events-none"
+                    className="relative z-10 w-[86px] h-[86px] block pointer-events-none"
                   />
                 </div>
               </div>
-            ) : (
-              <div className="absolute inset-x-[14px] top-[62%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
-                <div className="px-2.5 py-1 rounded-[5px] bg-black/75 border border-[#f0b44c]/45 text-center">
-                  <p className="text-[10.5px] font-bold tracking-[0.02em] leading-[1.35] text-[#ffe19c] drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
-                    {!isAuthenticated
-                      ? 'Register a New Account'
-                      : entitlement.remainingTotal > 0
-                      ? `READY (${entitlement.remainingTotal})`
-                      : localBoxNotice === 'Deposit Required' || !localBoxNotice
-                      ? 'Deposit Required'
-                      : localBoxNotice}
+            ) : !isAuthenticated ? (
+              <div className="absolute inset-x-[14px] top-[58%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+                <div className="px-3 py-1.5 rounded-[6px] bg-black/78 border border-[#f5cc78]/50 text-center">
+                  <p className="text-[10.5px] font-bold tracking-[0.03em] leading-[1.3] text-[#ffe19c]">
+                    Register a New Account
                   </p>
                 </div>
               </div>
-            )}
+            ) : balance <= 0 || entitlement.remainingTotal <= 0 ? (
+              <div className="absolute inset-x-[14px] top-[58%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+                <div className="px-3 py-1.5 rounded-[6px] bg-black/78 border border-[#f5cc78]/50 text-center">
+                  <p className="text-[10.5px] font-bold tracking-[0.03em] leading-[1.3] text-[#ffe19c]">
+                    {localBoxNotice && localBoxNotice !== 'Deposit Required' && balance > 0
+                      ? localBoxNotice
+                      : 'Deposit Required'}
+                  </p>
+                </div>
+              </div>
+            ) : null}
 
-            {/* Minimal subtle bottom-right status label */}
-            <div className="relative z-20 flex items-end justify-end px-[10px] pb-[6px] min-h-[20px] pointer-events-none">
-              {activeSignal && (
-                <span className="text-[8.5px] font-bold tracking-[0.16em] text-[#ffe19c] uppercase drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
-                  {activeSignal.mode === 'number'
-                    ? Number(activeSignal.signalValue) >= 5
-                      ? 'BIG'
-                      : 'SMALL'
-                    : activeSignal.signalValue}
-                </span>
-              )}
-            </div>
+            {/* Clean empty bottom spacer — zero extra text/badges inside the Signal Box */}
+            <div className="relative z-20 h-[6px] pointer-events-none" />
 
             {/* Bottom Progress Track */}
             <div className="relative z-20 h-[3px] w-full bg-black/60 overflow-hidden">
@@ -2191,17 +2242,67 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                         </div>
                       </div>
 
-                      <div className="rounded-lg border border-white/10 bg-[#120609] p-3 space-y-1.5">
+                      <div className="rounded-lg border border-white/10 bg-[#120609] p-3 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold text-[#7dd3fc]">
-                            {isBn ? 'মার্কেট BIG/SMALL বিশ্লেষণ' : 'Market BIG/SMALL Analysis'}
+                            {showNumberMode
+                              ? isBn
+                                ? 'ডিরেকশন + কালার + নাম্বার বিশ্লেষণ'
+                                : 'Direction + Color + Number Analysis'
+                              : isBn
+                              ? 'BIG / SMALL বিশ্লেষণ'
+                              : 'BIG / SMALL Analysis'}
                           </span>
                           <span className="text-[10px] font-semibold text-white/60">
-                            {bigSmallAnalysis.sampleSize} rounds
+                            {combinedAnalysis.sampleSize} rounds
                           </span>
                         </div>
-                        <p className="text-[11px] text-white/75 leading-relaxed">
-                          {isBn ? bigSmallAnalysis.summaryBn : bigSmallAnalysis.summaryEn}
+                        <div
+                          className={`grid gap-1.5 text-center text-[10.5px] ${
+                            showNumberMode ? 'grid-cols-3' : 'grid-cols-2'
+                          }`}
+                        >
+                          <div className="rounded bg-white/5 px-1.5 py-1.5 border border-white/10">
+                            <div className="text-[9px] text-white/55">
+                              {isBn ? '১. ডিরেকশন' : '1. Direction'}
+                            </div>
+                            <div className="font-bold text-[#FCD34D]">
+                              {combinedAnalysis.direction} ({combinedAnalysis.directionConfidencePct}%)
+                            </div>
+                          </div>
+                          <div className="rounded bg-white/5 px-1.5 py-1.5 border border-white/10">
+                            <div className="text-[9px] text-white/55">
+                              {isBn ? '২. কালার' : '2. Color'}
+                            </div>
+                            <div
+                              className={`font-bold ${
+                                combinedAnalysis.color === 'GREEN'
+                                  ? 'text-[#34D399]'
+                                  : 'text-[#F87171]'
+                              }`}
+                            >
+                              {combinedAnalysis.color} ({combinedAnalysis.colorConfidencePct}%)
+                            </div>
+                          </div>
+                          {showNumberMode && (
+                            <div className="rounded bg-white/5 px-1.5 py-1.5 border border-white/10">
+                              <div className="text-[9px] text-white/55">
+                                {isBn ? '৩. নাম্বার' : '3. Number'}
+                              </div>
+                              <div className="font-bold text-[#ffe19c]">
+                                {combinedAnalysis.digit} ({combinedAnalysis.confidencePct}%)
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-[10.5px] text-white/70 leading-relaxed">
+                          {showNumberMode
+                            ? isBn
+                              ? combinedAnalysis.summaryBn
+                              : combinedAnalysis.summaryEn
+                            : isBn
+                            ? `ডিরেকশন: ${combinedAnalysis.direction} (${combinedAnalysis.directionConfidencePct}%) · কালার: ${combinedAnalysis.color} (${combinedAnalysis.colorConfidencePct}%)। এটি শুধুমাত্র পরিসংখ্যানগত অনুমান, নিশ্চিত নয়।`
+                            : `Direction: ${combinedAnalysis.direction} (${combinedAnalysis.directionConfidencePct}%) · Color: ${combinedAnalysis.color} (${combinedAnalysis.colorConfidencePct}%). Statistical estimate only.`}
                         </p>
                       </div>
 
@@ -2223,10 +2324,16 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                           </div>
                           <div className="flex items-center justify-between">
                             <div className="flex items-baseline gap-2">
-                              <span className="text-[28px] font-black text-white leading-none">
-                                {activeSignal.signalValue}
+                              <span className="text-[24px] font-black text-white leading-none">
+                                {activeSignal.mode === 'number' && hasHighBalance
+                                  ? `${Number(activeSignal.signalValue) >= 5 ? 'BIG' : 'SMALL'} · ${activeSignal.signalValue}`
+                                  : activeSignal.mode === 'number'
+                                  ? Number(activeSignal.signalValue) >= 5
+                                    ? 'BIG'
+                                    : 'SMALL'
+                                  : activeSignal.signalValue}
                               </span>
-                              {activeSignal.mode === 'number' && activeSignal.runnerUps && (
+                              {activeSignal.mode === 'number' && hasHighBalance && activeSignal.runnerUps && (
                                 <span className="text-[11px] text-white/70">
                                   {isBn ? 'বিকল্প' : 'Alt'}: {activeSignal.runnerUps.join(', ')}
                                 </span>
@@ -2239,16 +2346,19 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                         </div>
                       )}
 
-                      {entitlement.remainingTotal > 0 ? (
+                      {entitlement.remainingTotal > 0 && balance > 0 ? (
                         <button
                           type="button"
                           onClick={handleUnlockSignal}
-                          disabled={entitlement.dailyLimitReached}
-                          className="w-full h-11 rounded-lg bg-gradient-to-b from-[#d9121e] to-[#8a060e] border border-[#ffd985]/70 text-white text-[13px] font-extrabold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                          className="w-full h-11 rounded-lg bg-gradient-to-b from-[#d9121e] to-[#8a060e] border border-[#ffd985]/70 text-white text-[13px] font-extrabold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                         >
                           <Sparkles className="w-4 h-4" />
                           <span>
-                            {entitlement.nextAvailableQuota?.mode === 'number'
+                            {entitlement.dailyLimitReached
+                              ? isBn
+                                ? 'লিমিট শেষ · ডিপোজিট করুন'
+                                : 'Limit Reached · Deposit Now'
+                              : showNumberMode
                               ? isBn
                                 ? `পিরিয়ড #${periodShort} Number Signal আনলক করুন`
                                 : `Unlock Period #${periodShort} Number Signal`
@@ -2263,19 +2373,23 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                             <Wallet className="w-5 h-5 text-[#f0b44c] shrink-0 mt-0.5" />
                             <div className="text-[11.5px] leading-relaxed text-white/85">
                               <div className="font-bold text-[#ffe19c]">
-                                {isBn
-                                  ? 'সিগন্যাল আনলক করতে ডিপোজিট ভেরিফিকেশন প্রয়োজন'
-                                  : 'New Deposit Verification Required'}
+                                {balance <= 0
+                                  ? isBn
+                                    ? 'অ্যাকাউন্টে ব্যালেন্স নেই — ডিপোজিট প্রয়োজন'
+                                    : 'Zero Balance — Deposit Required'
+                                  : isBn
+                                  ? 'সিগন্যাল লিমিট শেষ — ডিপোজিট করুন'
+                                  : 'Signal Limit Reached — Deposit Required'}
                               </div>
                               <ul className="mt-1 space-y-0.5 text-white/75 text-[11px]">
                                 <li>
-                                  • {isBn ? '৳৫০০ এর নিচে: ১টি BIG/SMALL Signal' : 'Below ৳500: 1 BIG/SMALL Signal'}
+                                  • {isBn ? '৳৫০০ এর নিচে: ৫টি শুধু BIG/SMALL Signal' : 'Below ৳500: 5 BIG/SMALL Signals Only'}
                                 </li>
                                 <li>
-                                  • {isBn ? '৳৫০০ ডিপোজিট = ১টি Number + ৫টি BIG/SMALL Signal' : '৳500 Deposit = 1 Number + 5 BIG/SMALL Signals'}
+                                  • {isBn ? '৳৫০০ ডিপোজিট = ১টি শুধু Number Signal' : '৳500 Deposit = 1 Number Signal Only'}
                                 </li>
                                 <li>
-                                  • {isBn ? '৳১০০০ ডিপোজিট = ২টি Number + ১০টি BIG/SMALL Signal' : '৳1000 Deposit = 2 Number + 10 BIG/SMALL Signals'}
+                                  • {isBn ? '৳১০০০ ডিপোজিট = ২টি শুধু Number Signal' : '৳1000 Deposit = 2 Number Signals Only'}
                                 </li>
                               </ul>
                             </div>
@@ -2491,10 +2605,19 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
                       {signalLog.length > 0 && (
                         <div className="space-y-1.5">
-                          <div className="text-[10.5px] font-bold text-white/80 px-0.5">
-                            {isBn ? 'ব্যবহৃত সিগন্যাল হিস্টোরি' : 'Signal Usage History'}
+                          <div className="flex items-center justify-between px-0.5">
+                            <div className="text-[10.5px] font-bold text-white/80">
+                              {isBn ? 'বর্তমান সেশন সিগন্যাল (জমা থাকে না)' : 'Current Session Signals (not saved)'}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleClearSignalHistory}
+                              className="px-2 py-0.5 rounded border border-[#F87171]/40 bg-[#7F1D1D]/30 text-[#FCA5A5] text-[10px] font-bold cursor-pointer active:scale-95"
+                            >
+                              {isBn ? 'হিস্ট্রি মুছুন' : 'Clear'}
+                            </button>
                           </div>
-                          {signalLog.slice(0, 30).map((entry) => (
+                          {signalLog.slice(0, 20).map((entry) => (
                             <div
                               key={entry.id}
                               className="rounded-lg border border-white/10 bg-[#120609] px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]"

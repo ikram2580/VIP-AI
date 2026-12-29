@@ -17,7 +17,10 @@ import {
 } from 'lucide-react';
 import { WinGoResultPopup, WinGoResultData } from './WinGoResultPopup';
 import { WinGoEnergyBoost } from './WinGoEnergyBoost';
-import { fetchWinGoHistoryForMode } from '../lib/wingoSignalEngine';
+import {
+  fetchWinGoHistoryForMode,
+  getCachedWinGoHistoryForMode,
+} from '../lib/wingoSignalEngine';
 
 export type Lang = 'en' | 'bn';
 
@@ -557,30 +560,51 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
     }
   }, [tab]);
 
-  // Real 1s UTC-synced clock ticker
+  // Real 1s UTC-synced clock ticker (paused while tab is hidden for lower CPU usage)
   useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
+    const tick = () => {
+      if (!document.hidden) setNowMs(Date.now());
+    };
+    const id = window.setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, []);
 
   const round = useMemo(() => getRoundInfo(mode, nowMs), [mode, nowMs]);
   const [liveHistoryByMode, setLiveHistoryByMode] = useState<
     Partial<Record<GameMode, RoundResult[]>>
-  >({});
+  >(() => {
+    const initial: Partial<Record<GameMode, RoundResult[]>> = {};
+    (['30s', '1m', '3m', '5m'] as GameMode[]).forEach((m) => {
+      const cached = getCachedWinGoHistoryForMode(m);
+      if (cached.length > 0) {
+        initial[m] = cached.map((r) => ({ period: r.period, number: r.digit }));
+      }
+    });
+    return initial;
+  });
   const [loadingLiveHistory, setLoadingLiveHistory] = useState(false);
-  const liveHistoryRef = useRef<Partial<Record<GameMode, RoundResult[]>>>({});
+  const liveHistoryRef = useRef<Partial<Record<GameMode, RoundResult[]>>>(liveHistoryByMode);
 
   useEffect(() => {
     let alive = true;
-    const syncHistory = async (showSpin = false) => {
+    const syncHistory = async (showSpin = false, force = false) => {
       if (showSpin) setLoadingLiveHistory(true);
       try {
-        const list = await fetchWinGoHistoryForMode(mode);
+        const list = await fetchWinGoHistoryForMode(mode, force);
         if (!alive || list.length === 0) return;
         const mapped: RoundResult[] = list.map((r) => ({
           period: r.period,
           number: r.digit,
         }));
+        const prevFirst = liveHistoryRef.current[mode]?.[0]?.period;
+        const nextFirst = mapped[0]?.period;
+        if (prevFirst && prevFirst === nextFirst && liveHistoryRef.current[mode]?.length === mapped.length) {
+          return;
+        }
         liveHistoryRef.current = {
           ...liveHistoryRef.current,
           [mode]: mapped,
@@ -594,10 +618,11 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
       }
     };
 
-    void syncHistory(!liveHistoryRef.current[mode]?.length);
+    const hasCached = Boolean(liveHistoryRef.current[mode]?.length);
+    void syncHistory(!hasCached, true);
     const retryTimer = window.setTimeout(() => {
-      void syncHistory(false);
-    }, 2600);
+      void syncHistory(false, true);
+    }, 2200);
     return () => {
       alive = false;
       window.clearTimeout(retryTimer);
@@ -1052,6 +1077,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
       );
       return;
     }
+    setSheetClosing(false);
     setActiveSelect(sel);
     setSheetBaseAmount(1);
     setSheetQty(multiplier);
@@ -1142,10 +1168,11 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
 
     const next = [bet, ...betsRef.current].slice(0, 50);
     betsRef.current = next;
+    setActiveSelect(null);
     setBets(next);
     setMyPage(1);
-    saveBets(next);
-    setActiveSelect(null);
+    // Defer synchronous JSON persistence so the trade button closes instantly on the tap frame
+    window.setTimeout(() => saveBets(next), 0);
   };
 
   const recentFive = history.slice(0, 5);
@@ -1208,7 +1235,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
           <div className="bg-white rounded-[18px] px-4 pt-4 pb-4 shadow-[0_6px_18px_rgba(249,89,89,0.1)]">
             <div className="flex items-center justify-center gap-1.5">
               <span aria-hidden="true" className="w-[22px] shrink-0" />
-              <span className="text-[18px] font-bold text-[#1E2637] tracking-tight leading-none tabular-nums">
+              <span className="text-[20px] font-bold text-[#1E2637] tracking-[-0.01em] leading-none tabular-nums">
                 ৳{formatMoney(balance)}
               </span>
               <button
@@ -1421,21 +1448,21 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               <button
                 type="button"
                 onClick={() => openBetSheet('Green')}
-                className="h-[34px] rounded-tr-[10px] rounded-bl-[10px] bg-[#18B660] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(24,182,96,0.28)] active:scale-[0.98] cursor-pointer"
+                className="h-[34px] rounded-tr-[10px] rounded-bl-[10px] bg-[#18B660] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(24,182,96,0.28)] active:scale-[0.97] cursor-pointer touch-manipulation"
               >
                 {isBn ? 'সবুজ' : 'Green'}
               </button>
               <button
                 type="button"
                 onClick={() => openBetSheet('Violet')}
-                className="h-[34px] rounded-[8px] bg-[#B659FE] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(182,89,254,0.28)] active:scale-[0.98] cursor-pointer"
+                className="h-[34px] rounded-[8px] bg-[#B659FE] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(182,89,254,0.28)] active:scale-[0.97] cursor-pointer touch-manipulation"
               >
                 {isBn ? 'বেগুনি' : 'Violet'}
               </button>
               <button
                 type="button"
                 onClick={() => openBetSheet('Red')}
-                className="h-[34px] rounded-tl-[10px] rounded-br-[10px] bg-[#F95959] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(249,89,89,0.28)] active:scale-[0.98] cursor-pointer"
+                className="h-[34px] rounded-tl-[10px] rounded-br-[10px] bg-[#F95959] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(249,89,89,0.28)] active:scale-[0.97] cursor-pointer touch-manipulation"
               >
                 {isBn ? 'লাল' : 'Red'}
               </button>
@@ -1449,7 +1476,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                   type="button"
                   aria-label={`Number ${n}`}
                   onClick={() => openBetSheet(String(n) as BetSelect)}
-                  className="aspect-square flex items-center justify-center rounded-full active:scale-95 transition-transform cursor-pointer"
+                  className="aspect-square flex items-center justify-center rounded-full active:scale-95 transition-transform duration-75 cursor-pointer touch-manipulation"
                 >
                   <HdBall num={n} size="lg" />
                 </button>
@@ -1461,7 +1488,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               <button
                 type="button"
                 onClick={handleRandomPick}
-                className="shrink-0 h-[30px] px-2.5 rounded-[7px] border border-[#F95959] text-[#F95959] text-[11.5px] font-medium active:bg-[#FFF5F5] cursor-pointer whitespace-nowrap"
+                className="shrink-0 h-[30px] px-2.5 rounded-[7px] border border-[#F95959] text-[#F95959] text-[11.5px] font-medium active:bg-[#FFF5F5] cursor-pointer whitespace-nowrap touch-manipulation"
               >
                 {isBn ? 'এলোমেলো' : 'Random'}
               </button>
@@ -1472,7 +1499,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     key={m}
                     type="button"
                     onClick={() => setMultiplier(m)}
-                    className={`flex-1 min-w-[35px] h-[30px] rounded-[7px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                    className={`flex-1 min-w-[35px] h-[30px] rounded-[7px] text-[11.5px] font-semibold cursor-pointer touch-manipulation ${
                       active
                         ? 'bg-[#18B660] text-white'
                         : 'bg-[#F2F3F7] text-[#5E677A] active:bg-[#E7E9F1]'
@@ -1489,14 +1516,14 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               <button
                 type="button"
                 onClick={() => openBetSheet('Big')}
-                className="h-[38px] rounded-l-full bg-[#FFAA57] text-white text-[14px] font-bold shadow-[0_3px_8px_rgba(255,170,87,0.3)] active:opacity-90 cursor-pointer"
+                className="h-[38px] rounded-l-full bg-[#FFAA57] text-white text-[14px] font-bold shadow-[0_3px_8px_rgba(255,170,87,0.3)] active:opacity-90 cursor-pointer touch-manipulation"
               >
                 {isBn ? 'বড়' : 'Big'}
               </button>
               <button
                 type="button"
                 onClick={() => openBetSheet('Small')}
-                className="h-[38px] rounded-r-full bg-[#6EA7F4] text-white text-[14px] font-bold shadow-[0_3px_8px_rgba(110,167,244,0.3)] active:opacity-90 cursor-pointer"
+                className="h-[38px] rounded-r-full bg-[#6EA7F4] text-white text-[14px] font-bold shadow-[0_3px_8px_rgba(110,167,244,0.3)] active:opacity-90 cursor-pointer touch-manipulation"
               >
                 {isBn ? 'ছোট' : 'Small'}
               </button>
@@ -2559,7 +2586,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                           key={amt}
                           type="button"
                           onClick={() => setSheetBaseAmount(amt)}
-                          className={`min-w-[38px] px-2.5 py-1.5 rounded-[4px] text-[13px] font-semibold cursor-pointer transition-colors ${
+                          className={`min-w-[38px] px-2.5 py-1.5 rounded-[4px] text-[13px] font-semibold cursor-pointer touch-manipulation ${
                             active
                               ? 'text-white shadow-sm'
                               : 'bg-[#F2F3F7] text-[#333B4A]'
@@ -2582,7 +2609,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSheetQty((q) => Math.max(1, q - 1))}
-                      className="w-[30px] h-[30px] rounded-[5px] text-white text-[18px] font-bold flex items-center justify-center cursor-pointer active:opacity-85"
+                      className="w-[30px] h-[30px] rounded-[5px] text-white text-[18px] font-bold flex items-center justify-center cursor-pointer active:opacity-85 touch-manipulation"
                       style={{ backgroundColor: theme.solid }}
                     >
                       −
@@ -2608,7 +2635,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSheetQty((q) => Math.min(999, q + 1))}
-                      className="w-[30px] h-[30px] rounded-[5px] text-white text-[18px] font-bold flex items-center justify-center cursor-pointer active:opacity-85"
+                      className="w-[30px] h-[30px] rounded-[5px] text-white text-[18px] font-bold flex items-center justify-center cursor-pointer active:opacity-85 touch-manipulation"
                       style={{ backgroundColor: theme.solid }}
                     >
                       +
@@ -2625,7 +2652,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                         key={m}
                         type="button"
                         onClick={() => setSheetQty(m)}
-                        className={`px-3 py-1.5 rounded-[5px] text-[12.5px] font-semibold cursor-pointer transition-colors ${
+                        className={`px-3 py-1.5 rounded-[5px] text-[12.5px] font-semibold cursor-pointer touch-manipulation ${
                           active
                             ? 'text-white shadow-sm'
                             : 'bg-[#F2F3F7] text-[#333B4A]'
@@ -2674,19 +2701,19 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSelect(null)}
-                  className="bg-[#EDEDED] text-[#666666] text-[14px] font-medium cursor-pointer active:bg-[#E0E0E0]"
+                  className="bg-[#EDEDED] text-[#666666] text-[14px] font-medium cursor-pointer active:bg-[#E0E0E0] touch-manipulation"
                 >
                   {isBn ? 'বাতিল করুন' : 'Cancel'}
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmBet}
-                  className="text-white text-[14px] font-semibold cursor-pointer active:opacity-90 truncate px-2"
+                  className="text-white text-[14px] font-semibold cursor-pointer active:opacity-85 active:scale-[0.99] truncate px-2 touch-manipulation"
                   style={{ background: theme.bg }}
                 >
                   {isBn
-                    ? `একটি একক সমষ্টিগত অর্থ ৳${totalAmt.toFixed(2)}`
-                    : `Total amount ৳${totalAmt.toFixed(2)}`}
+                    ? `ট্রেড নিশ্চিত করুন ৳${totalAmt.toFixed(2)}`
+                    : `Confirm Trade ৳${totalAmt.toFixed(2)}`}
                 </button>
               </div>
             </div>

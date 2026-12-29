@@ -112,7 +112,41 @@ export interface SignalEntitlement {
 }
 
 const SIGNAL_LOG_KEY = 'hgnice_signal_log_v1';
+const SIGNAL_USAGE_KEY = 'hgnice_signal_usage_v1';
 const MAX_BASE_DAILY_LIMIT = 10;
+
+export interface SignalUsageMap {
+  byDepositMode: Record<string, number>;
+  byDate: Record<string, number>;
+}
+
+export interface ColorAnalysis {
+  prediction: 'GREEN' | 'RED';
+  confidencePct: number;
+  greenCount: number;
+  redCount: number;
+  violetCount: number;
+  streakColor: 'GREEN' | 'RED';
+  streakLength: number;
+  transitionNoteEn: string;
+  transitionNoteBn: string;
+}
+
+export interface CombinedSignalAnalysis {
+  direction: 'BIG' | 'SMALL';
+  directionConfidencePct: number;
+  color: 'GREEN' | 'RED';
+  colorConfidencePct: number;
+  digit: number;
+  digitColor: LiveApiRound['color'];
+  runnerUps: number[];
+  confidencePct: number;
+  sampleSize: number;
+  bigSmall: BigSmallAnalysis;
+  colorInfo: ColorAnalysis;
+  summaryEn: string;
+  summaryBn: string;
+}
 
 export function getTodayKey(): string {
   const now = new Date();
@@ -153,13 +187,15 @@ export function getDigitSize(n: number): 'BIG' | 'SMALL' {
   return n >= 5 ? 'BIG' : 'SMALL';
 }
 
-async function fetchJsonWithTimeout(url: string, timeoutMs = 3500): Promise<unknown> {
+async function fetchJsonWithTimeout(url: string, timeoutMs = 4500, bustCache = false): Promise<unknown> {
   const controller = new AbortController();
   const tid = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(`${url}${sep}ts=${Date.now()}`, {
-      cache: 'no-store',
+    const finalUrl = bustCache
+      ? `${url}${url.includes('?') ? '&' : '?'}ts=${Math.floor(Date.now() / 4000)}`
+      : url;
+    const res = await fetch(finalUrl, {
+      cache: bustCache ? 'no-cache' : 'default',
       signal: controller.signal,
     });
     if (!res.ok) return null;
@@ -270,21 +306,73 @@ export function buildLocalMarketHistory(
   return list;
 }
 
+const REAL_HISTORY_CACHE_KEY = 'hgnice_real_wingo_cache_v1';
+const CACHE_TTL_MS = 4000;
+const memoryCacheByMode: Partial<Record<WinGoMarketMode, { list: LiveApiRound[]; fetchedAt: number }>> = {};
+const inFlightByMode: Partial<Record<WinGoMarketMode, Promise<LiveApiRound[]>>> = {};
+
+function readPersistedRealHistory(mode: WinGoMarketMode): LiveApiRound[] {
+  try {
+    const raw = localStorage.getItem(REAL_HISTORY_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Record<string, LiveApiRound[]>;
+    const list = parsed?.[mode];
+    if (!Array.isArray(list)) return [];
+    return list.filter(
+      (r) => r && typeof r.period === 'string' && Number.isInteger(r.digit) && r.digit >= 0 && r.digit <= 9
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writePersistedRealHistory(mode: WinGoMarketMode, list: LiveApiRound[]) {
+  try {
+    const raw = localStorage.getItem(REAL_HISTORY_CACHE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, LiveApiRound[]>) : {};
+    parsed[mode] = list.slice(0, 60);
+    localStorage.setItem(REAL_HISTORY_CACHE_KEY, JSON.stringify(parsed));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getCachedWinGoHistoryForMode(mode: WinGoMarketMode): LiveApiRound[] {
+  const mem = memoryCacheByMode[mode]?.list;
+  if (mem && mem.length > 0) return mem;
+  const saved = readPersistedRealHistory(mode);
+  if (saved.length > 0) {
+    memoryCacheByMode[mode] = { list: saved, fetchedAt: 0 };
+    return saved;
+  }
+  return [];
+}
+
+function nextIssueFromPeriod(period: string): string | null {
+  try {
+    return (BigInt(period) + 1n).toString();
+  } catch {
+    return null;
+  }
+}
+
 export function buildLiveWinGoStateSync(
   mode: WinGoMarketMode = '30s',
   now = Date.now()
 ): LiveWinGoState {
   const current = getLocalRoundInfo(mode, now);
+  const cached = getCachedWinGoHistoryForMode(mode);
+  const latest = cached[0] ?? null;
   return {
     mode,
     currentPeriod: current.period,
-    previousPeriod: null,
+    previousPeriod: latest?.period ?? null,
     endTime: current.endTime,
     durationSec: current.durationSec,
-    history: [],
-    latestRound: null,
-    source: 'api-offline',
-    lastSyncedAt: 0,
+    history: cached,
+    latestRound: latest,
+    source: cached.length > 0 ? 'api-partial' : 'api-offline',
+    lastSyncedAt: memoryCacheByMode[mode]?.fetchedAt ?? 0,
   };
 }
 
@@ -299,51 +387,95 @@ function getHistoryApiUrl(mode: WinGoMarketMode): string {
   return `https://draw.ar-lottery01.com/WinGo/${MODE_API_KEY[mode]}/GetHistoryIssuePage.json`;
 }
 
+export async function fetchWinGoHistoryForMode(
+  mode: WinGoMarketMode,
+  forceRefresh = false
+): Promise<LiveApiRound[]> {
+  const now = Date.now();
+  const cached = memoryCacheByMode[mode];
+  if (!forceRefresh && cached && cached.list.length > 0 && now - cached.fetchedAt < CACHE_TTL_MS) {
+    return cached.list;
+  }
+
+  const existing = inFlightByMode[mode];
+  if (existing) return existing;
+
+  const task = (async (): Promise<LiveApiRound[]> => {
+    try {
+      // Fast primary fetch (official live endpoint ~60ms response time)
+      const primaryPayload = await fetchJsonWithTimeout(getHistoryApiUrl(mode), 4000, forceRefresh);
+      let liveList = extractHistoryList(primaryPayload);
+
+      // Quick fallback if primary fails on 1m mode
+      if (liveList.length === 0 && mode === '1m') {
+        const fbPayload = await fetchJsonWithTimeout(WINGO_API_500, 4500, false);
+        liveList = extractHistoryList(fbPayload);
+      }
+
+      // Retry once cleanly with no-cache toggle if still empty
+      if (liveList.length === 0) {
+        const retryPayload = await fetchJsonWithTimeout(getHistoryApiUrl(mode), 4500, !forceRefresh);
+        liveList = extractHistoryList(retryPayload);
+      }
+
+      if (liveList.length > 0) {
+        liveList.sort((a, b) => comparePeriodDesc(a.period, b.period));
+        const trimmed = liveList.slice(0, 60);
+        memoryCacheByMode[mode] = { list: trimmed, fetchedAt: Date.now() };
+        writePersistedRealHistory(mode, trimmed);
+        return trimmed;
+      }
+    } catch {
+      // Fall back to last real cached API history (never fake numbers)
+    } finally {
+      delete inFlightByMode[mode];
+    }
+
+    return getCachedWinGoHistoryForMode(mode);
+  })();
+
+  inFlightByMode[mode] = task;
+  return task;
+}
+
 export async function fetchLiveWinGoState(
-  mode: WinGoMarketMode = '30s'
+  mode: WinGoMarketMode = '30s',
+  forceRefresh = false
 ): Promise<LiveWinGoState> {
   const now = Date.now();
   const base = buildLiveWinGoStateSync(mode, now);
+  const liveList = await fetchWinGoHistoryForMode(mode, forceRefresh);
 
-  try {
-    const payload = await fetchJsonWithTimeout(getHistoryApiUrl(mode), 3500);
-    const liveList = extractHistoryList(payload);
-    if (liveList.length > 0) {
-      liveList.sort((a, b) => comparePeriodDesc(a.period, b.period));
-      const latestRound = liveList[0];
-      return {
-        mode,
-        currentPeriod: base.currentPeriod,
-        previousPeriod: latestRound.period,
-        endTime: base.endTime,
-        durationSec: base.durationSec,
-        history: liveList.slice(0, 60),
-        latestRound,
-        source: 'api-live',
-        lastSyncedAt: Date.now(),
-      };
+  if (liveList.length > 0) {
+    const latestRound = liveList[0];
+    const derivedNext = nextIssueFromPeriod(latestRound.period);
+    const localPeriod = base.currentPeriod;
+    // Use server-aligned next issue if local clock is behind/ahead by a small offset
+    let currentPeriod = localPeriod;
+    if (derivedNext) {
+      try {
+        const diff = BigInt(derivedNext) - BigInt(localPeriod);
+        if (diff >= -3n && diff <= 3n) {
+          currentPeriod = derivedNext;
+        }
+      } catch {
+        currentPeriod = localPeriod;
+      }
     }
-  } catch {
-    // Do NOT fabricate fake history when real API is unreachable
+    return {
+      mode,
+      currentPeriod,
+      previousPeriod: latestRound.period,
+      endTime: base.endTime,
+      durationSec: base.durationSec,
+      history: liveList,
+      latestRound,
+      source: 'api-live',
+      lastSyncedAt: memoryCacheByMode[mode]?.fetchedAt ?? Date.now(),
+    };
   }
 
   return base;
-}
-
-export async function fetchWinGoHistoryForMode(
-  mode: WinGoMarketMode
-): Promise<LiveApiRound[]> {
-  try {
-    const payload = await fetchJsonWithTimeout(getHistoryApiUrl(mode), 3500);
-    const liveList = extractHistoryList(payload);
-    if (liveList.length > 0) {
-      liveList.sort((a, b) => comparePeriodDesc(a.period, b.period));
-      return liveList.slice(0, 60);
-    }
-  } catch {
-    // Return empty instead of fake history
-  }
-  return [];
 }
 
 export async function fetchWinGo30SHistory(): Promise<LiveApiRound[]> {
@@ -354,7 +486,7 @@ export async function fetchWinGo30SHistory(): Promise<LiveApiRound[]> {
 export { extractHistoryList, fetchJsonWithTimeout, comparePeriodDesc };
 
 export function computeBigSmallAnalysis(history: LiveApiRound[]): BigSmallAnalysis {
-  const sample = history.slice(0, 30);
+  const sample = history.slice(0, 60);
   if (sample.length === 0) {
     return {
       prediction: 'BIG',
@@ -370,54 +502,123 @@ export function computeBigSmallAnalysis(history: LiveApiRound[]): BigSmallAnalys
     };
   }
 
+  const recent30 = sample.slice(0, 30);
   let bigCount = 0;
   let smallCount = 0;
-  for (const r of sample) {
+  for (const r of recent30) {
     if (r.size === 'BIG') bigCount += 1;
     else smallCount += 1;
   }
 
+  // Exponential recency-weighted BIG vs SMALL balance across full 60 rounds
+  let emaBig = 0;
+  let emaSmall = 0;
+  for (let i = 0; i < sample.length; i++) {
+    const w = Math.exp(-i / 10);
+    if (sample[i].size === 'BIG') emaBig += w;
+    else emaSmall += w;
+  }
+  const emaBalance = (emaBig - emaSmall) / Math.max(1e-6, emaBig + emaSmall);
+
+  // Current streak + empirical mean run length for adaptive exhaustion detection
   const streakSide = sample[0].size;
   let streakLength = 0;
   for (const r of sample) {
     if (r.size === streakSide) streakLength += 1;
     else break;
   }
-
+  let runCount = 1;
   let flips = 0;
-  for (let i = 1; i < sample.length; i++) {
-    if (sample[i].size !== sample[i - 1].size) flips += 1;
+  const recentWindow = sample.slice(0, 20);
+  for (let i = 1; i < recentWindow.length; i++) {
+    if (recentWindow[i].size !== recentWindow[i - 1].size) {
+      flips += 1;
+      runCount += 1;
+    }
   }
+  const avgRunLen = recentWindow.length / Math.max(1, runCount);
   const alternationRatePct =
-    sample.length > 1 ? Math.round((flips / (sample.length - 1)) * 100) : 50;
+    recentWindow.length > 1 ? Math.round((flips / (recentWindow.length - 1)) * 100) : 50;
 
-  // Transparent statistical mean-reversion vs momentum summary
-  const imbalance = bigCount - smallCount;
-  let prediction: 'BIG' | 'SMALL';
-  let confidencePct = 52;
-  if (streakLength >= 4) {
-    prediction = streakSide === 'BIG' ? 'SMALL' : 'BIG';
-    confidencePct = Math.min(72, 54 + streakLength * 3);
-  } else if (Math.abs(imbalance) >= 4) {
-    prediction = imbalance > 0 ? 'SMALL' : 'BIG';
-    confidencePct = Math.min(70, 52 + Math.abs(imbalance) * 2);
+  let bigScore = 0;
+  let smallScore = 0;
+
+  // 1) Adaptive streak exhaustion vs trend continuation
+  if (streakLength >= Math.max(3, Math.ceil(avgRunLen + 1.2))) {
+    const revWeight = 1.45 + Math.min(2.2, (streakLength - avgRunLen) * 0.55);
+    if (streakSide === 'BIG') smallScore += revWeight;
+    else bigScore += revWeight;
   } else if (alternationRatePct >= 58) {
-    prediction = sample[0].size === 'BIG' ? 'SMALL' : 'BIG';
-    confidencePct = Math.min(66, 52 + Math.round((alternationRatePct - 50) * 0.6));
-  } else {
-    prediction = streakSide;
-    confidencePct = 55;
+    // Choppy regime -> favor alternation
+    if (streakSide === 'BIG') smallScore += 0.85 + (alternationRatePct - 55) * 0.04;
+    else bigScore += 0.85 + (alternationRatePct - 55) * 0.04;
+  } else if (streakLength === 2 && alternationRatePct <= 46) {
+    // Trending regime -> favor slight momentum continuation
+    if (streakSide === 'BIG') bigScore += 0.7;
+    else smallScore += 0.7;
   }
 
-  const summaryEn = `Last ${sample.length} market rounds: ${bigCount} BIG / ${smallCount} SMALL · Streak ${streakLength}x ${streakSide} · Flip ${alternationRatePct}%. Statistical estimate only.`;
-  const summaryBn = `সর্বশেষ ${sample.length}টি মার্কেট রাউন্ড: ${bigCount} BIG / ${smallCount} SMALL · ধারা ${streakLength}x ${streakSide} · পরিবর্তন ${alternationRatePct}%। এটি শুধুমাত্র পরিসংখ্যানগত বিশ্লেষণ।`;
+  // 2) EMA recency imbalance mean-reversion
+  if (Math.abs(emaBalance) >= 0.14) {
+    const rev = Math.abs(emaBalance) * 2.6;
+    if (emaBalance > 0) smallScore += rev;
+    else bigScore += rev;
+  }
+
+  // 3) Window count imbalance (last 12 & last 30)
+  const w12 = sample.slice(0, 12);
+  const w12Imb = w12.filter((r) => r.size === 'BIG').length - w12.length / 2;
+  if (w12.length >= 8 && Math.abs(w12Imb) >= 2) {
+    if (w12Imb > 0) smallScore += Math.abs(w12Imb) * 0.28;
+    else bigScore += Math.abs(w12Imb) * 0.28;
+  }
+  const imbalance30 = bigCount - smallCount;
+  if (Math.abs(imbalance30) >= 4) {
+    if (imbalance30 > 0) smallScore += Math.abs(imbalance30) * 0.14;
+    else bigScore += Math.abs(imbalance30) * 0.14;
+  }
+
+  // 4) Laplace-smoothed 1-step, 2-step & 3-step Markov pattern matching
+  const addSizeMarkov = (order: number, weight: number, minSamples: number) => {
+    if (sample.length <= order + 2) return;
+    let mBig = 0;
+    let mSmall = 0;
+    for (let i = 1; i + order - 1 < sample.length; i++) {
+      let ok = true;
+      for (let k = 0; k < order; k++) {
+        if (sample[i + k].size !== sample[k].size) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      if (sample[i - 1].size === 'BIG') mBig += 1;
+      else mSmall += 1;
+    }
+    const tot = mBig + mSmall;
+    if (tot >= minSamples) {
+      const rate = (mBig + 1) / (tot + 2);
+      bigScore += (rate - 0.5) * weight * 2;
+      smallScore += (0.5 - rate) * weight * 2;
+    }
+  };
+  addSizeMarkov(1, 0.75, 5);
+  addSizeMarkov(2, 1.25, 4);
+  addSizeMarkov(3, 1.55, 3);
+
+  const prediction: 'BIG' | 'SMALL' = bigScore >= smallScore ? 'BIG' : 'SMALL';
+  const margin = Math.abs(bigScore - smallScore);
+  const confidencePct = Math.min(76, Math.max(51, Math.round(52 + margin * 6.5)));
+
+  const summaryEn = `Last ${recent30.length} market rounds: ${bigCount} BIG / ${smallCount} SMALL · Streak ${streakLength}x ${streakSide} · Flip ${alternationRatePct}%. Statistical estimate only.`;
+  const summaryBn = `সর্বশেষ ${recent30.length}টি মার্কেট রাউন্ড: ${bigCount} BIG / ${smallCount} SMALL · ধারা ${streakLength}x ${streakSide} · পরিবর্তন ${alternationRatePct}%। এটি শুধুমাত্র পরিসংখ্যানগত বিশ্লেষণ।`;
 
   return {
     prediction,
     confidencePct,
     bigCount,
     smallCount,
-    sampleSize: sample.length,
+    sampleSize: recent30.length,
     streakSide,
     streakLength,
     alternationRatePct,
@@ -439,14 +640,13 @@ export function computeNumberSignalCandidate(
   history: LiveApiRound[],
   currentPeriod: string
 ): NumberAnalysis {
-  const sample = history.slice(0, 50);
+  const sample = history.slice(0, 60);
   const counts = Array.from({ length: 10 }, () => 0);
   for (const r of sample) {
     counts[r.digit] += 1;
   }
 
   const seed = deterministicHash(`${currentPeriod}:${sample[0]?.period ?? 'init'}`);
-  // Score digits using inverse recent frequency + deterministic period tie-breaker
   const scored = Array.from({ length: 10 }, (_, d) => {
     const tie = ((seed + d * 17) % 97) / 1000;
     const recentBoost = sample.length > 0 && sample[0].digit === d ? 0.5 : 0;
@@ -470,23 +670,343 @@ export function computeNumberSignalCandidate(
   };
 }
 
-export function loadSignalLog(uid: string): SignalLogEntry[] {
+export function getBaseColor(n: number): 'GREEN' | 'RED' {
+  return n % 2 === 0 ? 'RED' : 'GREEN';
+}
+
+export function computeColorAnalysis(history: LiveApiRound[]): ColorAnalysis {
+  const sample = history.slice(0, 60);
+  if (sample.length === 0) {
+    return {
+      prediction: 'GREEN',
+      confidencePct: 50,
+      greenCount: 0,
+      redCount: 0,
+      violetCount: 0,
+      streakColor: 'GREEN',
+      streakLength: 0,
+      transitionNoteEn: 'Waiting for live API history.',
+      transitionNoteBn: 'লাইভ API হিস্টোরির অপেক্ষা করা হচ্ছে।',
+    };
+  }
+
+  const recent30 = sample.slice(0, 30);
+  let greenCount = 0;
+  let redCount = 0;
+  let violetCount = 0;
+  for (const r of recent30) {
+    if (r.digit === 0 || r.digit === 5) violetCount += 1;
+    if (getBaseColor(r.digit) === 'GREEN') greenCount += 1;
+    else redCount += 1;
+  }
+
+  let emaG = 0;
+  let emaR = 0;
+  for (let i = 0; i < sample.length; i++) {
+    const w = Math.exp(-i / 10);
+    if (getBaseColor(sample[i].digit) === 'GREEN') emaG += w;
+    else emaR += w;
+  }
+  const emaBalance = (emaG - emaR) / Math.max(1e-6, emaG + emaR);
+
+  const latestColor = getBaseColor(sample[0].digit);
+  let streakLength = 0;
+  for (const r of sample) {
+    if (getBaseColor(r.digit) === latestColor) streakLength += 1;
+    else break;
+  }
+
+  let flips = 0;
+  const w20 = sample.slice(0, 20);
+  for (let i = 1; i < w20.length; i++) {
+    if (getBaseColor(w20[i].digit) !== getBaseColor(w20[i - 1].digit)) flips += 1;
+  }
+  const altRate = w20.length > 1 ? flips / (w20.length - 1) : 0.5;
+
+  let greenScore = 0;
+  let redScore = 0;
+
+  if (streakLength >= 3) {
+    const rev = 1.45 + streakLength * 0.28;
+    if (latestColor === 'GREEN') redScore += rev;
+    else greenScore += rev;
+  } else if (altRate >= 0.58) {
+    if (latestColor === 'GREEN') redScore += 0.85;
+    else greenScore += 0.85;
+  }
+
+  if (Math.abs(emaBalance) >= 0.14) {
+    const rev = Math.abs(emaBalance) * 2.5;
+    if (emaBalance > 0) redScore += rev;
+    else greenScore += rev;
+  }
+
+  const imbalance = greenCount - redCount;
+  if (Math.abs(imbalance) >= 3) {
+    if (imbalance > 0) redScore += Math.abs(imbalance) * 0.24;
+    else greenScore += Math.abs(imbalance) * 0.24;
+  }
+
+  const recent8 = sample.slice(0, 8);
+  const r8Green = recent8.filter((r) => getBaseColor(r.digit) === 'GREEN').length;
+  const r8Imb = r8Green - (recent8.length - r8Green);
+  if (recent8.length >= 6 && Math.abs(r8Imb) >= 3) {
+    if (r8Imb > 0) redScore += Math.abs(r8Imb) * 0.28;
+    else greenScore += Math.abs(r8Imb) * 0.28;
+  }
+
+  // Laplace-smoothed 1, 2, 3-step Markov transitions for color
+  const addColorMarkov = (order: number, weight: number, minSamples: number) => {
+    if (sample.length <= order + 2) return;
+    let mG = 0;
+    let mR = 0;
+    for (let i = 1; i + order - 1 < sample.length; i++) {
+      let ok = true;
+      for (let k = 0; k < order; k++) {
+        if (getBaseColor(sample[i + k].digit) !== getBaseColor(sample[k].digit)) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      if (getBaseColor(sample[i - 1].digit) === 'GREEN') mG += 1;
+      else mR += 1;
+    }
+    const tot = mG + mR;
+    if (tot >= minSamples) {
+      const gRate = (mG + 1) / (tot + 2);
+      greenScore += (gRate - 0.5) * weight * 2;
+      redScore += (0.5 - gRate) * weight * 2;
+    }
+  };
+  addColorMarkov(1, 0.85, 5);
+  addColorMarkov(2, 1.3, 4);
+  addColorMarkov(3, 1.55, 3);
+
+  if (Math.abs(greenScore - redScore) < 0.12) {
+    if (latestColor === 'GREEN') redScore += 0.3;
+    else greenScore += 0.3;
+  }
+
+  const prediction: 'GREEN' | 'RED' = greenScore >= redScore ? 'GREEN' : 'RED';
+  const confidencePct = Math.min(
+    76,
+    Math.max(51, Math.round(52 + Math.abs(greenScore - redScore) * 6.0))
+  );
+
+  return {
+    prediction,
+    confidencePct,
+    greenCount,
+    redCount,
+    violetCount,
+    streakColor: latestColor,
+    streakLength,
+    transitionNoteEn: `${greenCount}G/${redCount}R (${violetCount}V) · Streak ${streakLength}x ${latestColor}`,
+    transitionNoteBn: `${greenCount}G/${redCount}R (${violetCount}V) · ধারা ${streakLength}x ${latestColor}`,
+  };
+}
+
+export function computeCombinedSignalAnalysis(
+  history: LiveApiRound[],
+  currentPeriod: string
+): CombinedSignalAnalysis {
+  const bigSmall = computeBigSmallAnalysis(history);
+  const colorInfo = computeColorAnalysis(history);
+  const sample = history.slice(0, 60);
+
+  // Joint (size, baseColor) empirical transition probabilities from the latest round state
+  // Helps keep Direction + Color + Number internally consistent using all 60 live rounds
+  let pairBigScore = bigSmall.prediction === 'BIG' ? 1.5 : 0;
+  let pairSmallScore = bigSmall.prediction === 'SMALL' ? 1.5 : 0;
+  let pairGreenScore = colorInfo.prediction === 'GREEN' ? 1.5 : 0;
+  let pairRedScore = colorInfo.prediction === 'RED' ? 1.5 : 0;
+
+  if (sample.length >= 6) {
+    const curSize = sample[0].size;
+    const curColor = getBaseColor(sample[0].digit);
+    const pairCounts: Record<string, number> = {
+      'BIG:GREEN': 0,
+      'BIG:RED': 0,
+      'SMALL:GREEN': 0,
+      'SMALL:RED': 0,
+    };
+    let pairTot = 0;
+    for (let i = 1; i < sample.length; i++) {
+      if (sample[i].size === curSize && getBaseColor(sample[i].digit) === curColor) {
+        const nextKey = `${sample[i - 1].size}:${getBaseColor(sample[i - 1].digit)}`;
+        pairCounts[nextKey] = (pairCounts[nextKey] || 0) + 1;
+        pairTot += 1;
+      }
+    }
+    if (pairTot >= 3) {
+      const pBG = (pairCounts['BIG:GREEN'] + 0.5) / (pairTot + 2);
+      const pBR = (pairCounts['BIG:RED'] + 0.5) / (pairTot + 2);
+      const pSG = (pairCounts['SMALL:GREEN'] + 0.5) / (pairTot + 2);
+      const pSR = (pairCounts['SMALL:RED'] + 0.5) / (pairTot + 2);
+      pairBigScore += (pBG + pBR) * 1.4;
+      pairSmallScore += (pSG + pSR) * 1.4;
+      pairGreenScore += (pBG + pSG) * 1.4;
+      pairRedScore += (pBR + pSR) * 1.4;
+    }
+  }
+
+  const direction: 'BIG' | 'SMALL' = pairBigScore >= pairSmallScore ? 'BIG' : 'SMALL';
+  const colorPred: 'GREEN' | 'RED' = pairGreenScore >= pairRedScore ? 'GREEN' : 'RED';
+  const dirConf = Math.min(
+    77,
+    Math.max(51, Math.round(bigSmall.confidencePct * 0.8 + (52 + Math.abs(pairBigScore - pairSmallScore) * 6.5) * 0.2))
+  );
+  const colorConf = Math.min(
+    77,
+    Math.max(51, Math.round(colorInfo.confidencePct * 0.8 + (52 + Math.abs(pairGreenScore - pairRedScore) * 6.5) * 0.2))
+  );
+
+  // Score digits 0–9 combining:
+  // (1) Joint Direction + Color consensus + bonus when BOTH match
+  // (2) Standardized Gap Z-score (missing-round overdue index)
+  // (3) Recency-weighted inverse EMA frequency (60-round balance)
+  // (4) Laplace-smoothed 1-step & 2-step digit Markov transitions
+  // (5) Immediate repeat cooldown penalty + subtle period tie-breaker
+  const counts = Array.from({ length: 10 }, () => 0);
+  const emaCounts = Array.from({ length: 10 }, () => 0);
+  const lastSeen = Array.from({ length: 10 }, () => sample.length + 5);
+  const trans1 = Array.from({ length: 10 }, () => 0);
+  const trans2 = Array.from({ length: 10 }, () => 0);
+  const latestDigit = sample[0]?.digit ?? -1;
+  const prevDigit = sample[1]?.digit ?? -1;
+
+  let emaSum = 0;
+  for (let i = 0; i < sample.length; i++) {
+    const d = sample[i].digit;
+    const w = Math.exp(-i / 18);
+    emaSum += w;
+    counts[d] += 1;
+    emaCounts[d] += w;
+    if (lastSeen[d] > i) lastSeen[d] = i;
+    if (i > 0 && sample[i].digit === latestDigit) {
+      trans1[sample[i - 1].digit] += 1;
+      if (prevDigit >= 0 && i + 1 < sample.length && sample[i + 1].digit === prevDigit) {
+        trans2[sample[i - 1].digit] += 1;
+      }
+    }
+  }
+
+  const expectedEma = Math.max(0.2, emaSum / 10);
+  const seed = deterministicHash(`${currentPeriod}:${sample[0]?.period ?? 'init'}`);
+  const trans1Tot = trans1.reduce((a, b) => a + b, 0);
+  const trans2Tot = trans2.reduce((a, b) => a + b, 0);
+
+  const scored = Array.from({ length: 10 }, (_, d) => {
+    const dSize = getDigitSize(d);
+    const dColor = getBaseColor(d);
+    const isDirOk = dSize === direction;
+    const isColOk = dColor === colorPred;
+    const dirMatch = isDirOk ? 3.2 : 0;
+    const colorMatch = isColOk ? 2.6 : 0;
+    const jointBonus = isDirOk && isColOk ? 1.15 : 0;
+    const gapZ = Math.max(-0.55, Math.min(2.6, (lastSeen[d] - 9) / 5.8));
+    const emaBalance = Math.max(-1.0, Math.min(1.85, (expectedEma - emaCounts[d]) * 0.9));
+    const markov1 = trans1Tot >= 2 ? ((trans1[d] + 0.5) / (trans1Tot + 5)) * 6.5 : 0;
+    const markov2 = trans2Tot >= 1 ? ((trans2[d] + 0.5) / (trans2Tot + 5)) * 8.0 : 0;
+    const repeatPenalty = sample.length > 0 && sample[0].digit === d ? -0.65 : 0;
+    const tie = ((seed + d * 19) % 97) / 1000;
+    return {
+      digit: d,
+      total:
+        dirMatch + colorMatch + jointBonus + gapZ + emaBalance + markov1 + markov2 + repeatPenalty + tie,
+    };
+  }).sort((a, b) => b.total - a.total);
+
+  const primary = scored[0].digit;
+  const runnerUps = [scored[1].digit, scored[2].digit];
+  const combinedConf = Math.min(
+    77,
+    Math.max(50, Math.round(dirConf * 0.56 + colorConf * 0.44))
+  );
+
+  return {
+    direction,
+    directionConfidencePct: dirConf,
+    color: colorPred,
+    colorConfidencePct: colorConf,
+    digit: primary,
+    digitColor: getDigitColor(primary),
+    runnerUps,
+    confidencePct: combinedConf,
+    sampleSize: sample.length,
+    bigSmall,
+    colorInfo: { ...colorInfo, prediction: colorPred, confidencePct: colorConf },
+    summaryEn: `1) Direction: ${direction} (${dirConf}%) · 2) Color: ${colorPred} (${colorConf}%) · 3) Number: ${primary} (alt: ${runnerUps.join(', ')}). Statistical estimate only — never guaranteed.`,
+    summaryBn: `১) ডিরেকশন: ${direction} (${dirConf}%) · ২) কালার: ${colorPred} (${colorConf}%) · ৩) নাম্বার: ${primary} (বিকল্প: ${runnerUps.join(', ')})। এটি শুধুমাত্র পরিসংখ্যানগত অনুমান, নিশ্চিত নয়।`,
+  };
+}
+
+export function loadSignalUsage(uid: string): SignalUsageMap {
   try {
-    const raw = localStorage.getItem(SIGNAL_LOG_KEY);
-    if (!raw) return [];
-    const map = JSON.parse(raw) as Record<string, SignalLogEntry[]>;
-    const list = map?.[uid];
-    return Array.isArray(list) ? list : [];
+    const raw = localStorage.getItem(SIGNAL_USAGE_KEY);
+    if (!raw) return { byDepositMode: {}, byDate: {} };
+    const all = JSON.parse(raw) as Record<string, SignalUsageMap>;
+    const rec = all?.[uid];
+    if (!rec || typeof rec !== 'object') return { byDepositMode: {}, byDate: {} };
+    return {
+      byDepositMode: rec.byDepositMode && typeof rec.byDepositMode === 'object' ? rec.byDepositMode : {},
+      byDate: rec.byDate && typeof rec.byDate === 'object' ? rec.byDate : {},
+    };
   } catch {
-    return [];
+    return { byDepositMode: {}, byDate: {} };
   }
 }
 
-export function saveSignalLog(uid: string, entries: SignalLogEntry[]) {
+export function recordSignalUsage(
+  uid: string,
+  depositOrderId: string,
+  mode: SignalMode,
+  dateKey = getTodayKey()
+): SignalUsageMap {
+  const current = loadSignalUsage(uid);
+  const key = `${depositOrderId}::${mode}`;
+  const next: SignalUsageMap = {
+    byDepositMode: {
+      ...current.byDepositMode,
+      [key]: (current.byDepositMode[key] || 0) + 1,
+    },
+    byDate: {
+      ...current.byDate,
+      [dateKey]: (current.byDate[dateKey] || 0) + 1,
+    },
+  };
+  try {
+    const raw = localStorage.getItem(SIGNAL_USAGE_KEY);
+    const all = raw ? (JSON.parse(raw) as Record<string, SignalUsageMap>) : {};
+    all[uid] = next;
+    localStorage.setItem(SIGNAL_USAGE_KEY, JSON.stringify(all));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+// Visible signal history is intentionally NOT accumulated in persistent storage.
+export function loadSignalLog(_uid: string): SignalLogEntry[] {
+  try {
+    localStorage.removeItem(SIGNAL_LOG_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
+
+export function saveSignalLog(_uid: string, _entries: SignalLogEntry[]) {
+  // No-op: user requested signal history not be stored permanently
+}
+
+export function clearSignalLog(uid: string) {
   try {
     const raw = localStorage.getItem(SIGNAL_LOG_KEY);
-    const map = raw ? (JSON.parse(raw) as Record<string, SignalLogEntry[]>) : {};
-    map[uid] = entries.slice(0, 100);
+    if (!raw) return;
+    const map = JSON.parse(raw) as Record<string, SignalLogEntry[]>;
+    delete map[uid];
     localStorage.setItem(SIGNAL_LOG_KEY, JSON.stringify(map));
   } catch {
     // ignore storage errors
@@ -526,7 +1046,7 @@ export function settleSignalLogWithHistory(
 
 export function calculateSignalEntitlement(
   deposits: DepositRecord[],
-  usageLog: SignalLogEntry[],
+  usageSource: SignalLogEntry[] | SignalUsageMap,
   todayKey = getTodayKey(),
   userUid?: string
 ): SignalEntitlement {
@@ -544,12 +1064,19 @@ export function calculateSignalEntitlement(
   const usedByKey = new Map<string, number>();
   let todayUsedSignals = 0;
 
-  for (const entry of usageLog) {
-    const key = `${entry.depositOrderId}::${entry.mode}`;
-    usedByKey.set(key, (usedByKey.get(key) || 0) + 1);
-    if (entry.dateKey === todayKey) {
-      todayUsedSignals += 1;
+  if (Array.isArray(usageSource)) {
+    for (const entry of usageSource) {
+      const key = `${entry.depositOrderId}::${entry.mode}`;
+      usedByKey.set(key, (usedByKey.get(key) || 0) + 1);
+      if (entry.dateKey === todayKey) {
+        todayUsedSignals += 1;
+      }
     }
+  } else {
+    for (const [key, count] of Object.entries(usageSource.byDepositMode)) {
+      usedByKey.set(key, count);
+    }
+    todayUsedSignals = usageSource.byDate[todayKey] || 0;
   }
 
   let totalEarnedSignals = 0;
@@ -565,8 +1092,8 @@ export function calculateSignalEntitlement(
     }
 
     if (dep.amount >= 500) {
-      const units = Math.floor(dep.amount / 500);
-      const numTotal = units; // ৳500=1, ৳1000=2, ৳1500=3...
+      // ৳500+ deposits unlock Number signals ONLY (1 per ৳500)
+      const numTotal = Math.floor(dep.amount / 500);
       const numUsed = Math.min(numTotal, usedByKey.get(`${dep.id}::number`) || 0);
       const numRem = Math.max(0, numTotal - numUsed);
       totalEarnedSignals += numTotal;
@@ -582,25 +1109,9 @@ export function calculateSignalEntitlement(
         remainingCredits: numRem,
         createdAt: dep.createdAt,
       });
-
-      const bsTotal = units * 5; // 5 BIG/SMALL analysis signals per ৳500
-      const bsUsed = Math.min(bsTotal, usedByKey.get(`${dep.id}::big_small`) || 0);
-      const bsRem = Math.max(0, bsTotal - bsUsed);
-      totalEarnedSignals += bsTotal;
-      totalUsedSignals += bsUsed;
-      remainingBigSmallSignals += bsRem;
-      quotas.push({
-        depositId: dep.id,
-        orderNumber: dep.orderNumber,
-        amount: dep.amount,
-        mode: 'big_small',
-        totalCredits: bsTotal,
-        usedCredits: bsUsed,
-        remainingCredits: bsRem,
-        createdAt: dep.createdAt,
-      });
     } else {
-      const bsTotal = 1;
+      // Below ৳500 deposits unlock BIG/SMALL signals ONLY (5 signals, no numbers)
+      const bsTotal = 5;
       const bsUsed = Math.min(bsTotal, usedByKey.get(`${dep.id}::big_small`) || 0);
       const bsRem = Math.max(0, bsTotal - bsUsed);
       totalEarnedSignals += bsTotal;

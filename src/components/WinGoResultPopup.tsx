@@ -92,30 +92,29 @@ export const WinGoResultPopup: React.FC<WinGoResultPopupProps> = ({
     ? `${data.period}-${data.resultNumber}-${data.bonus}-${data.triggerId ?? 0}`
     : 'none';
 
-  // Pure inner-outward 360° confetti explosion originating from behind/inside the popup center
-  // Peaks fast (~0.35s) and naturally fades away completely within ~1.4–1.85s (no top-down falling rain!)
+  // Subtle outward sparkle/confetti radiating behind the popup edges (never covers text or numbers)
   const burstPieces = useMemo(() => {
     if (!data?.isWin) return [];
-    const total = 46;
+    const total = 18;
     return Array.from({ length: total }).map((_, i) => {
       const goldenAngle = (i * 137.508 * Math.PI) / 180;
-      const ring = 96 + ((i * 37) % 108);
+      const ring = 148 + ((i * 23) % 44);
       const bx = Math.round(Math.cos(goldenAngle) * ring);
-      const by = Math.round(Math.sin(goldenAngle) * (ring * 1.18) - 24);
-      const fall = Math.round(28 + ((i * 19) % 48));
-      const drift = Math.round((Math.cos(goldenAngle) >= 0 ? 1 : -1) * (10 + (i % 4) * 6));
+      const by = Math.round(Math.sin(goldenAngle) * (ring * 1.12) - 18);
+      const fall = Math.round(18 + ((i * 13) % 24));
+      const drift = Math.round((Math.cos(goldenAngle) >= 0 ? 1 : -1) * (6 + (i % 3) * 4));
       const isLong = i % 3 === 0;
       return {
         id: `${burstKey}-b-${i}`,
-        width: isLong ? 13 : 8 + (i % 3),
-        height: isLong ? 5 : 7 + (i % 3),
+        width: isLong ? 8 : 5 + (i % 2),
+        height: isLong ? 3.5 : 5 + (i % 2),
         color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
         bx: `${bx}px`,
         by: `${by}px`,
         fall: `${fall}px`,
         drift: `${drift}px`,
-        dur: `${2.2 + (i % 5) * 0.18}s`,
-        delay: `${0.08 + (i % 6) * 0.045}s`,
+        dur: `${1.55 + (i % 4) * 0.14}s`,
+        delay: `${0.06 + (i % 5) * 0.04}s`,
       };
     });
   }, [data?.isWin, burstKey]);
@@ -157,20 +156,20 @@ export const WinGoResultPopup: React.FC<WinGoResultPopupProps> = ({
         onClick={(e) => e.stopPropagation()}
         className="relative z-10 w-full max-w-[min(324px,86vw)] flex flex-col items-center animate-popup-bounce"
       >
-        {/* Golden Burst Halo & Radial Inner-Outward Confetti Burst (WIN ONLY, fades by ~1.8s) */}
+        {/* Subtle Golden Halo & Delicate Behind-Card Confetti Sparkle (WIN ONLY) */}
         {isWin && (
           <>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[-6%] left-1/2 -translate-x-1/2 w-[62%] aspect-square rounded-full animate-medallion-halo z-0"
+              className="pointer-events-none absolute top-[-4%] left-1/2 -translate-x-1/2 w-[56%] aspect-square rounded-full animate-medallion-halo z-0"
               style={{
                 background:
-                  'radial-gradient(circle, rgba(255,214,88,0.68) 0%, rgba(255,148,66,0.28) 45%, rgba(255,100,66,0) 74%)',
+                  'radial-gradient(circle, rgba(255,214,88,0.48) 0%, rgba(255,148,66,0.18) 48%, rgba(255,100,66,0) 74%)',
               }}
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[38%] left-1/2 -translate-x-1/2 w-0 h-0 z-30"
+              className="pointer-events-none absolute top-[40%] left-1/2 -translate-x-1/2 w-0 h-0 z-0 opacity-80"
             >
               {burstPieces.map((p) => (
                 <span

@@ -11,6 +11,7 @@ import {
 import type { DepositRecord } from './DepositView';
 import {
   getNextNotFoundMessage,
+  isTrxAlreadyUsed,
   validateTrxId,
   verifyTrxOnGateway,
 } from './DepositCashierView';
@@ -92,12 +93,30 @@ export const SubmitReceiptView: React.FC<SubmitReceiptViewProps> = ({
       onToast(isBn ? res.errorBn : res.errorEn);
       return;
     }
+    if (isTrxAlreadyUsed(res.cleaned, usedTrxIds)) {
+      const dupMsg = isBn
+        ? 'ট্রানজেকশন ইতিমধ্যে ব্যবহৃত হয়েছে।'
+        : 'This transaction ID has already been used.';
+      onToast(dupMsg);
+      return;
+    }
     setVerifyState('verifying');
     setVerifyMessage(
       isBn ? 'ট্রানজ্যাকশন যাচাই করা হচ্ছে...' : 'Verifying transaction...'
     );
 
     timerRef.current = window.setTimeout(() => {
+      if (isTrxAlreadyUsed(res.cleaned, usedTrxIds)) {
+        const dupMsg = isBn
+          ? 'ট্রানজেকশন ইতিমধ্যে ব্যবহৃত হয়েছে।'
+          : 'This transaction ID has already been used.';
+        setVerifyState('failed');
+        setVerifyMessage(dupMsg);
+        followRef.current = window.setTimeout(() => {
+          setVerifyState('idle');
+        }, 1500);
+        return;
+      }
       const matched = verifyTrxOnGateway(res.cleaned, usedTrxIds);
       if (matched) {
         setVerifyState('verified');
@@ -304,6 +323,10 @@ export const SubmitReceiptView: React.FC<SubmitReceiptViewProps> = ({
                 ? isBn
                   ? 'পেমেন্ট ভেরিফাইড'
                   : 'Payment Verified'
+                : verifyMessage.includes('ব্যবহৃত') || verifyMessage.includes('already been used')
+                ? isBn
+                  ? 'ট্রানজেকশন ইতিমধ্যে ব্যবহৃত'
+                  : 'Transaction Already Used'
                 : isBn
                 ? 'ট্রানজ্যাকশন পাওয়া যায়নি'
                 : 'Transaction Not Found'}

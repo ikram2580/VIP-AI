@@ -902,27 +902,20 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                           <Copy size={14} className="shrink-0 text-[#9BA3B4]" />
                         </button>
                       </div>
-                      {!isPending && (
-                        <div className="flex items-start justify-between gap-3 pt-0.5">
-                          <span className="text-[#8A92A6] shrink-0">
-                            {isBn ? 'মন্তব্য' : 'Remarks'}
-                          </span>
-                          <span
-                            className={`text-right leading-snug ${
-                              item.status === 'rejected'
-                                ? 'text-[#E14A42] font-medium'
-                                : 'text-[#18B660] font-medium'
-                            }`}
-                          >
-                            {item.status === 'rejected'
-                              ? (isBn ? item.rejectReasonBn : item.rejectReasonEn) ||
-                                item.remarks ||
-                                (isBn ? 'ওয়ালেট তথ্য যাচাই ব্যর্থ হয়েছে' : 'Wallet verification failed')
-                              : item.remarks ||
-                                (isBn ? 'সফলভাবে পরিশোধিত' : 'Paid successfully')}
-                          </span>
+                      <div className="pt-0.5 space-y-2">
+                        <div className="text-[#8A92A6]">
+                          {isBn ? 'মন্তব্য' : 'Remarks'}
                         </div>
-                      )}
+                        {item.status === 'rejected' && (
+                          <div className="rounded-[6px] bg-[#F4F5F8] px-3 py-2.5 text-[12px] text-[#6C7589] leading-[1.45]">
+                            {(isBn ? item.rejectReasonBn : item.rejectReasonEn) ||
+                              item.remarks ||
+                              (isBn
+                                ? 'হ্যালো, আপনার প্রত্যাহারের জন্য নতুন অনুরোধ করার আগে আপনার মোট বাজি নিষ্পত্তি করুন। ধন্যবাদ।'
+                                : 'Hello, please settle your total wagering requirement before submitting a new withdrawal request. Thank you.')}
+                          </div>
+                        )}
+                      </div>
                       {isPending && (
                         <button
                           type="button"
@@ -1362,27 +1355,20 @@ export const WithdrawView: React.FC<WithdrawViewProps> = ({
                         <Copy size={13} className="shrink-0 text-[#9BA3B4]" />
                       </button>
                     </div>
-                    {!isPending && (
-                      <div className="flex items-start justify-between gap-3 pt-0.5">
-                        <span className="text-[#8A92A6] shrink-0">
-                          {isBn ? 'মন্তব্য' : 'Remarks'}
-                        </span>
-                        <span
-                          className={`text-right leading-snug ${
-                            item.status === 'rejected'
-                              ? 'text-[#E14A42] font-medium'
-                              : 'text-[#18B660] font-medium'
-                          }`}
-                        >
-                          {item.status === 'rejected'
-                            ? (isBn ? item.rejectReasonBn : item.rejectReasonEn) ||
-                              item.remarks ||
-                              (isBn ? 'ওয়ালেট তথ্য যাচাই ব্যর্থ হয়েছে' : 'Wallet verification failed')
-                            : item.remarks ||
-                              (isBn ? 'সফলভাবে পরিশোধিত' : 'Paid successfully')}
-                        </span>
+                    <div className="pt-0.5 space-y-2">
+                      <div className="text-[#8A92A6]">
+                        {isBn ? 'মন্তব্য' : 'Remarks'}
                       </div>
-                    )}
+                      {item.status === 'rejected' && (
+                        <div className="rounded-[6px] bg-[#F4F5F8] px-3 py-2.5 text-[12px] text-[#6C7589] leading-[1.45]">
+                          {(isBn ? item.rejectReasonBn : item.rejectReasonEn) ||
+                            item.remarks ||
+                            (isBn
+                              ? 'হ্যালো, আপনার প্রত্যাহারের জন্য নতুন অনুরোধ করার আগে আপনার মোট বাজি নিষ্পত্তি করুন। ধন্যবাদ।'
+                              : 'Hello, please settle your total wagering requirement before submitting a new withdrawal request. Thank you.')}
+                        </div>
+                      )}
+                    </div>
                     {isPending && (
                       <button
                         type="button"

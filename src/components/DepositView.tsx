@@ -57,36 +57,45 @@ const METHODS: Array<{
   { id: 'usdt', label: 'USDT BONUS', icon: PAY_USDT_IMG, iconClass: 'w-[58px] h-[42px]' },
 ];
 
-/** Exact 12 Nagad channels matching exact-deposit-scroll.jpg */
-const CHANNELS: Record<PayMethodId, Array<{ id: string; range: string }>> = {
+/** Channel configs matching real HGNICE screenshots (Nagad min 100, bKash 500 / 300 / 200 options) */
+const CHANNELS: Record<PayMethodId, Array<{ id: string; range: string; min: number; max: number }>> = {
   nagad: [
-    { id: 'GOPAY-NA', range: 'Balance:100 - 50K' },
-    { id: 'OSPAY-NA', range: 'Balance:300 - 10K' },
-    { id: 'RolezpayPS-NA', range: 'Balance:300 - 10K' },
-    { id: 'PopoPay-PSNA', range: 'Balance:100 - 25K' },
-    { id: 'XPAY-NA', range: 'Balance:1000 - 30K' },
-    { id: 'OPPAY-NA', range: 'Balance:100 - 50K' },
-    { id: 'TTKPay-NA', range: 'Balance:100 - 25K' },
-    { id: 'MCPay-PSNA', range: 'Balance:100 - 20K' },
-    { id: 'TTPay-NAGAD', range: 'Balance:200 - 30K' },
-    { id: 'StarPago-NA', range: 'Balance:200 - 50K' },
-    { id: 'SHPAY-NA', range: 'Balance:500 - 20K' },
-    { id: 'GoPayPS-NAGAD', range: 'Balance:100 - 50K' },
+    { id: 'GOPAY-NA', range: 'Balance:100 - 50K', min: 100, max: 50000 },
+    { id: 'OSPAY-NA', range: 'Balance:300 - 10K', min: 300, max: 10000 },
+    { id: 'RolezpayPS-NA', range: 'Balance:300 - 10K', min: 300, max: 10000 },
+    { id: 'PopoPay-PSNA', range: 'Balance:100 - 25K', min: 100, max: 25000 },
+    { id: 'XPAY-NA', range: 'Balance:1000 - 30K', min: 1000, max: 30000 },
+    { id: 'OPPAY-NA', range: 'Balance:100 - 50K', min: 100, max: 50000 },
+    { id: 'TTKPay-NA', range: 'Balance:100 - 25K', min: 100, max: 25000 },
+    { id: 'MCPay-PSNA', range: 'Balance:100 - 20K', min: 100, max: 20000 },
+    { id: 'TTPay-NAGAD', range: 'Balance:200 - 30K', min: 200, max: 30000 },
+    { id: 'StarPago-NA', range: 'Balance:200 - 50K', min: 200, max: 50000 },
+    { id: 'SHPAY-NA', range: 'Balance:500 - 20K', min: 500, max: 20000 },
+    { id: 'GoPayPS-NAGAD', range: 'Balance:100 - 50K', min: 100, max: 50000 },
   ],
   bkash: [
-    { id: 'GOPAY-BK', range: 'Balance:100 - 50K' },
-    { id: 'OSPAY-BK', range: 'Balance:300 - 25K' },
-    { id: 'TTPay-BKASH', range: 'Balance:200 - 30K' },
-    { id: 'XPAY-BK', range: 'Balance:500 - 50K' },
+    { id: 'PopoPay-PSBK', range: 'Balance:500 - 25K', min: 500, max: 25000 },
+    { id: 'GOPAY-BK', range: 'Balance:500 - 50K', min: 500, max: 50000 },
+    { id: 'XPAY-BK', range: 'Balance:500 - 30K', min: 500, max: 30000 },
+    { id: 'GoPayPS-BKASH', range: 'Balance:500 - 50K', min: 500, max: 50000 },
+    { id: 'TTPay-BKASH', range: 'Balance:500 - 30K', min: 500, max: 30000 },
+    { id: 'SHPAY-BK', range: 'Balance:500 - 50K', min: 500, max: 50000 },
+    { id: 'StarPago-BK', range: 'Balance:200 - 50K', min: 200, max: 50000 },
+    { id: 'MCPay-PSBK', range: 'Balance:500 - 20K', min: 500, max: 20000 },
+    { id: 'OSPAY-BK', range: 'Balance:300 - 25K', min: 300, max: 25000 },
+    { id: 'RolezpayPS-BK', range: 'Balance:300 - 20K', min: 300, max: 20000 },
+    { id: 'OPPAY-BK', range: 'Balance:200 - 30K', min: 200, max: 30000 },
   ],
   usdt: [
-    { id: 'USDT-TRC20', range: 'Balance:10 - 50K' },
-    { id: 'USDT-BEP20', range: 'Balance:10 - 50K' },
+    { id: 'USDT-TRC20', range: 'Balance:10 - 50K', min: 10, max: 50000 },
+    { id: 'USDT-BEP20', range: 'Balance:10 - 50K', min: 10, max: 50000 },
   ],
 };
 
 const PRESETS = [
   { value: 100, label: '100' },
+  { value: 200, label: '200' },
+  { value: 300, label: '300' },
   { value: 500, label: '500' },
   { value: 700, label: '700' },
   { value: 1000, label: '1K' },
@@ -135,12 +144,24 @@ export const DepositView: React.FC<DepositViewProps> = ({
     });
   }, [deposits, filterMethod, filterStatus, filterDate]);
 
+  const selectedChannelObj = useMemo(
+    () => CHANNELS[method].find((c) => c.id === channel) ?? CHANNELS[method][0],
+    [method, channel]
+  );
+  const channelMin = selectedChannelObj.min;
+  const channelMax = selectedChannelObj.max;
+
+  const visiblePresets = useMemo(
+    () => PRESETS.filter((p) => p.value >= channelMin && p.value <= channelMax),
+    [channelMin, channelMax]
+  );
+
   const parsedAmount = Number(amountInput);
   const isValidAmount =
     amountInput.trim().length > 0 &&
     Number.isFinite(parsedAmount) &&
-    parsedAmount >= 100 &&
-    parsedAmount <= 50000;
+    parsedAmount >= channelMin &&
+    parsedAmount <= channelMax;
 
   const currentMethodLabel =
     method === 'nagad' ? 'Nagad' : method === 'bkash' ? 'bKash' : 'USDT';
@@ -162,10 +183,12 @@ export const DepositView: React.FC<DepositViewProps> = ({
 
   const handleSubmit = () => {
     if (!isValidAmount) {
+      const minText = channelMin.toLocaleString('en-US');
+      const maxText = channelMax.toLocaleString('en-US');
       onToast(
         isBn
-          ? 'অনুগ্রহ করে ৳100 - ৳50,000 এর মধ্যে পরিমাণ লিখুন'
-          : 'Please enter an amount between ৳100 - ৳50,000'
+          ? `অনুগ্রহ করে ৳${minText} - ৳${maxText} এর মধ্যে পরিমাণ লিখুন`
+          : `Please enter an amount between ৳${minText} - ৳${maxText}`
       );
       return;
     }
@@ -433,7 +456,7 @@ export const DepositView: React.FC<DepositViewProps> = ({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            {PRESETS.map((p) => {
+            {visiblePresets.map((p) => {
               const active = parsedAmount === p.value && amountInput !== '';
               return (
                 <button
@@ -467,9 +490,9 @@ export const DepositView: React.FC<DepositViewProps> = ({
             <input
               type="number"
               inputMode="numeric"
-              min={100}
-              max={50000}
-              placeholder="৳100.00 - ৳50,000.00"
+              min={channelMin}
+              max={channelMax}
+              placeholder={`৳${channelMin.toFixed(2)} - ৳${channelMax.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               className="flex-1 bg-transparent text-[14.5px] font-medium text-[#1E2637] placeholder:text-[#A8B0C2] placeholder:font-normal outline-none"
@@ -597,7 +620,7 @@ export const DepositView: React.FC<DepositViewProps> = ({
       <div className="shrink-0 bg-white border-t border-[#ECEEF5] px-4 py-3 flex items-center justify-between gap-3 z-30">
         <div className="min-w-0 leading-snug">
           <div className="text-[12.5px] text-[#333B4A] truncate">
-            {isBn ? 'পেমেন্ট মাধ্যম' : 'Payment method'} · {currentMethodLabel}
+            {isBn ? 'রিচার্জ মাধ্যম' : 'Recharge Method'} · {currentMethodLabel}
           </div>
           <div className="text-[13.5px] font-bold text-[#1E2637] truncate">
             {isBn ? 'চ্যানেল' : 'Channel'} · {channel}

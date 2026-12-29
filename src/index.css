@@ -143,11 +143,11 @@
 }
 
 .animate-sheet-up {
-  animation: sheetSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sheetSlideUp 0.11s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-sheet-down {
-  animation: sheetSlideDown 0.26s cubic-bezier(0.4, 0, 1, 1) both;
+  animation: sheetSlideDown 0.09s cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 @keyframes countdownTickPop {

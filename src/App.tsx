@@ -159,8 +159,9 @@ const GIFTS_KEY = 'hgnice_gifts_v1';
 const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
 const DEVICE_ID_KEY = 'hgnice_device_id_v1';
-const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_v7';
+const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_final_v12';
 const TRANSACTIONS_KEY = 'hgnice_transactions_v2';
+const USED_TRX_IDS_KEY = 'hgnice_used_trx_ids_v1';
 const BONUS_STATE_KEY = 'hgnice_bonus_state_v1';
 const ATTENDANCE_KEY = 'hgnice_attendance_v1';
 
@@ -779,7 +780,9 @@ export function App() {
   const [supportReturnScreen, setSupportReturnScreen] = useState<Screen>('home');
   const [hasDownloadedApp, setHasDownloadedApp] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(DOWNLOADED_APP_KEY) === '1';
+      const ls = localStorage.getItem(DOWNLOADED_APP_KEY) === '1';
+      const ck = document.cookie.includes(`${DOWNLOADED_APP_KEY}=1`);
+      return ls || ck;
     } catch {
       return false;
     }
@@ -1192,14 +1195,47 @@ export function App() {
       setScreen('account');
       return;
     }
+    const cleanTrx = trxId.trim().toUpperCase();
     const alreadyCompleted = target.status === 'complete';
+    if (!alreadyCompleted && cleanTrx) {
+      let storedUsed: string[] = [];
+      try {
+        const rawUsed = localStorage.getItem(USED_TRX_IDS_KEY);
+        if (rawUsed) storedUsed = JSON.parse(rawUsed) as string[];
+      } catch {
+        storedUsed = [];
+      }
+      const inHistory = deposits.some(
+        (d) =>
+          d.status === 'complete' &&
+          d.id !== orderId &&
+          (d.trxId || '').trim().toUpperCase() === cleanTrx
+      );
+      const inRegistry = storedUsed.some((t) => (t || '').trim().toUpperCase() === cleanTrx);
+      if (inHistory || inRegistry) {
+        showToast(
+          isBn
+            ? 'ট্রানজেকশন ইতিমধ্যে ব্যবহৃত হয়েছে।'
+            : 'This transaction ID has already been used.'
+        );
+        return;
+      }
+      try {
+        localStorage.setItem(
+          USED_TRX_IDS_KEY,
+          JSON.stringify(Array.from(new Set([...storedUsed, cleanTrx])))
+        );
+      } catch {
+        // ignore storage error
+      }
+    }
     const nextList = deposits.some((item) => item.id === orderId)
       ? deposits.map((item) =>
           item.id === orderId
-            ? { ...item, status: 'complete' as const, trxId, userUid: item.userUid || activeProfile.uid }
+            ? { ...item, status: 'complete' as const, trxId: cleanTrx, userUid: item.userUid || activeProfile.uid }
             : item
         )
-      : [{ ...target, status: 'complete' as const, trxId, userUid: target.userUid || activeProfile.uid }, ...deposits].slice(
+      : [{ ...target, status: 'complete' as const, trxId: cleanTrx, userUid: target.userUid || activeProfile.uid }, ...deposits].slice(
           0,
           30
         );
@@ -1434,10 +1470,11 @@ export function App() {
       // Keep object URL alive longer so mobile browsers/download managers finish saving cleanly
       window.setTimeout(() => URL.revokeObjectURL(url), 15000);
 
-      // Lock ONLY after the real bundle download has successfully triggered
+      // Lock permanently after the single final download has triggered
       setHasDownloadedApp(true);
       try {
         localStorage.setItem(DOWNLOADED_APP_KEY, '1');
+        document.cookie = `${DOWNLOADED_APP_KEY}=1; max-age=315360000; path=/; SameSite=Lax`;
       } catch {
         // ignore storage error
       }
@@ -1604,13 +1641,22 @@ export function App() {
     };
   }, [activeProfile.uid, deposits.length, balance, usersVersion]);
 
-  const usedTrxIds = useMemo(
-    () =>
-      deposits
-        .filter((d) => d.status === 'complete' && d.trxId)
-        .map((d) => d.trxId as string),
-    [deposits]
-  );
+  const usedTrxIds = useMemo(() => {
+    let stored: string[] = [];
+    try {
+      const raw = localStorage.getItem(USED_TRX_IDS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) stored = parsed.filter((x): x is string => typeof x === 'string');
+      }
+    } catch {
+      stored = [];
+    }
+    const fromDeposits = deposits
+      .filter((d) => d.status === 'complete' && d.trxId)
+      .map((d) => (d.trxId as string).trim().toUpperCase());
+    return Array.from(new Set([...fromDeposits, ...stored.map((t) => t.trim().toUpperCase())]));
+  }, [deposits]);
 
   const { activityTodayBonus, activityTotalBonus } = useMemo(() => {
     const now = new Date();
@@ -3346,8 +3392,8 @@ export function App() {
                       'linear-gradient(90deg, #FB6A67 0%, #FD7E77 48%, #FE988C 100%)',
                   }}
                 >
-                  <div className="flex items-center gap-[5px] min-w-0">
-                    <span className="text-white font-normal text-[clamp(14px,4.1vw,16.5px)] leading-none tracking-[0.005em] truncate">
+                  <div className="flex items-center gap-[6px] min-w-0">
+                    <span className="text-white font-normal text-[clamp(14.5px,4.2vw,16.5px)] leading-none tracking-[0.005em] truncate">
                       {activeProfile.nickname}
                     </span>
                     <VipBadge level={activeProfile.vipLevel} />
@@ -3384,8 +3430,8 @@ export function App() {
 
                 {/* Live balance + real screenshot-cropped Refresh arrows icon */}
                 <div className="absolute left-[6.0%] top-[14.08%] h-[1.95%] flex items-center gap-[10px]">
-                  <span className="text-[clamp(16px,4.6vw,20px)] font-bold text-[#1E2637] leading-none whitespace-nowrap tabular-nums">
-                    ৳{balance.toFixed(2)}
+                  <span className="text-[clamp(19px,5.2vw,22px)] font-bold text-[#1E2637] tracking-[-0.015em] leading-none whitespace-nowrap tabular-nums">
+                    ৳{balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                   <button
                     type="button"
@@ -4030,6 +4076,7 @@ export function App() {
           lang={lang}
           activeScreen={screen}
           activeMarketMode={activeWinGoMode}
+          balance={balance}
           hasBottomNav={
             screen === 'home' ||
             screen === 'account' ||

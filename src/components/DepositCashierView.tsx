@@ -96,6 +96,15 @@ export function validateTrxId(
   return { ok: true, cleaned: trimmed };
 }
 
+export function isTrxAlreadyUsed(
+  cleanedTrx: string,
+  usedTrxIds: string[] = []
+): boolean {
+  const upper = cleanedTrx.trim().toUpperCase();
+  if (!upper) return false;
+  return usedTrxIds.some((t) => t.trim().toUpperCase() === upper);
+}
+
 /**
  * Checks whether a syntactically valid TrxID passes simulated gateway verification.
  * Flags duplicate TrxIDs, obvious fake/dummy/sequential patterns as "not found".
@@ -105,7 +114,7 @@ export function verifyTrxOnGateway(
   usedTrxIds: string[] = []
 ): boolean {
   const upper = cleanedTrx.toUpperCase();
-  if (usedTrxIds.map((t) => t.toUpperCase()).includes(upper)) return false;
+  if (isTrxAlreadyUsed(upper, usedTrxIds)) return false;
   const uniqueChars = new Set(upper.split('')).size;
   if (uniqueChars < 4) return false;
   if (/(01234|12345|23456|34567|45678|56789|ABCDE|QWERT|ASDFG|ZXCVB|TEST|FAKE|DEMO|NULL|NONE)/.test(upper)) {
@@ -232,6 +241,14 @@ export const DepositCashierView: React.FC<DepositCashierViewProps> = ({
       setErrorMsg(isBn ? res.errorBn : res.errorEn);
       return;
     }
+    if (isTrxAlreadyUsed(res.cleaned, usedTrxIds)) {
+      const dupMsg = isBn
+        ? 'ট্রানজেকশন ইতিমধ্যে ব্যবহৃত হয়েছে।'
+        : 'This transaction ID has already been used.';
+      setErrorMsg(dupMsg);
+      onToast(dupMsg);
+      return;
+    }
     setErrorMsg('');
     setVerifyState('verifying');
     setVerifyMessage(
@@ -239,6 +256,18 @@ export const DepositCashierView: React.FC<DepositCashierViewProps> = ({
     );
 
     timerRef.current = window.setTimeout(() => {
+      if (isTrxAlreadyUsed(res.cleaned, usedTrxIds)) {
+        const dupMsg = isBn
+          ? 'ট্রানজেকশন ইতিমধ্যে ব্যবহৃত হয়েছে।'
+          : 'This transaction ID has already been used.';
+        setVerifyState('failed');
+        setVerifyMessage(dupMsg);
+        followTimerRef.current = window.setTimeout(() => {
+          setVerifyState('idle');
+          setErrorMsg(dupMsg);
+        }, 1500);
+        return;
+      }
       const matched = verifyTrxOnGateway(res.cleaned, usedTrxIds);
       if (matched) {
         setVerifyState('verified');
@@ -572,6 +601,10 @@ export const DepositCashierView: React.FC<DepositCashierViewProps> = ({
                 ? isBn
                   ? 'পেমেন্ট ভেরিফাইড'
                   : 'Payment Verified'
+                : verifyMessage.includes('ব্যবহৃত') || verifyMessage.includes('already been used')
+                ? isBn
+                  ? 'ট্রানজেকশন ইতিমধ্যে ব্যবহৃত'
+                  : 'Transaction Already Used'
                 : isBn
                 ? 'ট্রানজ্যাকশন পাওয়া যায়নি'
                 : 'Transaction Not Found'}
