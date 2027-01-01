@@ -98,7 +98,7 @@ export function SupportButton({
       className={`absolute ${pos ? '' : initialClassName} ${sizeClassName} rounded-full bg-white p-[6px] shadow-[0_3px_12px_rgba(30,41,59,0.10)] flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing z-40 outline-none focus-visible:ring-2 focus-visible:ring-[#F95959]`}
     >
       <img
-        src={`${import.meta.env.BASE_URL}assets/hgnice-support-icon.png`}
+        src={`${import.meta.env.BASE_URL}assets/neox/support/ico-7-online.png`}
         alt="Customer support"
         draggable={false}
         className="w-full h-full object-contain block pointer-events-none select-none rounded-full"

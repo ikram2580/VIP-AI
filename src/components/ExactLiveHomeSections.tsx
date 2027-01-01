@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 const BASE = import.meta.env.BASE_URL;
-const WINGO_THUMB = `${BASE}assets/exact-avatars/wingo-thumb.jpg`;
+const WINGO_THUMB = `${BASE}assets/wingo-ball-0.png`;
 
 const AVATARS = [
-  `${BASE}assets/exact-avatars/av-hrw.jpg`,
-  `${BASE}assets/exact-avatars/av-jih.jpg`,
-  `${BASE}assets/exact-avatars/av-dsm.jpg`,
-  `${BASE}assets/exact-avatars/av-mrj.jpg`,
-  `${BASE}assets/exact-avatars/av-girl.jpg`,
-  `${BASE}assets/exact-avatars/av-hat.jpg`,
-  `${BASE}assets/exact-avatars/av-no1.jpg`,
+  `${BASE}assets/neox/avatars/av-1.png`,
+  `${BASE}assets/neox/avatars/av-2.jpg`,
+  `${BASE}assets/neox/avatars/av-3.png`,
+  `${BASE}assets/neox/avatars/av-4.png`,
+  `${BASE}assets/neox/avatars/av-5.png`,
+  `${BASE}assets/neox/avatars/av-6.png`,
+  `${BASE}assets/neox/avatars/av-7.png`,
 ];
 
 const WINNING_IDS = [
@@ -330,7 +330,7 @@ export const ExactEarningsChart: React.FC<ExactEarningsChartProps> = ({
   const podiumNames = [
     {
       entry: top2,
-      frameSrc: `${BASE}assets/podium-frame-no2.png`,
+      frameColor: '#AAB5DC',
       frameLeft: '6.02%',
       frameTop: pctY(65),
       frameWidth: '23.15%',
@@ -351,7 +351,7 @@ export const ExactEarningsChart: React.FC<ExactEarningsChartProps> = ({
     },
     {
       entry: top1,
-      frameSrc: `${BASE}assets/podium-frame-no1.png`,
+      frameColor: '#F59E0B',
       frameLeft: '38.43%',
       frameTop: pctY(20),
       frameWidth: '23.15%',
@@ -372,7 +372,7 @@ export const ExactEarningsChart: React.FC<ExactEarningsChartProps> = ({
     },
     {
       entry: top3,
-      frameSrc: `${BASE}assets/podium-frame-no3.png`,
+      frameColor: '#F39E63',
       frameLeft: '71.30%',
       frameTop: pctY(65),
       frameWidth: '23.15%',
@@ -410,21 +410,9 @@ export const ExactEarningsChart: React.FC<ExactEarningsChartProps> = ({
               left: p.avatarLeft,
               top: p.avatarTop,
               width: p.avatarSize,
+              borderColor: p.frameColor,
             }}
-            className="absolute aspect-square rounded-full object-cover z-10 bg-white"
-          />
-          {/* Real screenshot crown + colored ring + NO1/NO2/NO3 ribbon overlay */}
-          <img
-            src={p.frameSrc}
-            alt=""
-            draggable={false}
-            style={{
-              left: p.frameLeft,
-              top: p.frameTop,
-              width: p.frameWidth,
-              height: p.frameHeight,
-            }}
-            className="absolute object-fill z-20 pointer-events-none select-none"
+            className="absolute aspect-square rounded-full object-cover z-10 bg-white border-[3px]"
           />
           {/* Exact masked name on podium */}
           <div

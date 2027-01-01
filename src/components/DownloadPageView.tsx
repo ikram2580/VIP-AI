@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronLeft, Loader2 } from 'lucide-react';
 import type { Lang } from './WinGoView';
 
-const DOWNLOAD_BANNER_IMG = `${import.meta.env.BASE_URL}assets/download/download-banner.jpg`;
+const NEOX_APP_ICON = `${import.meta.env.BASE_URL}assets/neox/neox-app-icon.png`;
 
 export type DownloadButtonKind = 'quick' | 'complete';
 
@@ -114,15 +114,28 @@ export const DownloadPageView: React.FC<DownloadPageViewProps> = ({
 
       {/* Main content area */}
       <div className="flex-1 w-full overflow-y-auto px-3 pt-3 pb-24 bg-[#F7F8FA] smooth-scroll">
-        {/* Blue games trophy banner */}
-        <div className="w-full rounded-[12px] overflow-hidden bg-[#2F5EF7] shadow-[0_2px_10px_rgba(47,94,247,0.12)]">
+        {/* NeoXclub app download hero card */}
+        <div
+          className="w-full rounded-[14px] px-5 py-6 flex items-center gap-4 shadow-[0_6px_20px_rgba(159,103,250,0.22)]"
+          style={{
+            background: 'linear-gradient(135deg, #2B1A4D 0%, #5B21B6 55%, #3B82F6 100%)',
+          }}
+        >
           <img
-            src={DOWNLOAD_BANNER_IMG}
-            alt="Download popular app games"
+            src={NEOX_APP_ICON}
+            alt="NeoXclub"
             draggable={false}
             decoding="sync"
-            className="block w-full h-auto object-cover pointer-events-none select-none"
+            className="w-[68px] h-[68px] rounded-[16px] object-cover shrink-0 shadow-[0_4px_14px_rgba(0,0,0,0.35)] pointer-events-none select-none"
           />
+          <div className="min-w-0 text-white">
+            <div className="text-[19px] font-bold leading-tight">NeoXclub</div>
+            <p className="mt-1 text-[12.5px] text-white/85 leading-snug">
+              {isBn
+                ? 'দ্রুত ও নিরাপদ অভিজ্ঞতার জন্য অফিসিয়াল অ্যাপ ডাউনলোড করুন'
+                : 'Download the official app for a fast, smooth experience'}
+            </p>
+          </div>
         </div>
 
         {/* Exact pill buttons stacked cleanly — design stays 100% identical even after one-time download */}

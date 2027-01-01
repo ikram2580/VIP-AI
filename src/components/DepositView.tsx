@@ -1,16 +1,23 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ChevronDown,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
-  FileText,
-  LayoutGrid,
+  Headset,
+  ReceiptText,
   RotateCw,
+  ThumbsUp,
   Wallet,
   X,
 } from 'lucide-react';
 import type { Lang } from './WinGoView';
+import {
+  PaymentGatewayView,
+  type GatewayTemplateId,
+} from './PaymentGatewayView';
+import { loadGlobalUsedTrxIds } from '../lib/trxGuard';
 
 export type PayMethodId = 'nagad' | 'bkash' | 'usdt';
 
@@ -20,6 +27,7 @@ export interface DepositRecord {
   method: PayMethodId;
   channel: string;
   amount: number;
+  bonus?: number;
   status: 'pending' | 'complete' | 'failed' | 'review';
   createdAt: string;
   trxId?: string;
@@ -29,146 +37,226 @@ export interface DepositRecord {
 interface DepositViewProps {
   lang: Lang;
   balance: number;
+  withdrawableBalance?: number;
   deposits: DepositRecord[];
-  onCreateDeposit: (method: PayMethodId, channel: string, amount: number) => void;
-  onOpenCashier: (record: DepositRecord) => void;
-  onOpenSubmitReceipt: (record: DepositRecord) => void;
+  todayDeposited?: number;
+  dailyLimit?: number;
+  onCreateDeposit: (
+    method: PayMethodId,
+    channel: string,
+    amount: number,
+    bonus?: number
+  ) => DepositRecord | null;
+  onCompleteDeposit?: (depositId: string, trxId: string) => boolean | void;
   onBack: () => void;
+  onSupport?: () => void;
+  onOpenWithdraw?: () => void;
   onToast: (msg: string) => void;
 }
 
 const BASE = import.meta.env.BASE_URL;
-const PAY_NAGAD_IMG = `${BASE}assets/pay-nagad-clean.png`;
-const PAY_BKASH_IMG = `${BASE}assets/pay-bkash-clean.png`;
-const PAY_USDT_IMG = `${BASE}assets/pay-usdt-clean.png`;
-const ICON_CHANNEL = `${BASE}assets/dep-icon-channel.png`;
-const ICON_AMOUNT = `${BASE}assets/dep-icon-amount.png`;
-const ICON_INSTRUCT = `${BASE}assets/dep-icon-instruct.png`;
-const ICON_HISTORY = `${BASE}assets/dep-icon-history.png`;
+const ICO_NAGAD = `${BASE}assets/neox/deposit/ico-nagad.png`;
+const ICO_BKASH = `${BASE}assets/neox/deposit/ico-bkash.png`;
+const ICO_TRC20 = `${BASE}assets/neox/deposit/ico-trc20.png`;
+const EMPTY_RECORDS = `${BASE}assets/neox/neox-empty-records.png`;
 
-const METHODS: Array<{
+const USDT_RATE = 124;
+const ROTATING_TEMPLATES: GatewayTemplateId[] = [
+  'tpservice',
+  'ospaya',
+  'payservice',
+];
+
+interface PresetOption {
+  value: number;
+  bonus: number;
+}
+
+interface MethodConfig {
   id: PayMethodId;
   label: string;
+  channel: string;
   icon: string;
-  iconClass: string;
-}> = [
-  { id: 'nagad', label: 'Nagad', icon: PAY_NAGAD_IMG, iconClass: 'w-[44px] h-[44px]' },
-  { id: 'bkash', label: 'bKash', icon: PAY_BKASH_IMG, iconClass: 'w-[40px] h-[40px]' },
-  { id: 'usdt', label: 'USDT BONUS', icon: PAY_USDT_IMG, iconClass: 'w-[58px] h-[42px]' },
+  min: number;
+  max: number;
+  isCrypto?: boolean;
+  bonusPercentLabel: string;
+  presets: PresetOption[];
+}
+
+const METHOD_CONFIGS: MethodConfig[] = [
+  {
+    id: 'nagad',
+    label: 'Nagad',
+    channel: 'Nagad',
+    icon: ICO_NAGAD,
+    min: 100,
+    max: 50000,
+    bonusPercentLabel: '+2%',
+    presets: [
+      { value: 100, bonus: 2 },
+      { value: 500, bonus: 50 },
+      { value: 1000, bonus: 100 },
+      { value: 2000, bonus: 100 },
+      { value: 5000, bonus: 500 },
+      { value: 10000, bonus: 1000 },
+      { value: 20000, bonus: 1000 },
+      { value: 50000, bonus: 5000 },
+    ],
+  },
+  {
+    id: 'bkash',
+    label: 'bKash',
+    channel: 'bKash',
+    icon: ICO_BKASH,
+    min: 100,
+    max: 50000,
+    bonusPercentLabel: '+2%',
+    presets: [
+      { value: 100, bonus: 2 },
+      { value: 500, bonus: 50 },
+      { value: 1000, bonus: 100 },
+      { value: 2000, bonus: 100 },
+      { value: 5000, bonus: 500 },
+      { value: 10000, bonus: 1000 },
+      { value: 20000, bonus: 1000 },
+      { value: 50000, bonus: 5000 },
+    ],
+  },
+  {
+    id: 'usdt',
+    label: 'TRC20',
+    channel: 'TRC20',
+    icon: ICO_TRC20,
+    min: 10,
+    max: 1000000,
+    isCrypto: true,
+    bonusPercentLabel: '+2%',
+    presets: [
+      { value: 10, bonus: 100 },
+      { value: 50, bonus: 500 },
+      { value: 100, bonus: 1000 },
+      { value: 200, bonus: 1000 },
+      { value: 500, bonus: 5000 },
+      { value: 1000, bonus: 5000 },
+      { value: 2000, bonus: 5000 },
+      { value: 3000, bonus: 5000 },
+      { value: 5000, bonus: 5000 },
+      { value: 10000, bonus: 5000 },
+      { value: 50000, bonus: 5000 },
+      { value: 100000, bonus: 5000 },
+    ],
+  },
 ];
 
-/** Channel configs matching real HGNICE screenshots (Nagad min 100, bKash 500 / 300 / 200 options) */
-const CHANNELS: Record<PayMethodId, Array<{ id: string; range: string; min: number; max: number }>> = {
-  nagad: [
-    { id: 'GOPAY-NA', range: 'Balance:100 - 50K', min: 100, max: 50000 },
-    { id: 'OSPAY-NA', range: 'Balance:300 - 10K', min: 300, max: 10000 },
-    { id: 'RolezpayPS-NA', range: 'Balance:300 - 10K', min: 300, max: 10000 },
-    { id: 'PopoPay-PSNA', range: 'Balance:100 - 25K', min: 100, max: 25000 },
-    { id: 'XPAY-NA', range: 'Balance:1000 - 30K', min: 1000, max: 30000 },
-    { id: 'OPPAY-NA', range: 'Balance:100 - 50K', min: 100, max: 50000 },
-    { id: 'TTKPay-NA', range: 'Balance:100 - 25K', min: 100, max: 25000 },
-    { id: 'MCPay-PSNA', range: 'Balance:100 - 20K', min: 100, max: 20000 },
-    { id: 'TTPay-NAGAD', range: 'Balance:200 - 30K', min: 200, max: 30000 },
-    { id: 'StarPago-NA', range: 'Balance:200 - 50K', min: 200, max: 50000 },
-    { id: 'SHPAY-NA', range: 'Balance:500 - 20K', min: 500, max: 20000 },
-    { id: 'GoPayPS-NAGAD', range: 'Balance:100 - 50K', min: 100, max: 50000 },
-  ],
-  bkash: [
-    { id: 'PopoPay-PSBK', range: 'Balance:500 - 25K', min: 500, max: 25000 },
-    { id: 'GOPAY-BK', range: 'Balance:500 - 50K', min: 500, max: 50000 },
-    { id: 'XPAY-BK', range: 'Balance:500 - 30K', min: 500, max: 30000 },
-    { id: 'GoPayPS-BKASH', range: 'Balance:500 - 50K', min: 500, max: 50000 },
-    { id: 'TTPay-BKASH', range: 'Balance:500 - 30K', min: 500, max: 30000 },
-    { id: 'SHPAY-BK', range: 'Balance:500 - 50K', min: 500, max: 50000 },
-    { id: 'StarPago-BK', range: 'Balance:200 - 50K', min: 200, max: 50000 },
-    { id: 'MCPay-PSBK', range: 'Balance:500 - 20K', min: 500, max: 20000 },
-    { id: 'OSPAY-BK', range: 'Balance:300 - 25K', min: 300, max: 25000 },
-    { id: 'RolezpayPS-BK', range: 'Balance:300 - 20K', min: 300, max: 20000 },
-    { id: 'OPPAY-BK', range: 'Balance:200 - 30K', min: 200, max: 30000 },
-  ],
-  usdt: [
-    { id: 'USDT-TRC20', range: 'Balance:10 - 50K', min: 10, max: 50000 },
-    { id: 'USDT-BEP20', range: 'Balance:10 - 50K', min: 10, max: 50000 },
-  ],
-};
+function computeBonus(cfg: MethodConfig, amount: number): number {
+  const exact = cfg.presets.find((p) => p.value === amount);
+  if (exact) return exact.bonus;
+  if (cfg.isCrypto) return Math.min(5000, Math.round(amount * 10));
+  return Math.max(0, Math.round(amount * 0.02));
+}
 
-const PRESETS = [
-  { value: 100, label: '100' },
-  { value: 200, label: '200' },
-  { value: 300, label: '300' },
-  { value: 500, label: '500' },
-  { value: 700, label: '700' },
-  { value: 1000, label: '1K' },
-  { value: 2000, label: '2K' },
-  { value: 3000, label: '3K' },
-  { value: 5000, label: '5K' },
-  { value: 10000, label: '10K' },
-  { value: 15000, label: '15K' },
-  { value: 20000, label: '20K' },
-  { value: 25000, label: '25K' },
-  { value: 50000, label: '50K' },
-];
+function fmtComma(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}
+
+function getDateRangeStrings(days: 1 | 7 | 30): { from: string; to: string; cutoffMs: number } {
+  const now = new Date();
+  const from = new Date(now.getTime() - days * 86400000);
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { from: fmt(from), to: fmt(now), cutoffMs: from.getTime() };
+}
+
+function shortOrderId(id: string): string {
+  if (id.length <= 14) return id;
+  return `${id.slice(0, 6)}...${id.slice(-6)}`;
+}
 
 export const DepositView: React.FC<DepositViewProps> = ({
   lang,
   balance,
+  withdrawableBalance,
   deposits,
+  todayDeposited = 0,
+  dailyLimit = 100000,
   onCreateDeposit,
-  onOpenCashier,
-  onOpenSubmitReceipt,
+  onCompleteDeposit,
   onBack,
+  onSupport,
+  onOpenWithdraw,
   onToast,
 }) => {
   const isBn = lang === 'bn';
-  const historyRef = useRef<HTMLDivElement>(null);
+  const rotateIdxRef = useRef<number>(
+    (() => {
+      try {
+        return Number(localStorage.getItem('neox_pay_tpl_idx') || '0') || 0;
+      } catch {
+        return 0;
+      }
+    })()
+  );
 
   const [method, setMethod] = useState<PayMethodId>('nagad');
-  const [channel, setChannel] = useState(CHANNELS.nagad[0].id);
-  const [amountInput, setAmountInput] = useState('');
+  const [amountInput, setAmountInput] = useState('100');
   const [refreshing, setRefreshing] = useState(false);
   const [showHistoryPage, setShowHistoryPage] = useState(false);
+  const [histRange, setHistRange] = useState<1 | 7 | 30>(1);
+  const [activeGateway, setActiveGateway] = useState<{
+    deposit: DepositRecord;
+    template: GatewayTemplateId;
+  } | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<DepositRecord | null>(null);
 
-  // Deposit history page filters matching 00f0f18d.jpg & c3f69996.jpg
-  const [filterMethod, setFilterMethod] = useState<'all' | PayMethodId>('all');
-  const [filterStatus, setFilterStatus] = useState<'all' | DepositRecord['status']>('all');
-  const [filterDate, setFilterDate] = useState<string>('');
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const activeCfg = useMemo(
+    () => METHOD_CONFIGS.find((m) => m.id === method) ?? METHOD_CONFIGS[0],
+    [method]
+  );
+
+  const dateRange = useMemo(() => getDateRangeStrings(histRange), [histRange]);
 
   const filteredDeposits = useMemo(() => {
     return deposits.filter((rec) => {
-      if (filterMethod !== 'all' && rec.method !== filterMethod) return false;
-      if (filterStatus !== 'all' && rec.status !== filterStatus) return false;
-      if (filterDate && !rec.createdAt.startsWith(filterDate)) return false;
-      return true;
+      const ts = Date.parse(rec.createdAt.replace(' ', 'T'));
+      if (!Number.isFinite(ts)) return true;
+      return ts >= dateRange.cutoffMs - 86400000;
     });
-  }, [deposits, filterMethod, filterStatus, filterDate]);
+  }, [deposits, dateRange.cutoffMs]);
 
-  const selectedChannelObj = useMemo(
-    () => CHANNELS[method].find((c) => c.id === channel) ?? CHANNELS[method][0],
-    [method, channel]
+  const totalRangeAmount = useMemo(
+    () => filteredDeposits.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
+    [filteredDeposits]
   );
-  const channelMin = selectedChannelObj.min;
-  const channelMax = selectedChannelObj.max;
 
-  const visiblePresets = useMemo(
-    () => PRESETS.filter((p) => p.value >= channelMin && p.value <= channelMax),
-    [channelMin, channelMax]
+  const usedTrxIds = useMemo(
+    () => loadGlobalUsedTrxIds(deposits),
+    [deposits]
   );
 
   const parsedAmount = Number(amountInput);
+  const hasInput = amountInput.trim().length > 0 && Number.isFinite(parsedAmount);
+  const isBelowMin = hasInput && parsedAmount > 0 && parsedAmount < activeCfg.min;
+  const isAboveMax = hasInput && parsedAmount > activeCfg.max;
   const isValidAmount =
-    amountInput.trim().length > 0 &&
-    Number.isFinite(parsedAmount) &&
-    parsedAmount >= channelMin &&
-    parsedAmount <= channelMax;
+    hasInput && parsedAmount >= activeCfg.min && parsedAmount <= activeCfg.max;
 
-  const currentMethodLabel =
-    method === 'nagad' ? 'Nagad' : method === 'bkash' ? 'bKash' : 'USDT';
+  const creditBdt = activeCfg.isCrypto ? parsedAmount * USDT_RATE : parsedAmount;
+  const bonusBdt = isValidAmount ? computeBonus(activeCfg, parsedAmount) : 0;
+  const remainingToday = Math.max(0, dailyLimit - todayDeposited);
 
-  const handleSelectMethod = (next: PayMethodId) => {
-    setMethod(next);
-    setChannel(CHANNELS[next][0].id);
+  const effectiveWithdrawable =
+    typeof withdrawableBalance === 'number' ? withdrawableBalance : balance;
+
+  const nextGatewayTemplate = (): GatewayTemplateId => {
+    const idx = rotateIdxRef.current % ROTATING_TEMPLATES.length;
+    rotateIdxRef.current = (idx + 1) % ROTATING_TEMPLATES.length;
+    try {
+      localStorage.setItem('neox_pay_tpl_idx', String(rotateIdxRef.current));
+    } catch {
+      // ignore storage error
+    }
+    return ROTATING_TEMPLATES[idx];
   };
 
   const handleRefresh = () => {
@@ -183,640 +271,621 @@ export const DepositView: React.FC<DepositViewProps> = ({
 
   const handleSubmit = () => {
     if (!isValidAmount) {
-      const minText = channelMin.toLocaleString('en-US');
-      const maxText = channelMax.toLocaleString('en-US');
       onToast(
-        isBn
-          ? `অনুগ্রহ করে ৳${minText} - ৳${maxText} এর মধ্যে পরিমাণ লিখুন`
-          : `Please enter an amount between ৳${minText} - ৳${maxText}`
+        activeCfg.isCrypto
+          ? isBn
+            ? `সর্বনিম্ন ${activeCfg.min} থেকে সর্বোচ্চ ${activeCfg.max} লিখুন`
+            : `Enter an amount between ${activeCfg.min} and ${activeCfg.max}`
+          : isBn
+          ? `৳${fmtComma(activeCfg.min)}-এর কম বা ৳${fmtComma(activeCfg.max)}-এর বেশি হতে পারে না`
+          : `Amount must be between ৳${fmtComma(activeCfg.min)} and ৳${fmtComma(activeCfg.max)}`
       );
       return;
     }
-    onCreateDeposit(method, channel, parsedAmount);
-    setAmountInput('');
+    if (remainingToday <= 0) {
+      onToast(
+        isBn
+          ? `আজকের সর্বোচ্চ ডিপোজিট লিমিট (৳${fmtComma(dailyLimit)}) শেষ হয়ে গেছে।`
+          : `Daily deposit limit (৳${fmtComma(dailyLimit)}) reached.`
+      );
+      return;
+    }
+    if (creditBdt > remainingToday) {
+      onToast(
+        isBn
+          ? `একদিনে সর্বোচ্চ ৳${fmtComma(dailyLimit)} ডিপোজিট করতে পারবেন। আজকে বাকি আছে: ৳${fmtComma(remainingToday)}`
+          : `Daily deposit limit is ৳${fmtComma(dailyLimit)}. Remaining today: ৳${fmtComma(remainingToday)}`
+      );
+      return;
+    }
+
+    const created = onCreateDeposit(method, activeCfg.channel, creditBdt, bonusBdt);
+    if (created) {
+      const tpl = nextGatewayTemplate();
+      setActiveGateway({ deposit: created, template: tpl });
+    }
   };
-
-  const openHistoryPage = () => {
-    setShowHistoryPage(true);
-  };
-
-  const renderRecordCard = (rec: DepositRecord) => (
-    <div
-      key={rec.id}
-      role="button"
-      tabIndex={0}
-      onClick={() => setSelectedRecord(rec)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          setSelectedRecord(rec);
-        }
-      }}
-      className="bg-white rounded-[10px] px-3.5 py-3 shadow-[0_1px_6px_rgba(30,38,55,0.03)] space-y-2 text-[12.5px] cursor-pointer active:bg-[#FAFBFD] transition-colors"
-    >
-      <div className="flex items-center justify-between pb-2.5 border-b border-[#F2F3F7]">
-        <span className="h-[26px] px-4 rounded-[6px] bg-[#14B866] text-white font-medium text-[12.5px] inline-flex items-center justify-center">
-          {isBn ? 'ডিপোজিট' : 'Deposit'}
-        </span>
-        <span
-          className={`inline-flex items-center gap-0.5 font-medium text-[13px] ${
-            rec.status === 'complete'
-              ? 'text-[#14B866]'
-              : rec.status === 'pending'
-              ? 'text-[#5BA2F5]'
-              : rec.status === 'review'
-              ? 'text-[#F59E0B]'
-              : 'text-[#F95959]'
-          }`}
-        >
-          <span>
-            {rec.status === 'complete'
-              ? isBn
-                ? 'সম্পন্ন'
-                : 'Complete'
-              : rec.status === 'pending'
-              ? isBn
-                ? 'পেমেন্ট বাকি'
-                : 'To Be Paid'
-              : rec.status === 'review'
-              ? isBn
-                ? 'রিভিউতে'
-                : 'Under Review'
-              : isBn
-              ? 'ব্যর্থ'
-              : 'Failed'}
-          </span>
-          {rec.status !== 'pending' && rec.status !== 'complete' && (
-            <ChevronRight size={15} className="text-[#9BA3B4]" />
-          )}
-        </span>
-      </div>
-
-      <div className="flex justify-between items-center">
-        <span className="text-[#7A8499]">
-          {isBn ? 'অর্ডারের পরিমাণ' : 'Order amount'}
-        </span>
-        <span className="font-medium text-[#F5A84E] text-[14px] tabular-nums">
-          ৳{rec.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-        </span>
-      </div>
-      <div className="flex justify-between items-center">
-        <span className="text-[#7A8499]">{isBn ? 'ধরন' : 'Type'}</span>
-        <span className="text-[#6D778B]">{rec.channel}</span>
-      </div>
-      <div className="flex justify-between items-center">
-        <span className="text-[#7A8499]">{isBn ? 'সময়' : 'Time'}</span>
-        <span className="text-[#6D778B] tabular-nums">{rec.createdAt}</span>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[#7A8499]">
-          {isBn ? 'অর্ডার নাম্বার' : 'Order number'}
-        </span>
-        <button
-          type="button"
-          onClick={async (e) => {
-            e.stopPropagation();
-            try {
-              await navigator.clipboard.writeText(rec.orderNumber);
-            } catch {
-              // ignore clipboard error
-            }
-            onToast(isBn ? 'অর্ডার নাম্বার কপি হয়েছে' : 'Order number copied');
-          }}
-          className="flex items-center gap-1 text-[#6D778B] cursor-pointer active:opacity-70"
-        >
-          <span className="truncate max-w-[190px] tabular-nums">
-            {rec.orderNumber}
-          </span>
-          <Copy size={13} className="text-[#A4ACBC] shrink-0" />
-        </button>
-      </div>
-
-      {(rec.status === 'pending' || rec.status === 'failed') && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenSubmitReceipt(rec);
-          }}
-          className="mt-1.5 w-full h-[38px] rounded-full bg-gradient-to-r from-[#FF6560] to-[#F95959] text-white font-medium text-[14px] cursor-pointer active:opacity-90"
-        >
-          {isBn ? 'রসিদ জমা দিন' : 'Submit Receipt'}
-        </button>
-      )}
-    </div>
-  );
 
   return (
-    <div className="relative w-full h-full flex flex-col bg-[#F7F8FF] select-none">
-      {/* Pure solid white header matching exact-deposit-header.jpg */}
-      <header className="relative shrink-0 h-[50px] bg-white px-3 flex items-center justify-between z-20">
+    <div className="relative w-full h-full flex flex-col bg-[#131313] text-white select-none">
+      {/* EXACT NEOXCLUB DARK HEADER (#1F1F1F) */}
+      <header className="relative shrink-0 h-[50px] bg-[#1F1F1F] px-3 flex items-center justify-between z-20">
         <button
           type="button"
           aria-label="Back"
           onClick={onBack}
-          className="w-9 h-9 -ml-1 flex items-center justify-center rounded-full text-[#1E2637] active:bg-[#F3F4F9] cursor-pointer z-10"
+          className="w-9 h-9 -ml-1 flex items-center justify-center rounded-full text-white active:bg-white/10 cursor-pointer z-10"
         >
-          <ChevronLeft size={24} strokeWidth={2} />
+          <ChevronLeft size={24} strokeWidth={2.2} />
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-medium text-[#1E2637] tracking-tight whitespace-nowrap">
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[17.5px] font-semibold text-white whitespace-nowrap">
           {isBn ? 'ডিপোজিট' : 'Deposit'}
         </h1>
-        <button
-          type="button"
-          onClick={openHistoryPage}
-          className="text-[13px] font-normal text-[#1E2637] active:text-[#F95959] cursor-pointer whitespace-nowrap z-10"
-        >
-          {isBn ? 'ডিপোজিট হিস্ট্রি' : 'Deposit history'}
-        </button>
+        <div className="flex items-center gap-3 z-10">
+          <button
+            type="button"
+            aria-label="Support"
+            onClick={() => onSupport?.()}
+            className="w-7 h-7 flex items-center justify-center text-[#8C64D4] active:opacity-70 cursor-pointer"
+          >
+            <Headset size={20} strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            aria-label="Deposit history"
+            onClick={() => setShowHistoryPage(true)}
+            className="w-7 h-7 flex items-center justify-center text-[#8C64D4] active:opacity-70 cursor-pointer"
+          >
+            <ReceiptText size={20} strokeWidth={2} />
+          </button>
+        </div>
       </header>
 
-      {/* Scrollable body matching exact-deposit-scroll.jpg */}
-      <div className="flex-1 overflow-y-auto px-3 py-2.5 space-y-3 pb-24">
-        {/* Real Screenshot-Cropped Coral Balance Card (ce5b0f41.jpg) */}
-        <div className="relative w-full aspect-[992/366] rounded-[12px] overflow-hidden text-white shadow-[0_4px_14px_rgba(249,89,89,0.18)]">
-          <img
-            src={`${BASE}assets/real-balance-card-deposit-bg.jpg`}
-            alt=""
-            draggable={false}
-            className="block w-full h-full object-fill pointer-events-none select-none"
-          />
-
-          <div className="absolute left-[9.5%] top-[9.8%] z-10 text-[clamp(13px,3.6vw,15px)] font-normal text-white/95 leading-none">
-            {isBn ? 'ব্যালেন্স' : 'Balance'}
+      {/* Scrollable Deposit Body */}
+      <div className="flex-1 overflow-y-auto px-3 pt-3 pb-24 space-y-3.5">
+        {/* Top Two Balance Cards */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div
+            className="relative rounded-[10px] px-3 py-3 overflow-hidden"
+            style={{
+              background:
+                'linear-gradient(180deg, #323232 0%, #242426 55%, #1E1E20 100%)',
+            }}
+          >
+            <Wallet
+              size={44}
+              strokeWidth={1.6}
+              className="absolute -left-2 -bottom-2 text-white/[0.11] pointer-events-none"
+            />
+            <div className="relative z-10 flex items-center justify-center gap-1.5 text-[13px] font-medium text-white">
+              <span>{isBn ? 'নগদ ব্যালেন্স' : 'Cash Balance'}</span>
+              <button
+                type="button"
+                aria-label="Refresh balance"
+                onClick={handleRefresh}
+                className="inline-flex items-center justify-center text-white active:opacity-70 cursor-pointer"
+              >
+                <RotateCw
+                  size={15}
+                  strokeWidth={2.2}
+                  className={refreshing ? 'animate-spin' : ''}
+                />
+              </button>
+            </div>
+            <div className="relative z-10 mt-2 text-center text-[18px] font-bold text-[#EAC017] tabular-nums leading-none">
+              ৳{Math.round(balance).toLocaleString('en-US')}
+            </div>
           </div>
 
-          <div className="absolute left-[4.2%] top-[33%] z-10 flex items-center gap-2.5">
-            <span className="text-[clamp(22px,6.2vw,27px)] font-bold tracking-tight leading-none tabular-nums">
-              ৳{balance.toFixed(2)}
-            </span>
-            <button
-              type="button"
-              aria-label="Refresh balance"
-              onClick={handleRefresh}
-              className="w-7 h-7 rounded-full flex items-center justify-center text-white/95 active:bg-white/15 cursor-pointer"
-            >
-              <RotateCw
-                size={18}
-                strokeWidth={2}
-                className={refreshing ? 'animate-spin' : ''}
-              />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onOpenWithdraw?.()}
+            className="relative rounded-[10px] px-3 py-3 overflow-hidden text-left cursor-pointer active:opacity-90"
+            style={{
+              background:
+                'linear-gradient(180deg, #323232 0%, #242426 55%, #1E1E20 100%)',
+            }}
+          >
+            <Wallet
+              size={44}
+              strokeWidth={1.6}
+              className="absolute -left-2 -bottom-2 text-white/[0.11] pointer-events-none"
+            />
+            <ChevronRight
+              size={18}
+              strokeWidth={2.2}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/90"
+            />
+            <div className="relative z-10 text-center text-[13px] font-medium text-white pr-2">
+              {isBn ? 'উত্তোলনযোগ্য' : 'Withdrawable'}
+            </div>
+            <div className="relative z-10 mt-2 text-center text-[18px] font-bold text-[#EAC017] tabular-nums leading-none pr-2">
+              ৳{Math.round(effectiveWithdrawable).toLocaleString('en-US')}
+            </div>
+          </button>
         </div>
 
-        {/* Real Screenshot-Cropped Payment Method Logos (Nagad, bKash, USDT BONUS) */}
-        <div className="grid grid-cols-3 gap-2.5 pr-[12%]">
-          {METHODS.map((m) => {
-            const active = method === m.id;
+        {/* Amount Range Label */}
+        <div className="text-[13px] text-[#E5E5EC] font-normal tracking-tight">
+          {activeCfg.isCrypto
+            ? isBn
+              ? `জমার পরিমাণ: সর্বনিম্ন: ${activeCfg.min} সর্বোচ্চ: ${activeCfg.max}`
+              : `Deposit Amount: Min: ${activeCfg.min} Max: ${activeCfg.max}`
+            : isBn
+            ? `জমার পরিমাণ: সর্বনিম্ন: ৳${activeCfg.min} সর্বোচ্চ: ৳${fmtComma(activeCfg.max)}`
+            : `Deposit Amount: Min: ৳${activeCfg.min} Max: ৳${fmtComma(activeCfg.max)}`}
+        </div>
+
+        {/* Dark Bordered Amount Input with Gold Number */}
+        <div className="h-[46px] rounded-[6px] bg-[#18181A] border border-[#3A3A40] px-3.5 flex items-center gap-3">
+          {!activeCfg.isCrypto && (
+            <>
+              <span className="text-[18px] font-medium text-[#E5E5EC] leading-none">
+                ৳
+              </span>
+              <span className="w-px h-[18px] bg-[#4A4A52]" />
+            </>
+          )}
+          <input
+            type="number"
+            inputMode="numeric"
+            min={activeCfg.min}
+            max={activeCfg.max}
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            placeholder={String(activeCfg.min)}
+            className="flex-1 bg-transparent text-[16px] font-semibold text-[#EAC017] placeholder:text-[#5E5E66] outline-none tabular-nums"
+          />
+          {amountInput && (
+            <button
+              type="button"
+              aria-label="Clear amount"
+              onClick={() => setAmountInput('')}
+              className="w-[22px] h-[22px] rounded-full border border-[#8E8E98] text-[#8E8E98] flex items-center justify-center cursor-pointer active:opacity-70"
+            >
+              <X size={13} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+
+        {/* Dynamic Validation / Bonus Line */}
+        <div className="min-h-[20px] -mt-1 text-[13px] font-medium">
+          {isBelowMin ? (
+            <span className="text-[#F04A4B]">
+              {activeCfg.isCrypto ? (
+                <>
+                  <span className="text-[#EAC017]">{activeCfg.min}</span>
+                  {isBn ? '-এর কম হতে পারে না' : ' minimum required'}
+                </>
+              ) : (
+                <>
+                  <span className="text-[#EAC017]">৳{activeCfg.min}</span>
+                  {isBn ? '-এর কম হতে পারে না' : ' minimum required'}
+                </>
+              )}
+            </span>
+          ) : isAboveMax ? (
+            <span className="text-[#F04A4B]">
+              {isBn
+                ? `সর্বোচ্চ ${activeCfg.isCrypto ? activeCfg.max : `৳${fmtComma(activeCfg.max)}`} হতে পারে`
+                : `Maximum allowed is ${activeCfg.isCrypto ? activeCfg.max : `৳${fmtComma(activeCfg.max)}`}`}
+            </span>
+          ) : isValidAmount ? (
+            <span className="text-[#F7F7F7]">
+              {isBn ? 'পান ' : 'Get '}
+              <span className="text-[#DDBB34] tabular-nums">
+                ৳{fmtComma(creditBdt)}
+              </span>
+              {isBn ? ' + বোনাস ' : ' + Bonus '}
+              <span className="text-[#DDBB34] tabular-nums">
+                ৳{fmtComma(bonusBdt)}
+              </span>
+            </span>
+          ) : null}
+        </div>
+
+        {/* 4-Column Preset Amount Grid */}
+        <div className="grid grid-cols-4 gap-2 pt-0.5">
+          {activeCfg.presets.map((p) => {
+            const active = hasInput && parsedAmount === p.value;
             return (
               <button
-                key={m.id}
+                key={p.value}
                 type="button"
-                onClick={() => handleSelectMethod(m.id)}
-                className={`relative h-[92px] rounded-[10px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-all overflow-hidden ${
+                onClick={() => setAmountInput(String(p.value))}
+                className={`relative h-[42px] rounded-[7px] flex items-center justify-center text-[13.5px] font-semibold tabular-nums cursor-pointer overflow-hidden transition-colors ${
                   active
-                    ? 'bg-gradient-to-b from-[#FF847A] to-[#F95959] text-white shadow-[0_6px_14px_rgba(249,89,89,0.22)]'
-                    : 'bg-white text-[#6C7589] shadow-[0_2px_8px_rgba(30,38,55,0.03)]'
+                    ? 'bg-[#8C64D4] text-white'
+                    : 'bg-[#1F1F1F] text-[#7E7E86] active:bg-[#2A2A2E]'
                 }`}
               >
-                <div className="w-full h-[46px] flex items-center justify-center overflow-hidden">
-                  <img
-                    src={m.icon}
-                    alt={m.label}
-                    draggable={false}
-                    decoding="async"
-                    className={`${m.iconClass} max-w-full max-h-full object-contain pointer-events-none select-none`}
-                  />
-                </div>
-                <span className="text-[11.5px] font-medium leading-none whitespace-nowrap">
-                  {m.label}
+                <span
+                  className={`absolute right-0 top-0 px-1.5 py-[1px] rounded-bl-[6px] text-[10px] font-semibold leading-tight tabular-nums ${
+                    active
+                      ? 'bg-[#E7BF24] text-white'
+                      : 'bg-[#8C64D4] text-white'
+                  }`}
+                >
+                  +{p.bonus}
+                </span>
+                <span className="pt-1.5">
+                  {activeCfg.isCrypto ? p.value : `৳${fmtComma(p.value)}`}
                 </span>
               </button>
             );
           })}
         </div>
 
-        {/* Select Channel Grid (exact 12 Nagad channels + real red icon) */}
-        <div className="bg-white rounded-[12px] px-3.5 py-3.5 shadow-[0_2px_8px_rgba(30,38,55,0.03)]">
-          <div className="flex items-center gap-2 mb-3">
-            <img
-              src={ICON_CHANNEL}
-              alt=""
-              draggable={false}
-              className="w-[22px] h-[22px] object-contain pointer-events-none select-none"
-            />
-            <h2 className="text-[15.5px] font-semibold text-[#1E2637]">
-              {isBn ? 'চ্যানেল নির্বাচন করুন' : 'Select channel'}
-            </h2>
+        {/* Payment Method Section */}
+        <div className="pt-1.5 space-y-2.5">
+          <div className="text-[13.5px] font-medium text-white">
+            {isBn ? 'পেমেন্টের পদ্ধতি ' : 'Payment Method '}
+            <span className="text-[#F04A4B]">*</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            {CHANNELS[method].map((ch) => {
-              const active = channel === ch.id;
+          <div className="grid grid-cols-3 gap-2.5">
+            {METHOD_CONFIGS.map((m) => {
+              const active = method === m.id;
               return (
                 <button
-                  key={ch.id}
+                  key={m.id}
                   type="button"
-                  onClick={() => setChannel(ch.id)}
-                  className={`rounded-[8px] px-3.5 py-2.5 text-left cursor-pointer transition-colors ${
+                  onClick={() => {
+                    setMethod(m.id);
+                    const nextVal = Number(amountInput);
+                    if (!Number.isFinite(nextVal) || nextVal < m.min || nextVal > m.max) {
+                      setAmountInput(String(m.presets[0].value));
+                    } else if (m.isCrypto !== activeCfg.isCrypto) {
+                      setAmountInput(String(m.presets[0].value));
+                    }
+                  }}
+                  className={`relative h-[54px] rounded-[8px] flex items-center justify-between px-2 cursor-pointer transition-all ${
                     active
-                      ? 'bg-gradient-to-r from-[#FF6E67] to-[#FF9288] text-white'
-                      : 'bg-[#F5F6FA] text-[#5E677A] active:bg-[#EBEDF5]'
+                      ? 'border-[1.5px] border-[#EAB308] shadow-[0_4px_14px_rgba(172,75,221,0.35)]'
+                      : 'bg-[#1F1F1F] border border-transparent active:bg-[#28282D]'
                   }`}
-                >
-                  <div className="text-[13px] font-medium truncate">
-                    {ch.id}
-                  </div>
-                  <div
-                    className={`text-[11.5px] mt-0.5 ${
-                      active ? 'text-white/95' : 'text-[#6D778B]'
-                    }`}
-                  >
-                    {ch.range}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Deposit Amount Card (real red wallet icon) */}
-        <div className="bg-white rounded-[12px] px-3.5 py-3.5 shadow-[0_2px_8px_rgba(30,38,55,0.03)]">
-          <div className="flex items-center gap-2 mb-3">
-            <img
-              src={ICON_AMOUNT}
-              alt=""
-              draggable={false}
-              className="w-[22px] h-[22px] object-contain pointer-events-none select-none"
-            />
-            <h2 className="text-[15.5px] font-semibold text-[#1E2637]">
-              {isBn ? 'ডিপোজিট পরিমাণ' : 'Deposit amount'}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            {visiblePresets.map((p) => {
-              const active = parsedAmount === p.value && amountInput !== '';
-              return (
-                <button
-                  key={p.value}
-                  type="button"
-                  onClick={() => setAmountInput(String(p.value))}
-                  className={`h-[38px] rounded-[7px] border flex items-center justify-center gap-2 text-[14px] font-medium cursor-pointer transition-colors ${
+                  style={
                     active
-                      ? 'bg-gradient-to-r from-[#F95959] to-[#FF8A7A] border-[#F95959] text-white'
-                      : 'bg-white border-[#EAECEF] text-[#F95959] active:bg-[#FFF5F5]'
-                  }`}
+                      ? {
+                          background:
+                            'linear-gradient(180deg, #F093FB 0%, #D65FF0 42%, #AC4BDD 72%, #5B66ED 100%)',
+                        }
+                      : undefined
+                  }
                 >
+                  {active && (
+                    <span className="absolute -left-[6px] -top-[6px] w-[19px] h-[19px] rounded-full bg-[#E44446] border-[1.5px] border-white flex items-center justify-center shadow">
+                      <ThumbsUp
+                        size={9.5}
+                        strokeWidth={2.4}
+                        className="text-white fill-white"
+                      />
+                    </span>
+                  )}
+
                   <span
-                    className={`text-[13px] ${
-                      active ? 'text-white/90' : 'text-[#9BA3B4]'
+                    className={`absolute right-0 top-0 px-1.5 py-[1px] rounded-tr-[6px] rounded-bl-[6px] text-[10px] font-bold leading-tight ${
+                      active
+                        ? 'bg-[#E7AB39] text-white'
+                        : 'bg-[#8C64D4] text-white'
                     }`}
                   >
-                    ৳
+                    {m.bonusPercentLabel}
                   </span>
-                  <span>{p.label}</span>
+
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0 bottom-0 w-[20px] h-[18px] bg-[#E7AB39] rounded-br-[6px] flex items-end justify-end pr-[2px] pb-[1px]"
+                      style={{
+                        clipPath: 'polygon(100% 0, 100% 100%, 0 100%)',
+                      }}
+                    >
+                      <Check size={9} strokeWidth={3.5} className="text-white" />
+                    </span>
+                  )}
+
+                  <img
+                    src={m.icon}
+                    alt={m.label}
+                    draggable={false}
+                    className="w-[34px] h-[34px] object-contain shrink-0 pointer-events-none select-none"
+                  />
+                  <span
+                    className={`text-[12.5px] font-semibold pr-1 truncate ${
+                      active ? 'text-white' : 'text-[#8E8E93]'
+                    }`}
+                  >
+                    {m.label}
+                  </span>
                 </button>
               );
             })}
           </div>
-
-          {/* Crisp numeric input matching exact-deposit-scroll.jpg */}
-          <div className="mt-3 h-[46px] rounded-[10px] bg-[#F5F6FA] px-3.5 flex items-center gap-3">
-            <span className="text-[20px] font-bold text-[#F95959] pr-3 border-r border-[#DFE2EC] leading-none">
-              ৳
-            </span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={channelMin}
-              max={channelMax}
-              placeholder={`৳${channelMin.toFixed(2)} - ৳${channelMax.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              className="flex-1 bg-transparent text-[14.5px] font-medium text-[#1E2637] placeholder:text-[#A8B0C2] placeholder:font-normal outline-none"
-            />
-            <button
-              type="button"
-              aria-label="Clear amount"
-              onClick={() => setAmountInput('')}
-              className={`w-[22px] h-[22px] rounded-full border border-[#8C95A6] text-[#8C95A6] flex items-center justify-center cursor-pointer transition-opacity ${
-                amountInput ? 'opacity-100' : 'opacity-65'
-              }`}
-            >
-              <X size={13} strokeWidth={2.2} />
-            </button>
-          </div>
         </div>
 
-        {/* Recharge Instructions Card (exact 4 coral diamond bullets + real red book icon) */}
-        <div className="bg-white rounded-[12px] px-3.5 py-3.5 shadow-[0_2px_8px_rgba(30,38,55,0.03)]">
-          <div className="flex items-center gap-2 mb-3">
-            <img
-              src={ICON_INSTRUCT}
-              alt=""
-              draggable={false}
-              className="w-[21px] h-[21px] object-contain pointer-events-none select-none"
-            />
-            <h2 className="text-[15.5px] font-semibold text-[#1E2637]">
-              {isBn ? 'রিচার্জ নির্দেশনা' : 'Recharge instructions'}
-            </h2>
+        {/* Deposit Tips (exact clean 2-tip layout matching 4c875175.jpg) */}
+        <div className="pt-2 space-y-2 text-[12.5px] leading-[1.55] text-[#D8D8DF]">
+          <div className="text-[13px] font-semibold text-white">
+            {isBn ? 'জমার টিপস:' : 'Deposit Tips:'}
           </div>
-
-          <div className="rounded-[10px] border border-[#F0F1F7] p-3.5 space-y-2.5 text-[12.5px] text-[#6C7589] leading-[1.45]">
-            <div className="flex items-start gap-2.5">
-              <span className="mt-[6px] w-[6px] h-[6px] rotate-45 bg-[#FF7A6D] shrink-0" />
-              <p>
-                {isBn
-                  ? 'ট্রান্সফারের সময় শেষ হয়ে গেলে পুনরায় ডিপোজিট ফর্ম পূরণ করুন।'
-                  : 'If the transfer time is up, please fill out the deposit form again.'}
-              </p>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <span className="mt-[6px] w-[6px] h-[6px] rotate-45 bg-[#FF7A6D] shrink-0" />
-              <p>
-                {isBn
-                  ? 'ট্রান্সফারের পরিমাণ অবশ্যই আপনার তৈরি অর্ডারের সাথে মিলতে হবে, নতুবা টাকা সফলভাবে যুক্ত হবে না।'
-                  : 'The transfer amount must match the order you created, otherwise the money cannot be credited successfully.'}
-              </p>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <span className="mt-[6px] w-[6px] h-[6px] rotate-45 bg-[#FF7A6D] shrink-0" />
-              <p>
-                {isBn
-                  ? 'ভুল পরিমাণ ট্রান্সফার করলে কোম্পানি কোনো ক্ষতির জন্য দায়ী থাকবে না!'
-                  : 'If you transfer the wrong amount, our company will not be responsible for the lost amount!'}
-              </p>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <span className="mt-[6px] w-[6px] h-[6px] rotate-45 bg-[#FF7A6D] shrink-0" />
-              <p>
-                {isBn
-                  ? 'দ্রষ্টব্য: টাকা ট্রান্সফার করার পর ডিপোজিট অর্ডার বাতিল করবেন না।'
-                  : 'Note: do not cancel the deposit order after the money has been transferred.'}
-              </p>
-            </div>
-          </div>
+          <p>
+            {isBn
+              ? '1. প্রতিটি জমা ১–৫ মিনিটের মধ্যে ক্রেডিট হবে। শুধুমাত্র পেমেন্ট পেজে দেখানো অফিসিয়াল নাম্বারে সেন্ড মানি করুন।'
+              : '1. Each deposit will be credited within 1–5 minutes. Please use Send Money only to the official number shown on the payment page.'}
+          </p>
+          <p>
+            {isBn
+              ? '2. আপনার জমা ৩০ মিনিটের মধ্যে না পৌঁছালে, অনুগ্রহ করে সঠিক TrxID সহ কাস্টমার সার্ভিসে যোগাযোগ করুন।'
+              : '2. If your deposit does not arrive within 30 minutes, please contact customer service with your exact TrxID.'}
+          </p>
         </div>
 
-        {/* Exact Deposit History Section matching exact-deposit-scroll.jpg */}
-        <div ref={historyRef} className="pt-1 space-y-2.5">
-          <div className="flex items-center justify-between px-0.5">
-            <div className="flex items-center gap-2">
-              <img
-                src={ICON_HISTORY}
-                alt=""
-                draggable={false}
-                className="w-[22px] h-[22px] object-contain pointer-events-none select-none"
-              />
-              <h2 className="text-[16px] font-bold text-[#1E2637]">
-                {isBn ? 'ডিপোজিট হিস্ট্রি' : 'Deposit history'}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                onOpenSubmitReceipt({
-                  id: `manual-${Date.now()}`,
-                  orderNumber: `RC${Date.now()}`,
-                  method,
-                  channel,
-                  amount: parsedAmount >= 100 ? parsedAmount : 500,
-                  status: 'failed',
-                  createdAt: new Date()
-                    .toISOString()
-                    .slice(0, 19)
-                    .replace('T', ' '),
-                })
-              }
-              className="text-[12px] font-semibold text-[#F95959] cursor-pointer active:opacity-75"
-            >
-              {isBn ? 'রসিদ জমা দিন' : 'Submit Receipt'}
-            </button>
-          </div>
-
-          {deposits.length === 0 ? (
-            <div className="bg-white rounded-[10px] py-9 px-4 text-center shadow-[0_1px_6px_rgba(30,38,55,0.03)]">
-              <div className="w-11 h-11 mx-auto rounded-full bg-[#F2F3F7] text-[#A2AAB9] flex items-center justify-center mb-2">
-                <FileText size={20} />
-              </div>
-              <p className="text-[13px] font-medium text-[#6C7589]">
-                {isBn ? 'এখনো কোনো ডিপোজিট হিস্ট্রি নেই' : 'No deposit history yet'}
-              </p>
-              <p className="text-[11.5px] text-[#9BA3B4] mt-1">
-                {isBn
-                  ? 'আপনি ডিপোজিট করলে সব অর্ডার এখানে দেখাবে'
-                  : 'Your completed and submitted deposits will appear here'}
-              </p>
-            </div>
-          ) : (
-            deposits.map(renderRecordCard)
-          )}
+        {/* Pay Now Gradient Pill CTA */}
+        <div className="pt-3">
+          <button
+            type="button"
+            onClick={handleSubmit}
+            className={`w-full h-[46px] rounded-full text-[15px] font-semibold transition-all cursor-pointer ${
+              isValidAmount
+                ? 'text-white shadow-[0_6px_18px_rgba(196,61,236,0.35)] active:opacity-90'
+                : 'bg-[#343438] text-[#8A8A93]'
+            }`}
+            style={
+              isValidAmount
+                ? {
+                    background:
+                      'linear-gradient(180deg, #EA9EFA 0%, #D761F2 36%, #9E4CED 72%, #5F5FE8 100%)',
+                  }
+                : undefined
+            }
+          >
+            {isBn ? 'এখনই পরিশোধ করুন' : 'Pay now'}
+          </button>
         </div>
       </div>
 
-      {/* Pure solid white bottom checkout bar matching exact-deposit-bar.jpg */}
-      <div className="shrink-0 bg-white border-t border-[#ECEEF5] px-4 py-3 flex items-center justify-between gap-3 z-30">
-        <div className="min-w-0 leading-snug">
-          <div className="text-[12.5px] text-[#333B4A] truncate">
-            {isBn ? 'রিচার্জ মাধ্যম' : 'Recharge Method'} · {currentMethodLabel}
-          </div>
-          <div className="text-[13.5px] font-bold text-[#1E2637] truncate">
-            {isBn ? 'চ্যানেল' : 'Channel'} · {channel}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={handleSubmit}
-          className={`shrink-0 h-[40px] px-7 rounded-[8px] font-medium text-[15px] cursor-pointer transition-colors ${
-            isValidAmount
-              ? 'bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white shadow-[0_4px_12px_rgba(249,89,89,0.28)] active:opacity-90'
-              : 'bg-[#D0D3DF] text-[#7A8194]'
-          }`}
-        >
-          {isBn ? 'ডিপোজিট' : 'Deposit'}
-        </button>
-      </div>
-
-      {/* Dedicated Full-Screen Deposit History Page matching 00f0f18d.jpg & c3f69996.jpg */}
+      {/* EXACT DARK DEPOSIT HISTORY (জমার ইতিহাস) MATCHING 84bfe685.jpg */}
       {showHistoryPage && (
-        <div className="absolute inset-0 z-40 flex flex-col bg-[#F7F8FF]">
-          <header className="relative shrink-0 h-[50px] bg-white px-3 flex items-center justify-between">
+        <div className="absolute inset-0 z-40 flex flex-col bg-[#131313] text-white">
+          <header className="relative shrink-0 h-[50px] bg-[#1F1F1F] px-3 flex items-center justify-between">
             <button
               type="button"
               aria-label="Back"
-              onClick={() => {
-                setShowHistoryPage(false);
-                setStatusMenuOpen(false);
-              }}
-              className="w-9 h-9 -ml-1 flex items-center justify-center rounded-full text-[#1E2637] active:bg-[#F3F4F9] cursor-pointer z-10"
+              onClick={() => setShowHistoryPage(false)}
+              className="w-9 h-9 -ml-1 flex items-center justify-center rounded-full text-white active:bg-white/10 cursor-pointer z-10"
             >
-              <ChevronLeft size={24} strokeWidth={2} />
+              <ChevronLeft size={24} strokeWidth={2.2} />
             </button>
-            <h1 className="absolute left-1/2 -translate-x-1/2 text-[17.5px] font-medium text-[#1E2637]">
-              {isBn ? 'ডিপোজিট হিস্ট্রি' : 'Deposit history'}
+            <h1 className="absolute left-1/2 -translate-x-1/2 text-[17.5px] font-semibold text-white">
+              {isBn ? 'জমার ইতিহাস' : 'Deposit history'}
             </h1>
             <span className="w-9" />
           </header>
 
-          {/* Horizontal Method Filter Tabs (All / Nagad / bKash / USDT BONUS) */}
-          <div className="shrink-0 bg-[#F7F8FF] px-3 pt-2.5 pb-2 space-y-2.5">
-            <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <button
-                type="button"
-                onClick={() => setFilterMethod('all')}
-                className={`shrink-0 h-[40px] px-4 rounded-[8px] flex items-center gap-1.5 text-[13.5px] font-medium cursor-pointer transition-colors ${
-                  filterMethod === 'all'
-                    ? 'bg-gradient-to-r from-[#FF6D67] to-[#FF9286] text-white shadow-[0_3px_10px_rgba(249,89,89,0.22)]'
-                    : 'bg-white text-[#6C7589]'
-                }`}
-              >
-                <LayoutGrid size={16} strokeWidth={2.2} />
-                <span>{isBn ? 'সব' : 'All'}</span>
-              </button>
-
-              {METHODS.map((m) => {
-                const active = filterMethod === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setFilterMethod(m.id)}
-                    className={`shrink-0 h-[40px] px-3.5 rounded-[8px] flex items-center gap-1.5 text-[13px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-gradient-to-r from-[#FF6D67] to-[#FF9286] text-white shadow-[0_3px_10px_rgba(249,89,89,0.22)]'
-                        : 'bg-white text-[#6C7589]'
-                    }`}
-                  >
-                    <img
-                      src={m.icon}
-                      alt=""
-                      draggable={false}
-                      className="w-[22px] h-[22px] object-contain pointer-events-none"
-                    />
-                    <span>{m.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Two Filter Dropdowns: Status (All v) & Date (Choose a date v) */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="relative">
+          {/* 3 Date Tabs (১ দিন | ৭ দিন | ৩০ দিন) */}
+          <div className="shrink-0 grid grid-cols-3 border-b border-[#2B2B2E] bg-[#131313]">
+            {([1, 7, 30] as const).map((d) => {
+              const active = histRange === d;
+              return (
                 <button
+                  key={d}
                   type="button"
-                  onClick={() => setStatusMenuOpen((v) => !v)}
-                  className="w-full h-[38px] px-3 rounded-[8px] bg-white flex items-center justify-between text-[13px] text-[#5E677A] cursor-pointer"
+                  onClick={() => setHistRange(d)}
+                  className={`relative py-3 text-[13.5px] cursor-pointer transition-colors ${
+                    active ? 'text-[#8C64D4] font-semibold' : 'text-[#9E9EA8] font-normal'
+                  }`}
                 >
-                  <span>
-                    {filterStatus === 'all'
-                      ? isBn
-                        ? 'সব'
-                        : 'All'
-                      : filterStatus === 'pending'
-                      ? isBn
-                        ? 'পেমেন্ট বাকি'
-                        : 'To Be Paid'
-                      : filterStatus === 'complete'
-                      ? isBn
-                        ? 'সম্পন্ন'
-                        : 'Complete'
-                      : filterStatus === 'review'
-                      ? isBn
-                        ? 'রিভিউতে'
-                        : 'Under Review'
-                      : isBn
-                      ? 'ব্যর্থ'
-                      : 'Failed'}
-                  </span>
-                  <ChevronDown size={16} className="text-[#8E96A8]" />
+                  {isBn
+                    ? d === 1
+                      ? '১ দিন'
+                      : d === 7
+                      ? '৭ দিন'
+                      : '৩০ দিন'
+                    : d === 1
+                    ? '1 Day'
+                    : `${d} Days`}
+                  {active && (
+                    <span className="absolute left-1/2 -translate-x-1/2 bottom-0 w-10 h-[2.5px] rounded-full bg-[#8C64D4]" />
+                  )}
                 </button>
-                {statusMenuOpen && (
-                  <div className="absolute left-0 right-0 top-[42px] z-30 rounded-[8px] bg-white shadow-[0_8px_22px_rgba(30,38,55,0.14)] overflow-hidden text-[13px]">
-                    {(
-                      [
-                        { id: 'all', label: isBn ? 'সব' : 'All' },
-                        { id: 'pending', label: isBn ? 'পেমেন্ট বাকি' : 'To Be Paid' },
-                        { id: 'complete', label: isBn ? 'সম্পন্ন' : 'Complete' },
-                        { id: 'review', label: isBn ? 'রিভিউতে' : 'Under Review' },
-                        { id: 'failed', label: isBn ? 'ব্যর্থ' : 'Failed' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setFilterStatus(opt.id);
-                          setStatusMenuOpen(false);
-                        }}
-                        className={`w-full px-3 py-2 text-left cursor-pointer ${
-                          filterStatus === opt.id
-                            ? 'bg-[#FFF3F2] text-[#F95959] font-medium'
-                            : 'text-[#333B4A] active:bg-[#F5F6FA]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <label className="relative w-full h-[38px] px-3 rounded-[8px] bg-white flex items-center justify-between text-[13px] text-[#5E677A] cursor-pointer overflow-hidden">
-                <span className="truncate">
-                  {filterDate || (isBn ? 'তারিখ নির্বাচন' : 'Choose a date')}
-                </span>
-                <ChevronDown size={16} className="text-[#8E96A8] shrink-0" />
-                <input
-                  type="date"
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
-                  aria-label="Choose a date"
-                  className="absolute inset-0 opacity-0 cursor-pointer"
-                />
-              </label>
-            </div>
+              );
+            })}
           </div>
 
-          <div
-            onClick={() => statusMenuOpen && setStatusMenuOpen(false)}
-            className="flex-1 overflow-y-auto px-3 pt-1 pb-8 space-y-2.5"
-          >
+          {/* Date Range + Total */}
+          <div className="shrink-0 px-3.5 py-2.5 flex items-center justify-between text-[13px] tabular-nums">
+            <span className="text-[#E5E5EC]">
+              {dateRange.from} {isBn ? 'থেকে' : 'to'} {dateRange.to}
+            </span>
+            <span className="font-semibold">
+              <span className="text-white">{isBn ? 'মোট:' : 'Total:'}</span>
+              <span className="text-[#EAC017]">
+                ৳{totalRangeAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </span>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-3 pb-8 space-y-3">
             {filteredDeposits.length === 0 ? (
-              <div className="bg-white rounded-[10px] py-14 px-4 text-center shadow-[0_1px_6px_rgba(30,38,55,0.03)]">
-                <div className="w-12 h-12 mx-auto rounded-full bg-[#F2F3F7] text-[#A2AAB9] flex items-center justify-center mb-2.5">
-                  <FileText size={22} />
+              <div className="pt-16 flex flex-col items-center justify-center text-center">
+                <div className="relative">
+                  <img
+                    src={EMPTY_RECORDS}
+                    alt=""
+                    draggable={false}
+                    className="w-[100px] h-auto object-contain opacity-90 pointer-events-none select-none"
+                  />
+                  <img
+                    src={EMPTY_RECORDS}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="w-[100px] h-auto object-contain -scale-y-100 opacity-15 pointer-events-none select-none -mt-1"
+                    style={{
+                      WebkitMaskImage:
+                        'linear-gradient(to bottom, rgba(0,0,0,0.45), rgba(0,0,0,0) 65%)',
+                    }}
+                  />
                 </div>
-                <p className="text-[13.5px] font-medium text-[#6C7589]">
-                  {isBn
-                    ? 'কোনো ডিপোজিট হিস্ট্রি পাওয়া যায়নি'
-                    : 'No deposit history found'}
-                </p>
-                <p className="text-[12px] text-[#9BA3B4] mt-1">
-                  {isBn
-                    ? 'আপনি ডিপোজিট করলে সব অর্ডার এখানে দেখাবে'
-                    : 'All deposit orders will appear here'}
+                <p className="-mt-8 text-[13px] text-[#9E9EA8]">
+                  {isBn ? 'কোনো রেকর্ড নেই' : 'No records'}
                 </p>
               </div>
             ) : (
-              filteredDeposits.map(renderRecordCard)
+              filteredDeposits.map((rec) => {
+                const isPending = rec.status === 'pending';
+                const isComplete = rec.status === 'complete';
+                return (
+                  <div
+                    key={rec.id}
+                    onClick={() => setSelectedRecord(rec)}
+                    className="bg-[#1F1F1F] rounded-[12px] p-3.5 space-y-3 cursor-pointer active:bg-[#252529]"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`mt-3 w-[34px] h-[34px] rounded-full flex items-center justify-center shrink-0 text-white ${
+                          isComplete
+                            ? 'bg-[#18B661]'
+                            : isPending
+                            ? 'bg-[#E57348]'
+                            : 'bg-[#F04A4B]'
+                        }`}
+                      >
+                        {isComplete ? (
+                          <Check size={18} strokeWidth={2.8} />
+                        ) : (
+                          <Clock size={18} strokeWidth={2.4} />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-1 text-[12.5px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#8C64D4] font-medium tabular-nums truncate">
+                            {rec.createdAt}
+                          </span>
+                          <span className="text-[#EAC017] font-semibold tabular-nums shrink-0">
+                            {isBn ? 'ব্যালান্স: +' : 'Balance: +'} {fmtComma(rec.amount)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              try {
+                                await navigator.clipboard.writeText(rec.orderNumber);
+                              } catch {
+                                // ignore clipboard error
+                              }
+                              onToast(isBn ? 'অর্ডার আইডি কপি হয়েছে' : 'Order ID copied');
+                            }}
+                            className="inline-flex items-center gap-1 text-[#C8C8D2] cursor-pointer active:opacity-70"
+                          >
+                            <span className="tabular-nums truncate">
+                              {isBn ? 'অর্ডার আইডি: ' : 'Order ID: '}
+                              {shortOrderId(rec.orderNumber)}
+                            </span>
+                            <Copy size={13} className="text-[#8C64D4] shrink-0" />
+                          </button>
+                          <span className="text-[#8C64D4] font-medium tabular-nums shrink-0">
+                            {isBn ? 'বোনাস:' : 'Bonus:'} {rec.bonus ?? 0}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#E5E5EC]">
+                            {isBn ? `পদ্ধতি ${rec.channel}` : `Method ${rec.channel}`}
+                          </span>
+                          <span
+                            className={`font-medium ${
+                              isComplete
+                                ? 'text-[#18B661]'
+                                : isPending
+                                ? 'text-[#E5E5EC]'
+                                : 'text-[#F04A4B]'
+                            }`}
+                          >
+                            {isComplete
+                              ? isBn
+                                ? 'সম্পন্ন'
+                                : 'Completed'
+                              : isPending
+                              ? isBn
+                                ? 'পরিশোধ করতে হবে'
+                                : 'To Be Paid'
+                              : isBn
+                              ? 'ব্যর্থ'
+                              : 'Failed'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {isPending && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const tpl = nextGatewayTemplate();
+                          setActiveGateway({ deposit: rec, template: tpl });
+                        }}
+                        className="w-full h-[40px] rounded-full text-white text-[14px] font-semibold cursor-pointer active:opacity-90"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, #EA9EFA 0%, #D761F2 36%, #9E4CED 72%, #5F5FE8 100%)',
+                        }}
+                      >
+                        {isBn ? 'রসিদ জমা দিন' : 'Submit Receipt'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
         </div>
       )}
 
-      {/* Dedicated Deposit Order Detail Modal on clicking any history card */}
+      {/* Rotating Nagad / bKash / TRC20 Send Money Gateway */}
+      {activeGateway && (
+        <PaymentGatewayView
+          deposit={activeGateway.deposit}
+          template={activeGateway.template}
+          usedTrxIds={usedTrxIds}
+          onSubmitTrxId={(depId, trx) => {
+            const ok = onCompleteDeposit?.(depId, trx);
+            if (ok === false) return;
+            setActiveGateway(null);
+            setAmountInput('');
+            setShowHistoryPage(true);
+          }}
+          onClose={() => {
+            setActiveGateway(null);
+            setShowHistoryPage(true);
+          }}
+          onToast={onToast}
+        />
+      )}
+
+      {/* Dark Order Detail Modal */}
       {selectedRecord && (
         <div
           onClick={() => setSelectedRecord(null)}
-          className="absolute inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="absolute inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[330px] rounded-[14px] bg-white overflow-hidden shadow-2xl"
+            className="w-full max-w-[330px] rounded-[14px] bg-[#1F1F1F] border border-[#2E2E35] overflow-hidden shadow-2xl"
           >
-            <div className="bg-gradient-to-r from-[#F95959] to-[#FF8A7A] px-4 py-3 flex items-center justify-between text-white">
+            <div
+              className="px-4 py-3 flex items-center justify-between text-white"
+              style={{
+                background:
+                  'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)',
+              }}
+            >
               <span className="text-[15px] font-semibold">
                 {isBn ? 'ডিপোজিট বিস্তারিত' : 'Deposit details'}
               </span>
@@ -829,18 +898,15 @@ export const DepositView: React.FC<DepositViewProps> = ({
                 <X size={18} />
               </button>
             </div>
-
             <div className="px-4 py-4 space-y-3 text-[13px]">
-              <div className="flex flex-col items-center pb-3 border-b border-[#F2F3F7]">
+              <div className="flex flex-col items-center pb-3 border-b border-[#2E2E35]">
                 <span
                   className={`px-3 py-1 rounded-full text-[12px] font-semibold ${
                     selectedRecord.status === 'complete'
-                      ? 'bg-[#E9F9F0] text-[#14B866]'
+                      ? 'bg-[#18B661]/20 text-[#18B661]'
                       : selectedRecord.status === 'pending'
-                      ? 'bg-[#EAF3FF] text-[#5BA2F5]'
-                      : selectedRecord.status === 'review'
-                      ? 'bg-[#FEF6E6] text-[#F59E0B]'
-                      : 'bg-[#FFF0F0] text-[#F95959]'
+                      ? 'bg-[#E57348]/20 text-[#E57348]'
+                      : 'bg-[#F04A4B]/20 text-[#F04A4B]'
                   }`}
                 >
                   {selectedRecord.status === 'complete'
@@ -849,128 +915,43 @@ export const DepositView: React.FC<DepositViewProps> = ({
                       : 'Complete'
                     : selectedRecord.status === 'pending'
                     ? isBn
-                      ? 'পেমেন্ট বাকি'
+                      ? 'পরিশোধ করতে হবে'
                       : 'To Be Paid'
-                    : selectedRecord.status === 'review'
-                    ? isBn
-                      ? 'রিভিউতে'
-                      : 'Under Review'
                     : isBn
-                    ? 'অসম্পূর্ণ / ব্যর্থ'
-                    : 'Incomplete / Failed'}
+                    ? 'ব্যর্থ'
+                    : 'Failed'}
                 </span>
-                <span className="mt-2 text-[26px] font-bold text-[#F5A84E] tabular-nums">
-                  ৳
-                  {selectedRecord.amount.toLocaleString('en-US', {
-                    minimumFractionDigits: 2,
-                  })}
+                <span className="mt-2 text-[26px] font-bold text-[#EAC017] tabular-nums">
+                  ৳{selectedRecord.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-[#7A8499]">
-                  {isBn ? 'পেমেন্ট মাধ্যম' : 'Payment method'}
-                </span>
-                <span className="font-medium text-[#1E2637] uppercase">
-                  {selectedRecord.method}
-                </span>
+              <div className="flex justify-between">
+                <span className="text-[#9E9EA8]">{isBn ? 'পদ্ধতি' : 'Method'}</span>
+                <span className="text-white font-medium">{selectedRecord.channel}</span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[#7A8499]">{isBn ? 'চ্যানেল' : 'Channel'}</span>
-                <span className="font-medium text-[#1E2637]">
-                  {selectedRecord.channel}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-[#7A8499]">{isBn ? 'সময়' : 'Time'}</span>
-                <span className="text-[#4B5565] tabular-nums">
-                  {selectedRecord.createdAt}
-                </span>
+              <div className="flex justify-between">
+                <span className="text-[#9E9EA8]">{isBn ? 'সময়' : 'Time'}</span>
+                <span className="text-[#B8B8C4] tabular-nums">{selectedRecord.createdAt}</span>
               </div>
               <div className="flex justify-between items-center gap-2">
-                <span className="text-[#7A8499] shrink-0">
-                  {isBn ? 'অর্ডার নাম্বার' : 'Order number'}
-                </span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        selectedRecord.orderNumber
-                      );
-                    } catch {
-                      // ignore clipboard error
-                    }
-                    onToast(
-                      isBn ? 'অর্ডার নাম্বার কপি হয়েছে' : 'Order number copied'
-                    );
-                  }}
-                  className="flex items-center gap-1 text-[#1E2637] font-medium cursor-pointer active:opacity-70"
-                >
-                  <span className="truncate max-w-[160px] tabular-nums">
-                    {selectedRecord.orderNumber}
-                  </span>
-                  <Copy size={13} className="text-[#9BA3B4] shrink-0" />
-                </button>
+                <span className="text-[#9E9EA8] shrink-0">{isBn ? 'অর্ডার আইডি' : 'Order ID'}</span>
+                <span className="text-white tabular-nums truncate">{selectedRecord.orderNumber}</span>
               </div>
               {selectedRecord.trxId && (
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-[#7A8499]">TrxID</span>
-                  <span className="font-medium text-[#14B866] tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-[#9E9EA8]">TrxID</span>
+                  <span className="text-[#18B661] font-medium tabular-nums">
                     {selectedRecord.trxId}
                   </span>
                 </div>
               )}
-
-              {selectedRecord.status === 'pending' ? (
-                <div className="mt-2 space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = selectedRecord;
-                      setSelectedRecord(null);
-                      setShowHistoryPage(false);
-                      onOpenCashier(target);
-                    }}
-                    className="w-full h-[40px] rounded-full bg-[#086943] text-white font-semibold text-[14px] cursor-pointer active:opacity-90"
-                  >
-                    {isBn ? 'পেমেন্ট সম্পন্ন করুন (TrxID দিন)' : 'Pay Now / Enter TrxID'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = selectedRecord;
-                      setSelectedRecord(null);
-                      setShowHistoryPage(false);
-                      onOpenSubmitReceipt(target);
-                    }}
-                    className="w-full h-[40px] rounded-full bg-gradient-to-r from-[#FF6E67] to-[#FF8A7A] text-white font-semibold text-[13.5px] cursor-pointer active:opacity-90"
-                  >
-                    {isBn ? 'রসিদ জমা দিন' : 'Submit Receipt'}
-                  </button>
-                </div>
-              ) : selectedRecord.status === 'failed' ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = selectedRecord;
-                    setSelectedRecord(null);
-                    setShowHistoryPage(false);
-                    onOpenSubmitReceipt(target);
-                  }}
-                  className="mt-2 w-full h-[42px] rounded-full bg-gradient-to-r from-[#FF6E67] to-[#FF8A7A] text-white font-semibold text-[14px] shadow-[0_4px_12px_rgba(249,89,89,0.28)] cursor-pointer active:opacity-90"
-                >
-                  {isBn ? 'ডিপোজিট সাবমিট / রসিদ জমা দিন' : 'Submit Receipt'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setSelectedRecord(null)}
-                  className="mt-2 w-full h-[40px] rounded-full bg-[#F2F3F7] text-[#333B4A] font-semibold text-[14px] cursor-pointer active:bg-[#E7E9F1]"
-                >
-                  {isBn ? 'বন্ধ করুন' : 'Close'}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setSelectedRecord(null)}
+                className="mt-2 w-full h-[40px] rounded-full bg-[#2C2C32] text-[#E5E5EC] font-semibold text-[14px] cursor-pointer"
+              >
+                {isBn ? 'বন্ধ করুন' : 'Close'}
+              </button>
             </div>
           </div>
         </div>

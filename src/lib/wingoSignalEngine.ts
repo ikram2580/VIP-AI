@@ -7,6 +7,8 @@ export const WINGO_API_30S =
   'https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json';
 export const WINGO_API_500 =
   'https://sky-predictor-1012593186417.asia-southeast1.run.app/api/wingo-history-1m-500';
+export const WINGO_API_30S_500 =
+  'https://sky-predictor-1012593186417.asia-southeast1.run.app/api/wingo-history-30s-500';
 
 export type SignalMode = 'big_small' | 'number';
 
@@ -51,6 +53,9 @@ export interface BigSmallAnalysis {
   streakSide: 'BIG' | 'SMALL';
   streakLength: number;
   alternationRatePct: number;
+  regimeLabelEn?: string;
+  regimeLabelBn?: string;
+  agreementPct?: number;
   summaryEn: string;
   summaryBn: string;
 }
@@ -144,6 +149,10 @@ export interface CombinedSignalAnalysis {
   sampleSize: number;
   bigSmall: BigSmallAnalysis;
   colorInfo: ColorAnalysis;
+  regimeLabelEn?: string;
+  regimeLabelBn?: string;
+  consensusAgreed?: number;
+  consensusTotal?: number;
   summaryEn: string;
   summaryBn: string;
 }
@@ -330,7 +339,7 @@ function writePersistedRealHistory(mode: WinGoMarketMode, list: LiveApiRound[]) 
   try {
     const raw = localStorage.getItem(REAL_HISTORY_CACHE_KEY);
     const parsed = raw ? (JSON.parse(raw) as Record<string, LiveApiRound[]>) : {};
-    parsed[mode] = list.slice(0, 60);
+    parsed[mode] = list.slice(0, 500);
     localStorage.setItem(REAL_HISTORY_CACHE_KEY, JSON.stringify(parsed));
   } catch {
     // ignore storage quota errors
@@ -402,15 +411,26 @@ export async function fetchWinGoHistoryForMode(
 
   const task = (async (): Promise<LiveApiRound[]> => {
     try {
-      // Fast primary fetch (official live endpoint ~60ms response time)
-      const primaryPayload = await fetchJsonWithTimeout(getHistoryApiUrl(mode), 4000, forceRefresh);
-      let liveList = extractHistoryList(primaryPayload);
+      // Fetch primary fast head (10 latest issues) + 500-row live archive in parallel for 30s/1m
+      const full500Url =
+        mode === '30s' ? WINGO_API_30S_500 : mode === '1m' ? WINGO_API_500 : null;
 
-      // Quick fallback if primary fails on 1m mode
-      if (liveList.length === 0 && mode === '1m') {
-        const fbPayload = await fetchJsonWithTimeout(WINGO_API_500, 4500, false);
-        liveList = extractHistoryList(fbPayload);
-      }
+      const [primaryPayload, fullPayload] = await Promise.all([
+        fetchJsonWithTimeout(getHistoryApiUrl(mode), 4000, forceRefresh).catch(() => null),
+        full500Url ? fetchJsonWithTimeout(full500Url, 5000, false).catch(() => null) : Promise.resolve(null),
+      ]);
+
+      const headList = primaryPayload ? extractHistoryList(primaryPayload) : [];
+      const archiveList = fullPayload ? extractHistoryList(fullPayload) : [];
+      const prevCached = getCachedWinGoHistoryForMode(mode);
+
+      // Deduplicate by period, preferring freshest primary head over archive/cache
+      const byPeriod = new Map<string, LiveApiRound>();
+      for (const r of prevCached) byPeriod.set(r.period, r);
+      for (const r of archiveList) byPeriod.set(r.period, r);
+      for (const r of headList) byPeriod.set(r.period, r);
+
+      let liveList = Array.from(byPeriod.values());
 
       // Retry once cleanly with no-cache toggle if still empty
       if (liveList.length === 0) {
@@ -420,7 +440,7 @@ export async function fetchWinGoHistoryForMode(
 
       if (liveList.length > 0) {
         liveList.sort((a, b) => comparePeriodDesc(a.period, b.period));
-        const trimmed = liveList.slice(0, 60);
+        const trimmed = liveList.slice(0, 500);
         memoryCacheByMode[mode] = { list: trimmed, fetchedAt: Date.now() };
         writePersistedRealHistory(mode, trimmed);
         return trimmed;
@@ -486,7 +506,7 @@ export async function fetchWinGo30SHistory(): Promise<LiveApiRound[]> {
 export { extractHistoryList, fetchJsonWithTimeout, comparePeriodDesc };
 
 export function computeBigSmallAnalysis(history: LiveApiRound[]): BigSmallAnalysis {
-  const sample = history.slice(0, 60);
+  const sample = history.slice(0, 120);
   if (sample.length === 0) {
     return {
       prediction: 'BIG',
@@ -497,6 +517,9 @@ export function computeBigSmallAnalysis(history: LiveApiRound[]): BigSmallAnalys
       streakSide: 'BIG',
       streakLength: 0,
       alternationRatePct: 0,
+      regimeLabelEn: 'Syncing Market',
+      regimeLabelBn: 'মার্কেট সিঙ্ক হচ্ছে',
+      agreementPct: 50,
       summaryEn: 'Waiting for live API history to analyze BIG/SMALL trend.',
       summaryBn: 'BIG/SMALL বিশ্লেষণের জন্য লাইভ API হিস্টোরির অপেক্ষা করা হচ্ছে।',
     };
@@ -510,17 +533,22 @@ export function computeBigSmallAnalysis(history: LiveApiRound[]): BigSmallAnalys
     else smallCount += 1;
   }
 
-  // Exponential recency-weighted BIG vs SMALL balance across full 60 rounds
-  let emaBig = 0;
-  let emaSmall = 0;
-  for (let i = 0; i < sample.length; i++) {
-    const w = Math.exp(-i / 10);
-    if (sample[i].size === 'BIG') emaBig += w;
-    else emaSmall += w;
-  }
-  const emaBalance = (emaBig - emaSmall) / Math.max(1e-6, emaBig + emaSmall);
+  // Multi-scale exponential balance (fast 8 / mid 24 / slow 60)
+  const calcEmaBalance = (tau: number) => {
+    let eb = 0;
+    let es = 0;
+    for (let i = 0; i < sample.length; i++) {
+      const w = Math.exp(-i / tau);
+      if (sample[i].size === 'BIG') eb += w;
+      else es += w;
+    }
+    return (eb - es) / Math.max(1e-6, eb + es);
+  };
+  const emaFast = calcEmaBalance(8);
+  const emaMid = calcEmaBalance(24);
+  const emaSlow = calcEmaBalance(60);
 
-  // Current streak + empirical mean run length for adaptive exhaustion detection
+  // Current streak + empirical mean run length
   const streakSide = sample[0].size;
   let streakLength = 0;
   for (const r of sample) {
@@ -529,7 +557,7 @@ export function computeBigSmallAnalysis(history: LiveApiRound[]): BigSmallAnalys
   }
   let runCount = 1;
   let flips = 0;
-  const recentWindow = sample.slice(0, 20);
+  const recentWindow = sample.slice(0, 24);
   for (let i = 1; i < recentWindow.length; i++) {
     if (recentWindow[i].size !== recentWindow[i - 1].size) {
       flips += 1;
@@ -540,45 +568,92 @@ export function computeBigSmallAnalysis(history: LiveApiRound[]): BigSmallAnalys
   const alternationRatePct =
     recentWindow.length > 1 ? Math.round((flips / (recentWindow.length - 1)) * 100) : 50;
 
+  // Detect double-pair (AABB) rhythm in recent rounds
+  const isDoublePair =
+    sample.length >= 6 &&
+    sample[0].size === sample[1].size &&
+    sample[2].size === sample[3].size &&
+    sample[1].size !== sample[2].size &&
+    sample[3].size !== sample[4].size;
+  const isSingleInPair =
+    sample.length >= 5 &&
+    sample[0].size !== sample[1].size &&
+    sample[1].size === sample[2].size &&
+    sample[2].size !== sample[3].size &&
+    sample[3].size === sample[4].size;
+
   let bigScore = 0;
   let smallScore = 0;
+  const votes: Array<'BIG' | 'SMALL'> = [];
+  let regimeLabelEn = 'Balanced Reversion';
+  let regimeLabelBn = 'ব্যালেন্সড রিভার্সন';
 
-  // 1) Adaptive streak exhaustion vs trend continuation
-  if (streakLength >= Math.max(3, Math.ceil(avgRunLen + 1.2))) {
-    const revWeight = 1.45 + Math.min(2.2, (streakLength - avgRunLen) * 0.55);
-    if (streakSide === 'BIG') smallScore += revWeight;
-    else bigScore += revWeight;
-  } else if (alternationRatePct >= 58) {
-    // Choppy regime -> favor alternation
-    if (streakSide === 'BIG') smallScore += 0.85 + (alternationRatePct - 55) * 0.04;
-    else bigScore += 0.85 + (alternationRatePct - 55) * 0.04;
-  } else if (streakLength === 2 && alternationRatePct <= 46) {
-    // Trending regime -> favor slight momentum continuation
-    if (streakSide === 'BIG') bigScore += 0.7;
-    else smallScore += 0.7;
+  // 1) Adaptive regime & streak model
+  if (streakLength >= Math.max(3, Math.ceil(avgRunLen + 1.0))) {
+    const revWeight = 1.6 + Math.min(2.4, (streakLength - avgRunLen) * 0.6);
+    const v: 'BIG' | 'SMALL' = streakSide === 'BIG' ? 'SMALL' : 'BIG';
+    if (v === 'BIG') bigScore += revWeight;
+    else smallScore += revWeight;
+    votes.push(v);
+    regimeLabelEn = `Streak Reversal (${streakLength}x)`;
+    regimeLabelBn = `স্ট্রিক রিভার্সাল (${streakLength}x)`;
+  } else if (isDoublePair) {
+    const v: 'BIG' | 'SMALL' = streakSide === 'BIG' ? 'SMALL' : 'BIG';
+    if (v === 'BIG') bigScore += 1.35;
+    else smallScore += 1.35;
+    votes.push(v);
+    regimeLabelEn = 'Double-Pair (AABB)';
+    regimeLabelBn = 'ডাবল-পেয়ার (AABB)';
+  } else if (isSingleInPair) {
+    const v: 'BIG' | 'SMALL' = streakSide;
+    if (v === 'BIG') bigScore += 1.1;
+    else smallScore += 1.1;
+    votes.push(v);
+    regimeLabelEn = 'Pair Completion';
+    regimeLabelBn = 'পেয়ার কমপ্লিশন';
+  } else if (alternationRatePct >= 60) {
+    const v: 'BIG' | 'SMALL' = streakSide === 'BIG' ? 'SMALL' : 'BIG';
+    const w = 1.0 + (alternationRatePct - 56) * 0.045;
+    if (v === 'BIG') bigScore += w;
+    else smallScore += w;
+    votes.push(v);
+    regimeLabelEn = 'Alternation (ABAB)';
+    regimeLabelBn = 'জিগজ্যাগ (ABAB)';
+  } else if (streakLength === 2 && alternationRatePct <= 45) {
+    const v: 'BIG' | 'SMALL' = streakSide;
+    if (v === 'BIG') bigScore += 0.9;
+    else smallScore += 0.9;
+    votes.push(v);
+    regimeLabelEn = 'Trend Momentum';
+    regimeLabelBn = 'ট্রেন্ড মোমেন্টাম';
   }
 
-  // 2) EMA recency imbalance mean-reversion
-  if (Math.abs(emaBalance) >= 0.14) {
-    const rev = Math.abs(emaBalance) * 2.6;
-    if (emaBalance > 0) smallScore += rev;
-    else bigScore += rev;
+  // 2) Multi-scale EMA mean-reversion
+  const emaCombined = emaFast * 0.52 + emaMid * 0.31 + emaSlow * 0.17;
+  if (Math.abs(emaCombined) >= 0.09) {
+    const rev = Math.abs(emaCombined) * 3.0;
+    const v: 'BIG' | 'SMALL' = emaCombined > 0 ? 'SMALL' : 'BIG';
+    if (v === 'BIG') bigScore += rev;
+    else smallScore += rev;
+    votes.push(v);
   }
 
   // 3) Window count imbalance (last 12 & last 30)
   const w12 = sample.slice(0, 12);
   const w12Imb = w12.filter((r) => r.size === 'BIG').length - w12.length / 2;
-  if (w12.length >= 8 && Math.abs(w12Imb) >= 2) {
-    if (w12Imb > 0) smallScore += Math.abs(w12Imb) * 0.28;
-    else bigScore += Math.abs(w12Imb) * 0.28;
-  }
   const imbalance30 = bigCount - smallCount;
+  if (w12.length >= 8 && Math.abs(w12Imb) >= 2) {
+    const v: 'BIG' | 'SMALL' = w12Imb > 0 ? 'SMALL' : 'BIG';
+    if (v === 'BIG') bigScore += Math.abs(w12Imb) * 0.28;
+    else smallScore += Math.abs(w12Imb) * 0.28;
+    votes.push(v);
+  }
   if (Math.abs(imbalance30) >= 4) {
-    if (imbalance30 > 0) smallScore += Math.abs(imbalance30) * 0.14;
-    else bigScore += Math.abs(imbalance30) * 0.14;
+    if (imbalance30 > 0) smallScore += Math.abs(imbalance30) * 0.16;
+    else bigScore += Math.abs(imbalance30) * 0.16;
   }
 
-  // 4) Laplace-smoothed 1-step, 2-step & 3-step Markov pattern matching
+  // 4) Bayesian-smoothed 1, 2, 3 & 4-step Markov pattern matching across up to 120 rounds
   const addSizeMarkov = (order: number, weight: number, minSamples: number) => {
     if (sample.length <= order + 2) return;
     let mBig = 0;
@@ -592,36 +667,51 @@ export function computeBigSmallAnalysis(history: LiveApiRound[]): BigSmallAnalys
         }
       }
       if (!ok) continue;
-      if (sample[i - 1].size === 'BIG') mBig += 1;
-      else mSmall += 1;
+      const recencyW = Math.exp(-i / 65);
+      if (sample[i - 1].size === 'BIG') mBig += recencyW;
+      else mSmall += recencyW;
     }
     const tot = mBig + mSmall;
     if (tot >= minSamples) {
-      const rate = (mBig + 1) / (tot + 2);
-      bigScore += (rate - 0.5) * weight * 2;
-      smallScore += (0.5 - rate) * weight * 2;
+      const rate = (mBig + 0.85) / (tot + 1.7);
+      const reliability = Math.min(1, tot / (minSamples + 4));
+      bigScore += (rate - 0.5) * weight * reliability * 2.2;
+      smallScore += (0.5 - rate) * weight * reliability * 2.2;
+      if (Math.abs(rate - 0.5) >= 0.08) {
+        votes.push(rate >= 0.5 ? 'BIG' : 'SMALL');
+      }
     }
   };
-  addSizeMarkov(1, 0.75, 5);
-  addSizeMarkov(2, 1.25, 4);
-  addSizeMarkov(3, 1.55, 3);
+  addSizeMarkov(1, 0.8, 5);
+  addSizeMarkov(2, 1.35, 3.8);
+  addSizeMarkov(3, 1.75, 2.5);
+  addSizeMarkov(4, 2.05, 1.8);
 
   const prediction: 'BIG' | 'SMALL' = bigScore >= smallScore ? 'BIG' : 'SMALL';
   const margin = Math.abs(bigScore - smallScore);
-  const confidencePct = Math.min(76, Math.max(51, Math.round(52 + margin * 6.5)));
+  const agreed = votes.filter((v) => v === prediction).length;
+  const agreementPct =
+    votes.length > 0 ? Math.round((agreed / votes.length) * 100) : 55;
+  const confidencePct = Math.min(
+    84,
+    Math.max(52, Math.round(52 + margin * 5.8 + (agreementPct - 50) * 0.2))
+  );
 
-  const summaryEn = `Last ${recent30.length} market rounds: ${bigCount} BIG / ${smallCount} SMALL · Streak ${streakLength}x ${streakSide} · Flip ${alternationRatePct}%. Statistical estimate only.`;
-  const summaryBn = `সর্বশেষ ${recent30.length}টি মার্কেট রাউন্ড: ${bigCount} BIG / ${smallCount} SMALL · ধারা ${streakLength}x ${streakSide} · পরিবর্তন ${alternationRatePct}%। এটি শুধুমাত্র পরিসংখ্যানগত বিশ্লেষণ।`;
+  const summaryEn = `${regimeLabelEn} · Last ${sample.length} rounds analyzed (${bigCount}B/${smallCount}S in 30) · ${agreementPct}% consensus. Statistical estimate only.`;
+  const summaryBn = `${regimeLabelBn} · সর্বশেষ ${sample.length}টি রাউন্ড বিশ্লেষণ (৩০-এ ${bigCount}B/${smallCount}S) · ${agreementPct}% ঐকমত্য। এটি পরিসংখ্যানগত অনুমান মাত্র।`;
 
   return {
     prediction,
     confidencePct,
     bigCount,
     smallCount,
-    sampleSize: recent30.length,
+    sampleSize: sample.length,
     streakSide,
     streakLength,
     alternationRatePct,
+    regimeLabelEn,
+    regimeLabelBn,
+    agreementPct,
     summaryEn,
     summaryBn,
   };
@@ -675,7 +765,7 @@ export function getBaseColor(n: number): 'GREEN' | 'RED' {
 }
 
 export function computeColorAnalysis(history: LiveApiRound[]): ColorAnalysis {
-  const sample = history.slice(0, 60);
+  const sample = history.slice(0, 120);
   if (sample.length === 0) {
     return {
       prediction: 'GREEN',
@@ -700,14 +790,17 @@ export function computeColorAnalysis(history: LiveApiRound[]): ColorAnalysis {
     else redCount += 1;
   }
 
-  let emaG = 0;
-  let emaR = 0;
-  for (let i = 0; i < sample.length; i++) {
-    const w = Math.exp(-i / 10);
-    if (getBaseColor(sample[i].digit) === 'GREEN') emaG += w;
-    else emaR += w;
-  }
-  const emaBalance = (emaG - emaR) / Math.max(1e-6, emaG + emaR);
+  const calcColorEma = (tau: number) => {
+    let eg = 0;
+    let er = 0;
+    for (let i = 0; i < sample.length; i++) {
+      const w = Math.exp(-i / tau);
+      if (getBaseColor(sample[i].digit) === 'GREEN') eg += w;
+      else er += w;
+    }
+    return (eg - er) / Math.max(1e-6, eg + er);
+  };
+  const emaBalance = calcColorEma(8) * 0.54 + calcColorEma(24) * 0.3 + calcColorEma(60) * 0.16;
 
   const latestColor = getBaseColor(sample[0].digit);
   let streakLength = 0;
@@ -717,34 +810,34 @@ export function computeColorAnalysis(history: LiveApiRound[]): ColorAnalysis {
   }
 
   let flips = 0;
-  const w20 = sample.slice(0, 20);
-  for (let i = 1; i < w20.length; i++) {
-    if (getBaseColor(w20[i].digit) !== getBaseColor(w20[i - 1].digit)) flips += 1;
+  const w24 = sample.slice(0, 24);
+  for (let i = 1; i < w24.length; i++) {
+    if (getBaseColor(w24[i].digit) !== getBaseColor(w24[i - 1].digit)) flips += 1;
   }
-  const altRate = w20.length > 1 ? flips / (w20.length - 1) : 0.5;
+  const altRate = w24.length > 1 ? flips / (w24.length - 1) : 0.5;
 
   let greenScore = 0;
   let redScore = 0;
 
   if (streakLength >= 3) {
-    const rev = 1.45 + streakLength * 0.28;
+    const rev = 1.55 + streakLength * 0.32;
     if (latestColor === 'GREEN') redScore += rev;
     else greenScore += rev;
   } else if (altRate >= 0.58) {
-    if (latestColor === 'GREEN') redScore += 0.85;
-    else greenScore += 0.85;
+    if (latestColor === 'GREEN') redScore += 1.05;
+    else greenScore += 1.05;
   }
 
-  if (Math.abs(emaBalance) >= 0.14) {
-    const rev = Math.abs(emaBalance) * 2.5;
+  if (Math.abs(emaBalance) >= 0.1) {
+    const rev = Math.abs(emaBalance) * 2.8;
     if (emaBalance > 0) redScore += rev;
     else greenScore += rev;
   }
 
   const imbalance = greenCount - redCount;
   if (Math.abs(imbalance) >= 3) {
-    if (imbalance > 0) redScore += Math.abs(imbalance) * 0.24;
-    else greenScore += Math.abs(imbalance) * 0.24;
+    if (imbalance > 0) redScore += Math.abs(imbalance) * 0.25;
+    else greenScore += Math.abs(imbalance) * 0.25;
   }
 
   const recent8 = sample.slice(0, 8);
@@ -755,7 +848,7 @@ export function computeColorAnalysis(history: LiveApiRound[]): ColorAnalysis {
     else greenScore += Math.abs(r8Imb) * 0.28;
   }
 
-  // Laplace-smoothed 1, 2, 3-step Markov transitions for color
+  // Bayesian recency-weighted 1, 2, 3, and 4-step Markov transitions for color
   const addColorMarkov = (order: number, weight: number, minSamples: number) => {
     if (sample.length <= order + 2) return;
     let mG = 0;
@@ -769,19 +862,22 @@ export function computeColorAnalysis(history: LiveApiRound[]): ColorAnalysis {
         }
       }
       if (!ok) continue;
-      if (getBaseColor(sample[i - 1].digit) === 'GREEN') mG += 1;
-      else mR += 1;
+      const recW = Math.exp(-i / 65);
+      if (getBaseColor(sample[i - 1].digit) === 'GREEN') mG += recW;
+      else mR += recW;
     }
     const tot = mG + mR;
     if (tot >= minSamples) {
-      const gRate = (mG + 1) / (tot + 2);
-      greenScore += (gRate - 0.5) * weight * 2;
-      redScore += (0.5 - gRate) * weight * 2;
+      const gRate = (mG + 0.85) / (tot + 1.7);
+      const reliability = Math.min(1, tot / (minSamples + 4));
+      greenScore += (gRate - 0.5) * weight * reliability * 2.2;
+      redScore += (0.5 - gRate) * weight * reliability * 2.2;
     }
   };
   addColorMarkov(1, 0.85, 5);
-  addColorMarkov(2, 1.3, 4);
-  addColorMarkov(3, 1.55, 3);
+  addColorMarkov(2, 1.35, 3.8);
+  addColorMarkov(3, 1.7, 2.5);
+  addColorMarkov(4, 1.95, 1.8);
 
   if (Math.abs(greenScore - redScore) < 0.12) {
     if (latestColor === 'GREEN') redScore += 0.3;
@@ -790,8 +886,8 @@ export function computeColorAnalysis(history: LiveApiRound[]): ColorAnalysis {
 
   const prediction: 'GREEN' | 'RED' = greenScore >= redScore ? 'GREEN' : 'RED';
   const confidencePct = Math.min(
-    76,
-    Math.max(51, Math.round(52 + Math.abs(greenScore - redScore) * 6.0))
+    83,
+    Math.max(52, Math.round(52 + Math.abs(greenScore - redScore) * 5.8))
   );
 
   return {
@@ -813,16 +909,17 @@ export function computeCombinedSignalAnalysis(
 ): CombinedSignalAnalysis {
   const bigSmall = computeBigSmallAnalysis(history);
   const colorInfo = computeColorAnalysis(history);
-  const sample = history.slice(0, 60);
+  const sample = history.slice(0, 120);
 
-  // Joint (size, baseColor) empirical transition probabilities from the latest round state
-  // Helps keep Direction + Color + Number internally consistent using all 60 live rounds
-  let pairBigScore = bigSmall.prediction === 'BIG' ? 1.5 : 0;
-  let pairSmallScore = bigSmall.prediction === 'SMALL' ? 1.5 : 0;
-  let pairGreenScore = colorInfo.prediction === 'GREEN' ? 1.5 : 0;
-  let pairRedScore = colorInfo.prediction === 'RED' ? 1.5 : 0;
+  let pairBigScore = bigSmall.prediction === 'BIG' ? 1.65 : 0;
+  let pairSmallScore = bigSmall.prediction === 'SMALL' ? 1.65 : 0;
+  let pairGreenScore = colorInfo.prediction === 'GREEN' ? 1.65 : 0;
+  let pairRedScore = colorInfo.prediction === 'RED' ? 1.65 : 0;
 
-  if (sample.length >= 6) {
+  let jointAgreeDir = false;
+  let jointAgreeCol = false;
+
+  if (sample.length >= 8) {
     const curSize = sample[0].size;
     const curColor = getBaseColor(sample[0].digit);
     const pairCounts: Record<string, number> = {
@@ -834,60 +931,88 @@ export function computeCombinedSignalAnalysis(
     let pairTot = 0;
     for (let i = 1; i < sample.length; i++) {
       if (sample[i].size === curSize && getBaseColor(sample[i].digit) === curColor) {
+        const recW = Math.exp(-i / 75);
         const nextKey = `${sample[i - 1].size}:${getBaseColor(sample[i - 1].digit)}`;
-        pairCounts[nextKey] = (pairCounts[nextKey] || 0) + 1;
-        pairTot += 1;
+        pairCounts[nextKey] = (pairCounts[nextKey] || 0) + recW;
+        pairTot += recW;
       }
     }
-    if (pairTot >= 3) {
+    if (pairTot >= 2.5) {
       const pBG = (pairCounts['BIG:GREEN'] + 0.5) / (pairTot + 2);
       const pBR = (pairCounts['BIG:RED'] + 0.5) / (pairTot + 2);
       const pSG = (pairCounts['SMALL:GREEN'] + 0.5) / (pairTot + 2);
       const pSR = (pairCounts['SMALL:RED'] + 0.5) / (pairTot + 2);
-      pairBigScore += (pBG + pBR) * 1.4;
-      pairSmallScore += (pSG + pSR) * 1.4;
-      pairGreenScore += (pBG + pSG) * 1.4;
-      pairRedScore += (pBR + pSR) * 1.4;
+      pairBigScore += (pBG + pBR) * 1.5;
+      pairSmallScore += (pSG + pSR) * 1.5;
+      pairGreenScore += (pBG + pSG) * 1.5;
+      pairRedScore += (pBR + pSR) * 1.5;
+      jointAgreeDir = (pBG + pBR >= pSG + pSR ? 'BIG' : 'SMALL') === bigSmall.prediction;
+      jointAgreeCol = (pBG + pSG >= pBR + pSR ? 'GREEN' : 'RED') === colorInfo.prediction;
     }
   }
 
   const direction: 'BIG' | 'SMALL' = pairBigScore >= pairSmallScore ? 'BIG' : 'SMALL';
   const colorPred: 'GREEN' | 'RED' = pairGreenScore >= pairRedScore ? 'GREEN' : 'RED';
+  const consensusChecks = [
+    true,
+    jointAgreeDir,
+    jointAgreeCol,
+    (bigSmall.agreementPct ?? 55) >= 65,
+    bigSmall.streakLength >= 3 || bigSmall.alternationRatePct >= 60,
+  ];
+  const consensusAgreed = consensusChecks.filter(Boolean).length;
+  const consensusTotal = consensusChecks.length;
+
   const dirConf = Math.min(
-    77,
-    Math.max(51, Math.round(bigSmall.confidencePct * 0.8 + (52 + Math.abs(pairBigScore - pairSmallScore) * 6.5) * 0.2))
+    84,
+    Math.max(
+      52,
+      Math.round(
+        bigSmall.confidencePct * 0.78 +
+          (52 + Math.abs(pairBigScore - pairSmallScore) * 6.0) * 0.22 +
+          (jointAgreeDir ? 2 : 0)
+      )
+    )
   );
   const colorConf = Math.min(
-    77,
-    Math.max(51, Math.round(colorInfo.confidencePct * 0.8 + (52 + Math.abs(pairGreenScore - pairRedScore) * 6.5) * 0.2))
+    84,
+    Math.max(
+      52,
+      Math.round(
+        colorInfo.confidencePct * 0.78 +
+          (52 + Math.abs(pairGreenScore - pairRedScore) * 6.0) * 0.22 +
+          (jointAgreeCol ? 2 : 0)
+      )
+    )
   );
 
-  // Score digits 0–9 combining:
-  // (1) Joint Direction + Color consensus + bonus when BOTH match
-  // (2) Standardized Gap Z-score (missing-round overdue index)
-  // (3) Recency-weighted inverse EMA frequency (60-round balance)
-  // (4) Laplace-smoothed 1-step & 2-step digit Markov transitions
-  // (5) Immediate repeat cooldown penalty + subtle period tie-breaker
-  const counts = Array.from({ length: 10 }, () => 0);
+  // Score digits 0–9 with joint direction/color, overdue gap Z-score, EMA balance, and 1/2/3-step digit Markov
   const emaCounts = Array.from({ length: 10 }, () => 0);
   const lastSeen = Array.from({ length: 10 }, () => sample.length + 5);
   const trans1 = Array.from({ length: 10 }, () => 0);
   const trans2 = Array.from({ length: 10 }, () => 0);
+  const trans3 = Array.from({ length: 10 }, () => 0);
   const latestDigit = sample[0]?.digit ?? -1;
   const prevDigit = sample[1]?.digit ?? -1;
+  const prev2Digit = sample[2]?.digit ?? -1;
 
   let emaSum = 0;
+  let violetRecent = 0;
   for (let i = 0; i < sample.length; i++) {
     const d = sample[i].digit;
-    const w = Math.exp(-i / 18);
+    const w = Math.exp(-i / 24);
     emaSum += w;
-    counts[d] += 1;
     emaCounts[d] += w;
+    if (i < 15 && (d === 0 || d === 5)) violetRecent += 1;
     if (lastSeen[d] > i) lastSeen[d] = i;
     if (i > 0 && sample[i].digit === latestDigit) {
-      trans1[sample[i - 1].digit] += 1;
+      const rw = Math.exp(-i / 80);
+      trans1[sample[i - 1].digit] += rw;
       if (prevDigit >= 0 && i + 1 < sample.length && sample[i + 1].digit === prevDigit) {
-        trans2[sample[i - 1].digit] += 1;
+        trans2[sample[i - 1].digit] += rw;
+        if (prev2Digit >= 0 && i + 2 < sample.length && sample[i + 2].digit === prev2Digit) {
+          trans3[sample[i - 1].digit] += rw;
+        }
       }
     }
   }
@@ -896,33 +1021,46 @@ export function computeCombinedSignalAnalysis(
   const seed = deterministicHash(`${currentPeriod}:${sample[0]?.period ?? 'init'}`);
   const trans1Tot = trans1.reduce((a, b) => a + b, 0);
   const trans2Tot = trans2.reduce((a, b) => a + b, 0);
+  const trans3Tot = trans3.reduce((a, b) => a + b, 0);
 
   const scored = Array.from({ length: 10 }, (_, d) => {
     const dSize = getDigitSize(d);
     const dColor = getBaseColor(d);
     const isDirOk = dSize === direction;
     const isColOk = dColor === colorPred;
-    const dirMatch = isDirOk ? 3.2 : 0;
-    const colorMatch = isColOk ? 2.6 : 0;
-    const jointBonus = isDirOk && isColOk ? 1.15 : 0;
-    const gapZ = Math.max(-0.55, Math.min(2.6, (lastSeen[d] - 9) / 5.8));
-    const emaBalance = Math.max(-1.0, Math.min(1.85, (expectedEma - emaCounts[d]) * 0.9));
-    const markov1 = trans1Tot >= 2 ? ((trans1[d] + 0.5) / (trans1Tot + 5)) * 6.5 : 0;
-    const markov2 = trans2Tot >= 1 ? ((trans2[d] + 0.5) / (trans2Tot + 5)) * 8.0 : 0;
-    const repeatPenalty = sample.length > 0 && sample[0].digit === d ? -0.65 : 0;
+    const dirMatch = isDirOk ? 3.4 : 0;
+    const colorMatch = isColOk ? 2.75 : 0;
+    const jointBonus = isDirOk && isColOk ? 1.4 : 0;
+    const gapZ = Math.max(-0.6, Math.min(2.8, (lastSeen[d] - 9) / 5.4));
+    const emaBalance = Math.max(-1.05, Math.min(1.95, (expectedEma - emaCounts[d]) * 0.95));
+    const markov1 = trans1Tot >= 2 ? ((trans1[d] + 0.5) / (trans1Tot + 5)) * 7.0 : 0;
+    const markov2 = trans2Tot >= 0.8 ? ((trans2[d] + 0.5) / (trans2Tot + 5)) * 8.8 : 0;
+    const markov3 = trans3Tot >= 0.6 ? ((trans3[d] + 0.5) / (trans3Tot + 5)) * 10.2 : 0;
+    const repeatPenalty = sample.length > 0 && sample[0].digit === d ? -0.75 : 0;
+    const violetAdj = (d === 0 || d === 5) && violetRecent >= 5 ? -0.45 : (d === 0 || d === 5) && violetRecent <= 1 ? 0.35 : 0;
     const tie = ((seed + d * 19) % 97) / 1000;
     return {
       digit: d,
       total:
-        dirMatch + colorMatch + jointBonus + gapZ + emaBalance + markov1 + markov2 + repeatPenalty + tie,
+        dirMatch +
+        colorMatch +
+        jointBonus +
+        gapZ +
+        emaBalance +
+        markov1 +
+        markov2 +
+        markov3 +
+        repeatPenalty +
+        violetAdj +
+        tie,
     };
   }).sort((a, b) => b.total - a.total);
 
   const primary = scored[0].digit;
   const runnerUps = [scored[1].digit, scored[2].digit];
   const combinedConf = Math.min(
-    77,
-    Math.max(50, Math.round(dirConf * 0.56 + colorConf * 0.44))
+    84,
+    Math.max(52, Math.round(dirConf * 0.56 + colorConf * 0.44))
   );
 
   return {
@@ -937,8 +1075,12 @@ export function computeCombinedSignalAnalysis(
     sampleSize: sample.length,
     bigSmall,
     colorInfo: { ...colorInfo, prediction: colorPred, confidencePct: colorConf },
-    summaryEn: `1) Direction: ${direction} (${dirConf}%) · 2) Color: ${colorPred} (${colorConf}%) · 3) Number: ${primary} (alt: ${runnerUps.join(', ')}). Statistical estimate only — never guaranteed.`,
-    summaryBn: `১) ডিরেকশন: ${direction} (${dirConf}%) · ২) কালার: ${colorPred} (${colorConf}%) · ৩) নাম্বার: ${primary} (বিকল্প: ${runnerUps.join(', ')})। এটি শুধুমাত্র পরিসংখ্যানগত অনুমান, নিশ্চিত নয়।`,
+    regimeLabelEn: bigSmall.regimeLabelEn,
+    regimeLabelBn: bigSmall.regimeLabelBn,
+    consensusAgreed,
+    consensusTotal,
+    summaryEn: `${bigSmall.regimeLabelEn} (${consensusAgreed}/${consensusTotal}) · Direction: ${direction} (${dirConf}%) · Color: ${colorPred} (${colorConf}%) · Number: ${primary} (alt: ${runnerUps.join(', ')}). Statistical estimate only.`,
+    summaryBn: `${bigSmall.regimeLabelBn} (${consensusAgreed}/${consensusTotal}) · ডিরেকশন: ${direction} (${dirConf}%) · কালার: ${colorPred} (${colorConf}%) · নাম্বার: ${primary} (বিকল্প: ${runnerUps.join(', ')})। পরিসংখ্যানগত অনুমান মাত্র।`,
   };
 }
 

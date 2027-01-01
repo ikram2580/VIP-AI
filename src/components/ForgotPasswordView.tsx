@@ -1,24 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Check, ChevronDown } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  Eye,
+  EyeOff,
+  Lock,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react';
 import { isValidRegisterPassword, isValidRegisterPhone } from './RegisterView';
 import type { Lang } from './WinGoView';
 
 const BASE = import.meta.env.BASE_URL;
-const LOGO_IMG = `${BASE}assets/register/hgnice-logo.png`;
-const BACK_IMG = `${BASE}assets/register/icon-back.png`;
-const FLAG_US_IMG = `${BASE}assets/register/flag-us.png`;
-const FLAG_BD_IMG = `${BASE}assets/register/flag-bd.png`;
-const ICON_PHONE_TAB = `${BASE}assets/register/icon-phone-tab.png`;
-const ICON_PHONE = `${BASE}assets/register/icon-phone.png`;
-const ICON_LOCK = `${BASE}assets/register/icon-lock.png`;
-const ICON_SHIELD = `${BASE}assets/register/icon-shield.png`;
-const ICON_EYE_OFF = `${BASE}assets/register/icon-eye-off.png`;
-const ICON_EYE_ON = `${BASE}assets/register/icon-eye-on.png`;
+const LOGO_IMG = `${BASE}assets/neox/neox-logo-header.png`;
+const FLAG_US_IMG = `${BASE}assets/neox/neox-flag-en.png`;
+const FLAG_BD_IMG = `${BASE}assets/neox/neox-flag-bn.png`;
 
 const COUNTRY_CODES = ['+880', '+91', '+92', '+977', '+62', '+63', '+66'];
 
 const HEADER_GRADIENT =
-  'linear-gradient(90deg, #F95959 0%, #F96865 25%, #F97872 50%, #FE8980 75%, #FF9A8E 100%)';
+  'linear-gradient(90deg, #F17AEF 0%, #9F67FA 52%, #4A7CFF 100%)';
 
 interface ForgotPasswordViewProps {
   lang: Lang;
@@ -223,21 +226,16 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
           type="button"
           aria-label="Back"
           onClick={onBack}
-          className="w-9 h-9 -ml-1 flex items-center justify-center rounded-full active:bg-white/15 cursor-pointer z-10"
+          className="w-9 h-9 -ml-1 flex items-center justify-center rounded-full text-white active:bg-white/15 cursor-pointer z-10"
         >
-          <img
-            src={BACK_IMG}
-            alt=""
-            draggable={false}
-            className="h-[18px] w-auto object-contain pointer-events-none"
-          />
+          <ChevronLeft size={24} strokeWidth={2.2} />
         </button>
 
         <img
           src={LOGO_IMG}
-          alt="HGNICE"
+          alt="NeoXclub"
           draggable={false}
-          className="absolute left-1/2 -translate-x-1/2 h-[22px] w-auto object-contain pointer-events-none"
+          className="absolute left-1/2 -translate-x-1/2 h-[26px] w-auto object-contain pointer-events-none"
         />
 
         <div className="relative z-30">
@@ -313,15 +311,10 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
         </div>
 
         <div className="px-[21px] pt-3 pb-10">
-          {/* Exact Phone Reset Tab */}
-          <div className="flex flex-col items-center pb-[12px] border-b-[2px] border-[#FA6160] mb-[22px]">
-            <img
-              src={ICON_PHONE_TAB}
-              alt=""
-              draggable={false}
-              className="w-[21px] h-[24px] object-contain pointer-events-none"
-            />
-            <span className="mt-[8px] text-[15.5px] font-semibold text-[#F95959] leading-none">
+          {/* Phone Reset Tab */}
+          <div className="flex flex-col items-center pb-[12px] border-b-[2px] border-[#9F67FA] mb-[22px]">
+            <Smartphone size={22} strokeWidth={2} className="text-[#9F67FA]" />
+            <span className="mt-[8px] text-[15.5px] font-semibold text-[#9F67FA] leading-none">
               {isBn ? 'ফোন রিসেট' : 'Phone Reset'}
             </span>
           </div>
@@ -330,12 +323,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
             {/* Phone Number */}
             <div>
               <div className="flex items-center gap-[9px] mb-[11px]">
-                <img
-                  src={ICON_PHONE}
-                  alt=""
-                  draggable={false}
-                  className="w-[19px] h-[22px] object-contain shrink-0 pointer-events-none"
-                />
+                <Smartphone size={19} strokeWidth={2} className="text-[#9F67FA] shrink-0" />
                 <label className="text-[15px] font-normal text-[#1E2637] leading-none">
                   {isBn ? 'ফোন নাম্বার' : 'Phone number'}
                 </label>
@@ -380,12 +368,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
             {/* A new password */}
             <div>
               <div className="flex items-center gap-[9px] mb-[11px]">
-                <img
-                  src={ICON_LOCK}
-                  alt=""
-                  draggable={false}
-                  className="w-[21px] h-[21px] object-contain shrink-0 pointer-events-none"
-                />
+                <Lock size={19} strokeWidth={2} className="text-[#9F67FA] shrink-0" />
                 <label className="text-[15px] font-normal text-[#1E2637] leading-none">
                   {isBn ? 'নতুন পাসওয়ার্ড' : 'A new password'}
                 </label>
@@ -402,14 +385,9 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
                   type="button"
                   aria-label={showPwd ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPwd((v) => !v)}
-                  className="absolute right-0 top-0 h-[46px] w-[46px] flex items-center justify-center cursor-pointer"
+                  className="absolute right-0 top-0 h-[46px] w-[46px] flex items-center justify-center text-[#768096] cursor-pointer"
                 >
-                  <img
-                    src={showPwd ? ICON_EYE_ON : ICON_EYE_OFF}
-                    alt=""
-                    draggable={false}
-                    className="w-[20px] h-[18px] object-contain pointer-events-none"
-                  />
+                  {showPwd ? <Eye size={19} strokeWidth={1.9} /> : <EyeOff size={19} strokeWidth={1.9} />}
                 </button>
               </div>
 
@@ -424,12 +402,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
             {/* Confirm new password */}
             <div>
               <div className="flex items-center gap-[9px] mb-[11px]">
-                <img
-                  src={ICON_LOCK}
-                  alt=""
-                  draggable={false}
-                  className="w-[21px] h-[21px] object-contain shrink-0 pointer-events-none"
-                />
+                <Lock size={19} strokeWidth={2} className="text-[#9F67FA] shrink-0" />
                 <label className="text-[15px] font-normal text-[#1E2637] leading-none">
                   {isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm new password'}
                 </label>
@@ -448,14 +421,9 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
                   type="button"
                   aria-label={showConfirm ? 'Hide password' : 'Show password'}
                   onClick={() => setShowConfirm((v) => !v)}
-                  className="absolute right-0 top-0 h-[46px] w-[46px] flex items-center justify-center cursor-pointer"
+                  className="absolute right-0 top-0 h-[46px] w-[46px] flex items-center justify-center text-[#768096] cursor-pointer"
                 >
-                  <img
-                    src={showConfirm ? ICON_EYE_ON : ICON_EYE_OFF}
-                    alt=""
-                    draggable={false}
-                    className="w-[20px] h-[18px] object-contain pointer-events-none"
-                  />
+                  {showConfirm ? <Eye size={19} strokeWidth={1.9} /> : <EyeOff size={19} strokeWidth={1.9} />}
                 </button>
               </div>
 
@@ -467,15 +435,10 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
               )}
             </div>
 
-            {/* Verification Code with exact Send pill button */}
+            {/* Verification Code with Send pill button */}
             <div>
               <div className="flex items-center gap-[9px] mb-[11px]">
-                <img
-                  src={ICON_SHIELD}
-                  alt=""
-                  draggable={false}
-                  className="w-[19px] h-[21px] object-contain shrink-0 pointer-events-none"
-                />
+                <ShieldCheck size={19} strokeWidth={2} className="text-[#9F67FA] shrink-0" />
                 <label className="text-[15px] font-normal text-[#1E2637] leading-none">
                   {isBn ? 'ভেরিফিকেশন কোড' : 'Verification Code'}
                 </label>

@@ -16,7 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { WinGoResultPopup, WinGoResultData } from './WinGoResultPopup';
-import { WinGoEnergyBoost } from './WinGoEnergyBoost';
+import { DragonPedestalView } from './DragonPedestalView';
+import type { DepositRecord } from './DepositView';
 import {
   fetchWinGoHistoryForMode,
   getCachedWinGoHistoryForMode,
@@ -75,9 +76,14 @@ interface WinGoViewProps {
   onBalanceSettled?: (finalBalance: number, hasPendingBets: boolean) => void;
   onBack: () => void;
   onOpenDeposit: () => void;
+  onOpenWithdraw?: () => void;
   onSupport: () => void;
   onToast: (msg: string) => void;
   onModeChange?: (mode: GameMode) => void;
+  deposits?: DepositRecord[];
+  userUid?: string;
+  isRegistered?: boolean;
+  onGoRegister?: () => void;
 }
 
 const BETS_KEY = 'hgnice_wingo_bets_v3';
@@ -124,7 +130,7 @@ const STRATEGIES = [
     title: 'BigSmall',
     name: 'Micheal',
     tag: 'follow',
-    tagStyle: 'bg-[#E3F8EE] text-[#18B660]',
+    tagStyle: 'bg-[#10B981]/20 text-[#34D399] border border-[#10B981]/35',
     followers: 2197,
     roi: '+97.55%',
     profit: '৳160,283,597.93',
@@ -137,7 +143,7 @@ const STRATEGIES = [
     title: 'BigSmall',
     name: 'Micheal',
     tag: 'Big',
-    tagStyle: 'bg-[#FFF3E6] text-[#F59E0B]',
+    tagStyle: 'bg-[#EA7A36]/20 text-[#F59E0B] border border-[#EA7A36]/35',
     followers: 265,
     roi: '+96%',
     profit: '৳14,394,953.34',
@@ -150,7 +156,7 @@ const STRATEGIES = [
     title: 'Color',
     name: 'Micheal',
     tag: 'red',
-    tagStyle: 'bg-[#FFECEC] text-[#F95959]',
+    tagStyle: 'bg-[#EF4444]/20 text-[#F87171] border border-[#EF4444]/35',
     followers: 104,
     roi: '+120.5%',
     profit: '৳1,893,306.63',
@@ -163,7 +169,7 @@ const STRATEGIES = [
     title: 'Color',
     name: 'Micheal',
     tag: 'Green',
-    tagStyle: 'bg-[#E3F8EE] text-[#18B660]',
+    tagStyle: 'bg-[#10B981]/20 text-[#34D399] border border-[#10B981]/35',
     followers: 237,
     roi: '+341%',
     profit: '৳4,554,036.47',
@@ -441,9 +447,14 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   onBalanceSettled,
   onBack,
   onOpenDeposit,
+  onOpenWithdraw,
   onSupport,
   onToast,
   onModeChange,
+  deposits = [],
+  userUid = '',
+  isRegistered = false,
+  onGoRegister,
 }) => {
   const isBn = lang === 'bn';
   const [mode, setMode] = useState<GameMode>('30s');
@@ -479,6 +490,8 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   const [sheetQty, setSheetQty] = useState(1);
   const [preSaleAgreed, setPreSaleAgreed] = useState(true);
   const [preSaleModalOpen, setPreSaleModalOpen] = useState(false);
+  const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [dragonOpen, setDragonOpen] = useState(false);
 
   // Center pill toast inside Win Go betting panel (matching reference screenshot)
   const [betPillToast, setBetPillToast] = useState<string | null>(null);
@@ -1178,148 +1191,183 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
   const recentFive = history.slice(0, 5);
 
   return (
-    <div className="relative w-full h-full bg-[#F7F8FF] flex flex-col overflow-hidden select-none">
-      {/* FIXED CRISP HD TOP HEADER — dead-center HGNICE logo matching a3018cb3.jpg */}
-      <header className="relative shrink-0 h-[48px] bg-gradient-to-r from-[#F95959] to-[#FF8A7A] px-3 flex items-center justify-between text-white z-20 border-0 shadow-none">
+    <div className="relative w-full h-full bg-[#131313] text-white flex flex-col overflow-hidden select-none">
+      {/* FIXED DARK NEOXCLUB TOP HEADER matching bc738eeb / 2e71be77 */}
+      <header className="relative shrink-0 h-[52px] bg-[#1F1F1F] px-3 flex items-center justify-between text-white z-20 border-b border-[#2B2B2E]/70">
         <button
           type="button"
           aria-label="Back to Home"
           onClick={onBack}
-          className="w-8 h-8 -ml-1 flex items-center justify-center rounded-full active:bg-white/15 cursor-pointer z-10"
+          className="w-[30px] h-[30px] rounded-full border-[1.6px] border-white flex items-center justify-center active:bg-white/10 cursor-pointer z-10"
         >
-          <ChevronLeft size={24} strokeWidth={2.2} />
+          <ChevronLeft size={18} strokeWidth={1.9} className="-ml-[1px]" />
         </button>
 
         <img
-          src={`${import.meta.env.BASE_URL}assets/hgnice-logo-white.png`}
-          alt="HGNICE"
+          src={`${import.meta.env.BASE_URL}assets/neox/neox-logo-header.png`}
+          alt="neoXclub"
           draggable={false}
-          className="absolute left-1/2 -translate-x-1/2 h-[22px] w-auto object-contain pointer-events-none select-none"
+          className="absolute left-1/2 -translate-x-1/2 h-[33px] w-auto object-contain pointer-events-none select-none"
         />
 
-        <div className="flex items-center gap-1.5 z-10">
+        <div className="flex items-center gap-3 z-10">
+          {/* Exact bold white outlined headset-agent icon -> navigates to Support ID */}
           <button
             type="button"
-            aria-label="Customer Service"
+            aria-label={isBn ? 'কাস্টমার সাপোর্ট' : 'Customer Support'}
             onClick={onSupport}
-            className="w-8 h-8 flex items-center justify-center rounded-full active:bg-white/15 cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-full text-white active:bg-white/10 cursor-pointer select-none"
           >
-            <Headphones size={19} strokeWidth={2} />
+            <svg
+              viewBox="0 0 32 32"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-[23px] h-[23px]"
+            >
+              {/* Outer headband arch */}
+              <path d="M6.5 16.5V14a9.5 9.5 0 0 1 19 0v2.5" />
+              {/* Left & right earcups */}
+              <rect x="3.5" y="13.5" width="4.2" height="7.5" rx="2" />
+              <rect x="24.3" y="13.5" width="4.2" height="7.5" rx="2" />
+              {/* Hair bangs curve across forehead */}
+              <path d="M9.5 13c2.4 0 4.2-.8 5.2-2.2 1.2 1.4 3.5 2.2 7.8 2.2" />
+              {/* Chin contour */}
+              <path d="M8.5 21.5c0 2.6 1.8 4.4 4.8 4.8" />
+              <path d="M23.5 21.5c0 2.6-1.8 4.4-4.8 4.8" />
+              {/* Mic pill box centered at chin */}
+              <rect x="13" y="23.5" width="6" height="3.6" rx="1.8" />
+            </svg>
           </button>
+
+          {/* Exact thin circled music-note mute/sound toggle matching bc738eeb */}
           <button
             type="button"
             aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
-            onClick={() => setSoundOn((v) => !v)}
-            className="w-8 h-8 flex items-center justify-center rounded-full active:bg-white/15 cursor-pointer"
+            onClick={() => {
+              setSoundOn((prev) => {
+                const next = !prev;
+                if (next) {
+                  try {
+                    const el = beepAudioRef.current;
+                    if (el) {
+                      el.currentTime = 0;
+                      void el.play().catch(() => {});
+                    }
+                  } catch {
+                    // ignore audio playback block
+                  }
+                }
+                return next;
+              });
+            }}
+            className="w-8 h-8 flex items-center justify-center rounded-full active:bg-white/10 cursor-pointer text-white"
           >
             {soundOn ? (
-              <Volume2 size={19} strokeWidth={2} />
+              <svg
+                viewBox="0 0 32 32"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-[24px] h-[24px]"
+              >
+                <circle cx="16" cy="16" r="11.5" />
+                <path d="M17.2 19.6V8.6" />
+                <circle cx="14" cy="19.6" r="3.2" />
+                <circle cx="20.4" cy="9.2" r="2.1" />
+              </svg>
             ) : (
-              <VolumeX size={19} strokeWidth={2} />
+              <svg
+                viewBox="0 0 32 32"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-[24px] h-[24px]"
+              >
+                <circle cx="16" cy="16" r="11.5" />
+                <path d="M17.2 19.6V8.6" />
+                <circle cx="14" cy="19.6" r="3.2" />
+                <circle cx="20.4" cy="9.2" r="2.1" />
+                <line x1="6.8" y1="6.8" x2="25.2" y2="25.2" strokeWidth="1.9" />
+              </svg>
             )}
           </button>
         </div>
       </header>
 
-      {/* SCROLLABLE 100% NATIVE HD WIN GO BODY — -mt-px overlap + matching top coral edge removes 1px white DPR seam */}
-      <div
-        className="flex-1 w-full overflow-y-auto -mt-[1px]"
-        style={{
-          background:
-            'linear-gradient(to bottom, #F95959 0px, #F95959 36px, #F7F8FF 36px, #F7F8FF 100%)',
-        }}
-      >
-        {/* Coral rounded backdrop curving cleanly behind wallet & notice */}
-        <div className="relative bg-gradient-to-r from-[#F95959] to-[#FF8A7A] rounded-b-[46px] px-3 pt-[10px] pb-7">
-          {/* Wallet Balance Card — exact HGNICE proportions from a3018cb3.jpg */}
-          <div className="bg-white rounded-[18px] px-4 pt-4 pb-4 shadow-[0_6px_18px_rgba(249,89,89,0.1)]">
-            <div className="flex items-center justify-center gap-1.5">
+      {/* SCROLLABLE DARK NEOXCLUB WIN GO BODY */}
+      <div className="flex-1 w-full overflow-y-auto bg-[#131313] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {/* Dark Wallet Balance Card matching 2e71be77 */}
+        <div className="px-3 pt-3 pb-2">
+          <div className="bg-[#1F1F1F] border border-[#2B2B2E]/80 rounded-[16px] px-4 pt-4 pb-4">
+            <div className="flex items-center justify-center gap-2">
               <span aria-hidden="true" className="w-[22px] shrink-0" />
-              <span className="text-[20px] font-bold text-[#1E2637] tracking-[-0.01em] leading-none tabular-nums">
+              <span className="text-[22px] font-bold text-white tracking-[-0.01em] leading-none tabular-nums">
                 ৳{formatMoney(balance)}
               </span>
               <button
                 type="button"
                 aria-label="Refresh balance"
                 onClick={handleRefreshBalance}
-                className="w-[22px] h-[22px] flex items-center justify-center cursor-pointer active:opacity-70 shrink-0"
+                className="w-[24px] h-[24px] flex items-center justify-center cursor-pointer active:opacity-70 shrink-0 text-white"
               >
-                <img
-                  src={`${import.meta.env.BASE_URL}assets/wingo-refresh-hd.png`}
-                  alt=""
-                  draggable={false}
-                  className={`w-[16px] h-[12px] object-contain pointer-events-none ${
-                    refreshing ? 'animate-spin' : ''
-                  }`}
-                />
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`w-[18px] h-[18px] ${refreshing ? 'animate-spin' : ''}`}
+                >
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <path d="M21 3v6h-6" />
+                </svg>
               </button>
             </div>
-            <div className="mt-1.5 flex items-center justify-center gap-2 text-[13px] font-normal text-[#1E2637]">
-              <img
-                src={`${import.meta.env.BASE_URL}assets/wingo-wallet-hd.png`}
-                alt=""
-                draggable={false}
-                className="w-[19px] h-[18px] object-contain shrink-0 pointer-events-none"
-              />
+            <div className="mt-2 flex items-center justify-center gap-2 text-[13.5px] font-normal text-[#E5E5EC]">
+              <span className="w-[20px] h-[16px] rounded-[4px] bg-gradient-to-br from-[#A875F8] to-[#6366F1] inline-flex items-center justify-end pr-[3px] shrink-0">
+                <span className="w-[4px] h-[4px] rounded-full bg-white" />
+              </span>
               <span>{isBn ? 'ওয়ালেট ব্যালেন্স' : 'Wallet balance'}</span>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-7 px-2">
+            <div className="mt-4 grid grid-cols-2 gap-5 px-1">
               <button
                 type="button"
-                onClick={() =>
-                  onToast(
-                    isBn
-                      ? 'উইথড্র অপশন শীঘ্রই যুক্ত হচ্ছে'
-                      : 'Withdraw section coming soon'
-                  )
-                }
-                className="h-[38px] rounded-full bg-gradient-to-r from-[#FF6D67] to-[#F95959] text-white text-[15px] font-semibold active:opacity-90 cursor-pointer"
+                onClick={() => {
+                  if (onOpenWithdraw) onOpenWithdraw();
+                  else
+                    onToast(
+                      isBn
+                        ? 'উত্তোলন অপশন খোলা হচ্ছে'
+                        : 'Opening withdraw section'
+                    );
+                }}
+                className="h-[40px] rounded-full bg-[#F64849] text-white text-[15px] font-semibold active:opacity-90 cursor-pointer"
               >
-                {isBn ? 'উইথড্র' : 'Withdraw'}
+                {isBn ? 'উত্তোলন' : 'Withdraw'}
               </button>
               <button
                 type="button"
                 onClick={onOpenDeposit}
-                className="h-[38px] rounded-full bg-gradient-to-r from-[#17B45F] to-[#23C96F] text-white text-[15px] font-semibold active:opacity-90 cursor-pointer"
+                className="h-[40px] rounded-full bg-[#18B661] text-white text-[15px] font-semibold active:opacity-90 cursor-pointer"
               >
                 {isBn ? 'ডিপোজিট' : 'Deposit'}
               </button>
             </div>
           </div>
-
-          {/* Exact 2-line Attention Notice Bar from b5297d14.jpg */}
-          <div className="mt-3 min-h-[42px] bg-white rounded-full pl-3 pr-2 py-1 flex items-center justify-between gap-2 shadow-sm">
-            <img
-              src={`${import.meta.env.BASE_URL}assets/wingo-speaker-hd.png`}
-              alt=""
-              draggable={false}
-              className="w-[17px] h-[16px] object-contain shrink-0 pointer-events-none"
-            />
-            <p className="flex-1 text-[11.5px] leading-[1.3] text-[#1E2637] line-clamp-2 font-normal">
-              {isBn
-                ? 'আমাদের প্ল্যাটফর্ম দ্রুত জমা, উত্তোলন এবং ২৪/৭ অফিসিয়াল লাইভ চ্যাট সেবা প্রদান করে।'
-                : 'Attention! ! ! To all HGNICE, Curently our customer service only use LIVE CHAT WE'}
-            </p>
-            <button
-              type="button"
-              onClick={onSupport}
-              className="shrink-0 h-[27px] px-3 rounded-full border border-[#F95959]/65 bg-white text-[#1E2637] text-[12px] font-normal flex items-center gap-1 cursor-pointer active:bg-[#FFF5F5]"
-            >
-              <img
-                src={`${import.meta.env.BASE_URL}assets/wingo-detail-flame-hd.png`}
-                alt=""
-                draggable={false}
-                className="w-[10px] h-[12px] object-contain shrink-0 pointer-events-none"
-              />
-              <span>{isBn ? 'আরও' : 'Detail'}</span>
-            </button>
-          </div>
         </div>
 
-        {/* 4 Exact Mode Selector Tabs with real 1080p HD clock badges */}
-        <div className="px-3 -mt-4 relative z-10">
-          <div className="bg-[#F6F6F9] rounded-[12px] grid grid-cols-4 overflow-hidden shadow-[0_4px_12px_rgba(30,38,55,0.05)]">
+        {/* 4 Exact NeoXclub Mode Selector Tabs matching 2e71be77 */}
+        <div className="px-3 mt-1.5 relative z-10">
+          <div className="bg-[#1F1F1F] rounded-[12px] grid grid-cols-4 overflow-hidden border border-[#2B2B2E]/60">
             {(['30s', '1m', '3m', '5m'] as GameMode[]).map((m) => {
               const active = mode === m;
               return (
@@ -1332,12 +1380,20 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                   }}
                   className={`py-2.5 px-1 flex flex-col items-center justify-center gap-1 rounded-[12px] cursor-pointer transition-all ${
                     active
-                      ? 'bg-gradient-to-b from-[#FF9F96] via-[#FF7C73] to-[#F95959] text-white'
-                      : 'bg-transparent text-[#6C7589] active:bg-white/60'
+                      ? 'text-white shadow-[0_4px_14px_rgba(144,84,182,0.32)]'
+                      : 'bg-transparent text-[#9CA3AF] active:bg-white/5'
                   }`}
+                  style={
+                    active
+                      ? {
+                          background:
+                            'linear-gradient(180deg, #A136E8 0%, #9054B6 100%)',
+                        }
+                      : undefined
+                  }
                 >
                   <ClockBadge active={active} />
-                  <span className="text-[12px] font-normal leading-[1.2] text-center">
+                  <span className="text-[12px] font-medium leading-[1.2] text-center">
                     {MODE_META[m].short}
                     <br />
                     {MODE_META[m].line2}
@@ -1348,42 +1404,42 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
           </div>
         </div>
 
-        {/* Exact Notched Red Countdown Ticket matching b5297d14.jpg & 313dfb02.jpg */}
+        {/* Exact Notched Purple Countdown Ticket matching 2e71be77 & bdc7170c */}
         <div className="px-3 mt-3">
-          <div className="relative bg-gradient-to-r from-[#FF857B] via-[#F95959] to-[#FF766B] rounded-[12px] px-3.5 py-3 text-white flex items-stretch justify-between shadow-[0_6px_16px_rgba(249,89,89,0.2)] overflow-hidden">
-            {/* Semicircular top & bottom ticket notches */}
+          <div
+            className="relative rounded-[12px] px-3.5 py-3 text-white flex items-stretch justify-between overflow-hidden shadow-[0_8px_22px_rgba(126,34,206,0.28)]"
+            style={{
+              background:
+                'linear-gradient(90deg, #962CDC 0%, #8C25D5 55%, #7A15BD 100%)',
+            }}
+          >
+            {/* Semicircular #131313 ticket notches */}
             <span
               aria-hidden="true"
-              className="absolute left-1/2 -translate-x-1/2 -top-[8px] w-[16px] h-[16px] rounded-full bg-[#F7F7FF]"
+              className="absolute left-1/2 -translate-x-1/2 -top-[9px] w-[18px] h-[18px] rounded-full bg-[#131313]"
             />
             <span
               aria-hidden="true"
-              className="absolute left-1/2 -translate-x-1/2 -bottom-[8px] w-[16px] h-[16px] rounded-full bg-[#F7F7FF]"
+              className="absolute left-1/2 -translate-x-1/2 -bottom-[9px] w-[18px] h-[18px] rounded-full bg-[#131313]"
             />
             {/* Dashed vertical tear line */}
             <span
               aria-hidden="true"
-              className="absolute left-1/2 -translate-x-1/2 top-[12px] bottom-[12px] border-l border-dashed border-white/60"
+              className="absolute left-1/2 -translate-x-1/2 top-[13px] bottom-[13px] border-l border-dashed border-white/65"
             />
 
-            {/* Left Half: How to play + mode + 5 real glossy balls */}
+            {/* Left Half: How to play + mode + 5 glossy balls */}
             <div className="w-[48%] flex flex-col justify-between pr-2">
               <button
                 type="button"
-                onClick={() =>
-                  onToast(
-                    isBn
-                      ? 'কালার, নাম্বার অথবা Big/Small বেছে নিন'
-                      : 'Pick a color, number (0–9), or Big/Small'
-                  )
-                }
-                className="w-full h-[26px] rounded-full border border-white/80 flex items-center justify-center gap-1.5 text-[11.5px] font-normal active:bg-white/15 cursor-pointer"
+                onClick={() => setHowToPlayOpen(true)}
+                className="w-full h-[27px] rounded-full border border-white/80 flex items-center justify-center gap-1.5 text-[12px] font-medium active:bg-white/15 cursor-pointer"
               >
-                <FileText size={12} />
-                {isBn ? 'কিভাবে খেলতে হবে' : 'How to play'}
+                <FileText size={13} />
+                {isBn ? 'কিভাবে খেলবেন' : 'How to play'}
               </button>
 
-              <div className="text-[12px] font-normal text-white mt-2">
+              <div className="text-[12.5px] font-medium text-white mt-2">
                 {MODE_META[mode].label}
               </div>
 
@@ -1394,10 +1450,10 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               </div>
             </div>
 
-            {/* Right Half: Time remaining + chamfered white digit boxes + real period */}
+            {/* Right Half: Time remaining + white digit boxes + period */}
             <div className="w-[48%] flex flex-col items-end justify-between pl-2">
-              <span className="text-[12px] font-semibold tracking-wide">
-                {isBn ? 'অবশিষ্ট ক্রয়ের সময়' : 'Time remaining'}
+              <span className="text-[12.5px] font-semibold tracking-wide">
+                {isBn ? 'বাকি সময়' : 'Time remaining'}
               </span>
 
               <div className="my-1.5 flex items-center gap-[5px]">
@@ -1405,14 +1461,14 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                   ch === ':' ? (
                     <span
                       key={idx}
-                      className="w-[13px] h-[30px] bg-white text-[#1E2637] font-bold text-[18px] flex items-center justify-center"
+                      className="w-[12px] h-[30px] bg-white text-[#ED4E4E] font-bold text-[18px] flex items-center justify-center rounded-[2px]"
                     >
                       :
                     </span>
                   ) : (
                     <span
                       key={idx}
-                      className="w-[23px] h-[30px] bg-white text-[#1E2637] font-bold text-[19px] flex items-center justify-center tabular-nums"
+                      className="w-[23px] h-[30px] bg-white text-[#ED4E4E] font-bold text-[19px] flex items-center justify-center tabular-nums rounded-[2px]"
                       style={
                         idx === 0
                           ? {
@@ -1440,36 +1496,36 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
           </div>
         </div>
 
-        {/* HD Betting Panel */}
+        {/* Dark NeoXclub Betting Panel matching 2e71be77 & bdc7170c */}
         <div className="px-3 mt-3">
-          <div className="relative bg-white rounded-[14px] p-3 shadow-[0_2px_10px_rgba(30,38,55,0.04)]">
+          <div className="relative bg-[#131313] rounded-[14px] pt-1 pb-2">
             {/* Green / Violet / Red */}
             <div className="grid grid-cols-3 gap-2.5">
               <button
                 type="button"
                 onClick={() => openBetSheet('Green')}
-                className="h-[34px] rounded-tr-[10px] rounded-bl-[10px] bg-[#18B660] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(24,182,96,0.28)] active:scale-[0.97] cursor-pointer touch-manipulation"
+                className="h-[38px] rounded-tr-[10px] rounded-bl-[10px] bg-[#10B981] text-white text-[14.5px] font-semibold active:scale-[0.97] cursor-pointer touch-manipulation"
               >
                 {isBn ? 'সবুজ' : 'Green'}
               </button>
               <button
                 type="button"
                 onClick={() => openBetSheet('Violet')}
-                className="h-[34px] rounded-[8px] bg-[#B659FE] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(182,89,254,0.28)] active:scale-[0.97] cursor-pointer touch-manipulation"
+                className="h-[38px] rounded-[8px] bg-[#A855F7] text-white text-[14.5px] font-semibold active:scale-[0.97] cursor-pointer touch-manipulation"
               >
                 {isBn ? 'বেগুনি' : 'Violet'}
               </button>
               <button
                 type="button"
                 onClick={() => openBetSheet('Red')}
-                className="h-[34px] rounded-tl-[10px] rounded-br-[10px] bg-[#F95959] text-white text-[13.5px] font-semibold shadow-[0_3px_8px_rgba(249,89,89,0.28)] active:scale-[0.97] cursor-pointer touch-manipulation"
+                className="h-[38px] rounded-tl-[10px] rounded-br-[10px] bg-[#EF4444] text-white text-[14.5px] font-semibold active:scale-[0.97] cursor-pointer touch-manipulation"
               >
                 {isBn ? 'লাল' : 'Red'}
               </button>
             </div>
 
-            {/* 10 HD 3D Poker-Chip Lottery Balls (0–9) */}
-            <div className="mt-3 bg-[#F6F7FB] rounded-[12px] p-2.5 grid grid-cols-5 gap-2.5">
+            {/* 10 HD 3D Lottery Balls (0–9) in dark #1F1F1F tray */}
+            <div className="mt-3 bg-[#1F1F1F] border border-[#2B2B2E]/60 rounded-[12px] p-2.5 grid grid-cols-5 gap-2.5">
               {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
                 <button
                   key={n}
@@ -1484,13 +1540,13 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
             </div>
 
             {/* Random + X1..X100 Multipliers */}
-            <div className="mt-3 flex items-center gap-1.5 overflow-x-auto">
+            <div className="mt-3 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 onClick={handleRandomPick}
-                className="shrink-0 h-[30px] px-2.5 rounded-[7px] border border-[#F95959] text-[#F95959] text-[11.5px] font-medium active:bg-[#FFF5F5] cursor-pointer whitespace-nowrap touch-manipulation"
+                className="shrink-0 h-[32px] px-3 rounded-[7px] border border-[#EF4444] text-[#F87171] bg-transparent text-[12px] font-medium active:bg-[#EF4444]/15 cursor-pointer whitespace-nowrap touch-manipulation"
               >
-                {isBn ? 'এলোমেলো' : 'Random'}
+                {isBn ? 'র‍্যান্ডম' : 'Random'}
               </button>
               {MULTIPLIERS.map((m) => {
                 const active = multiplier === m;
@@ -1499,10 +1555,10 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     key={m}
                     type="button"
                     onClick={() => setMultiplier(m)}
-                    className={`flex-1 min-w-[35px] h-[30px] rounded-[7px] text-[11.5px] font-semibold cursor-pointer touch-manipulation ${
+                    className={`flex-1 min-w-[36px] h-[32px] rounded-[7px] text-[12px] font-semibold cursor-pointer touch-manipulation ${
                       active
-                        ? 'bg-[#18B660] text-white'
-                        : 'bg-[#F2F3F7] text-[#5E677A] active:bg-[#E7E9F1]'
+                        ? 'bg-[#10B981] text-white'
+                        : 'bg-[#1F1F1F] text-[#B8B8C4] active:bg-[#2B2B30]'
                     }`}
                   >
                     X{m}
@@ -1512,37 +1568,37 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
             </div>
 
             {/* Big / Small Split Pill */}
-            <div className="mt-3 px-2 grid grid-cols-2">
+            <div className="mt-3 px-1 grid grid-cols-2">
               <button
                 type="button"
                 onClick={() => openBetSheet('Big')}
-                className="h-[38px] rounded-l-full bg-[#FFAA57] text-white text-[14px] font-bold shadow-[0_3px_8px_rgba(255,170,87,0.3)] active:opacity-90 cursor-pointer touch-manipulation"
+                className="h-[40px] rounded-l-full bg-[#EA7A36] text-white text-[15px] font-bold active:opacity-90 cursor-pointer touch-manipulation"
               >
                 {isBn ? 'বড়' : 'Big'}
               </button>
               <button
                 type="button"
                 onClick={() => openBetSheet('Small')}
-                className="h-[38px] rounded-r-full bg-[#6EA7F4] text-white text-[14px] font-bold shadow-[0_3px_8px_rgba(110,167,244,0.3)] active:opacity-90 cursor-pointer touch-manipulation"
+                className="h-[40px] rounded-r-full bg-[#6EA8FE] text-white text-[15px] font-bold active:opacity-90 cursor-pointer touch-manipulation"
               >
                 {isBn ? 'ছোট' : 'Small'}
               </button>
             </div>
 
-            {/* Exact Last 5s Lock Overlay — pixel-measured 1:1 from 313dfb02.jpg (1006×823 overlay, 302×462 cards = w-[30%] aspect-[302/462] = 56.1% height, gap 12.7%, flat bg-black/60, #F6F6F6 cards, #F95959 digits filling 62% height) */}
+            {/* Exact Last 5s Lock Overlay matching df361e71.jpg (#313131 borderless cards, #8C64D4 digits) */}
             {locked && (
               <div
                 aria-hidden="true"
-                className="absolute inset-0 rounded-[14px] bg-black/60 z-20 flex items-center justify-center gap-[12.7%] pointer-events-auto"
+                className="absolute inset-0 rounded-[14px] bg-black/45 z-20 flex items-center justify-center gap-[9%] pointer-events-auto"
               >
-                <span className="w-[30%] aspect-[302/462] rounded-[12px] bg-[#F6F6F6] flex items-center justify-center overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.22)]">
+                <span className="w-[34%] aspect-[302/462] rounded-[14px] bg-[#313131] flex items-center justify-center overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.42)]">
                   <svg viewBox="0 0 302 462" className="w-full h-full">
                     <text
                       x="151"
                       y="238"
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fill="#F95959"
+                      fill="#8C64D4"
                       fontFamily="DM Sans, -apple-system, BlinkMacSystemFont, sans-serif"
                       fontSize="398"
                       fontWeight="600"
@@ -1551,14 +1607,14 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     </text>
                   </svg>
                 </span>
-                <span className="w-[30%] aspect-[302/462] rounded-[12px] bg-[#F6F6F6] flex items-center justify-center overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.22)]">
+                <span className="w-[34%] aspect-[302/462] rounded-[14px] bg-[#313131] flex items-center justify-center overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.42)]">
                   <svg viewBox="0 0 302 462" className="w-full h-full">
                     <text
                       x="151"
                       y="238"
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fill="#F95959"
+                      fill="#8C64D4"
                       fontFamily="DM Sans, -apple-system, BlinkMacSystemFont, sans-serif"
                       fontSize="398"
                       fontWeight="600"
@@ -1570,24 +1626,24 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               </div>
             )}
 
-            {/* Transient dark center pill toast matching reference screenshot */}
+            {/* Transient dark center pill toast */}
             {betPillToast && (
-              <div className="pointer-events-none absolute left-1/2 top-[34%] -translate-x-1/2 -translate-y-1/2 z-30 bg-black/75 text-white text-[13px] font-medium px-5 py-2.5 rounded-[8px] shadow-lg whitespace-nowrap">
+              <div className="pointer-events-none absolute left-1/2 top-[34%] -translate-x-1/2 -translate-y-1/2 z-30 bg-[#1F1F1F] border border-[#A875F8]/50 text-white text-[13px] font-medium px-5 py-2.5 rounded-[8px] shadow-xl whitespace-nowrap">
                 {betPillToast}
               </div>
             )}
           </div>
         </div>
 
-        {/* Exact Horizontally-Scrollable Tab Bar matching 313dfb02.jpg */}
+        {/* Exact Horizontally-Scrollable Tab Bar matching bdc7170c */}
         <div
           ref={tabBarRef}
-          className="px-3 pt-3.5 pb-3 flex items-center gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="px-3 pt-2.5 pb-3 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {(
             [
-              { id: 'game', label: isBn ? 'খেলা রেকর্ড' : 'Game history' },
-              { id: 'chart', label: isBn ? 'চার্ট প্রবণতা' : 'Chart' },
+              { id: 'game', label: isBn ? 'গেম ইতিহাস' : 'Game history' },
+              { id: 'chart', label: isBn ? 'চার্ট' : 'Chart' },
               { id: 'strategy', label: isBn ? 'কৌশল অনুসরণ' : 'Follow Strategy' },
               { id: 'my', label: isBn ? 'আমার ইতিহাস' : 'My history' },
             ] as Array<{ id: WinGoTab; label: string }>
@@ -1599,11 +1655,19 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 data-tab={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`shrink-0 min-w-[116px] h-[36px] rounded-[8px] px-3.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors ${
+                className={`shrink-0 min-w-[104px] h-[36px] rounded-[8px] px-3.5 text-[13px] whitespace-nowrap cursor-pointer transition-all ${
                   active
-                    ? 'bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white font-semibold shadow-[0_3px_10px_rgba(249,89,89,0.22)]'
-                    : 'bg-white text-[#6C7589] font-normal shadow-[0_2px_6px_rgba(30,38,55,0.05)]'
+                    ? 'text-white font-semibold shadow-[0_4px_14px_rgba(159,103,250,0.32)]'
+                    : 'bg-[#1F1F1F] text-[#B8B8C4] font-normal'
                 }`}
+                style={
+                  active
+                    ? {
+                        background:
+                          'linear-gradient(180deg, #E693FA 0%, #D763F2 38%, #A54AEB 74%, #6C60F2 100%)',
+                      }
+                    : undefined
+                }
               >
                 {t.label}
               </button>
@@ -1611,21 +1675,21 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
           })}
         </div>
 
-        {/* TAB 1: EXACT GAME HISTORY TABLE MATCHING e103e743.jpg */}
+        {/* TAB 1: EXACT DARK GAME HISTORY TABLE MATCHING bdc7170c */}
         {tab === 'game' && (
           <div className="px-3 pb-10">
-            <div className="rounded-[10px] overflow-hidden bg-white shadow-[0_1px_6px_rgba(30,38,55,0.04)]">
+            <div className="rounded-[10px] overflow-hidden bg-[#1F1F1F]">
               <div
-                className="grid grid-cols-[1.7fr_0.75fr_0.95fr_0.7fr] bg-[#F95959] text-white text-[13.5px] font-semibold h-[44px] items-center text-center"
+                className="grid grid-cols-[1.7fr_0.75fr_0.95fr_0.7fr] bg-[#8C64D4] text-white text-[13.5px] font-semibold h-[44px] items-center text-center"
                 style={{ fontFamily: "'Roboto', 'Helvetica Neue', Arial, sans-serif" }}
               >
-                <span>{isBn ? 'সমস্যা' : 'Period'}</span>
+                <span>{isBn ? 'পর্ব' : 'Period'}</span>
                 <span>{isBn ? 'সংখ্যা' : 'Number'}</span>
-                <span>{isBn ? 'আকার' : 'Big Small'}</span>
+                <span>{isBn ? 'বড় ছোট' : 'Big Small'}</span>
                 <span>{isBn ? 'রং' : 'Color'}</span>
               </div>
               {pageRows.length === 0 && (
-                <div className="py-10 px-4 text-center text-[12.5px] text-[#7A8499]">
+                <div className="py-10 px-4 text-center text-[12.5px] text-[#9E9EA8]">
                   {loadingLiveHistory
                     ? isBn
                       ? 'আসল মার্কেট হিস্টোরি লোড হচ্ছে...'
@@ -1639,15 +1703,15 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 const colors = getColorsForNumber(row.number);
                 const big = isBig(row.number);
                 const solidColor =
-                  row.number % 2 === 0 ? '#F46363' : '#29B66A';
+                  row.number % 2 === 0 ? '#F04A4B' : '#29B66A';
                 const numFont = "'Roboto', 'Helvetica Neue', Arial, sans-serif";
                 return (
                   <div
                     key={row.period}
-                    className="grid grid-cols-[1.7fr_0.75fr_0.95fr_0.7fr] h-[42px] items-center text-center border-b border-[#F2F2F2] last:border-b-0"
+                    className="grid grid-cols-[1.7fr_0.75fr_0.95fr_0.7fr] h-[42px] items-center text-center border-b border-[#2B2B2E] last:border-b-0"
                     style={{ fontFamily: numFont }}
                   >
-                    <span className="text-[13px] text-[#1E2637] font-normal tabular-nums">
+                    <span className="text-[13px] text-[#E5E5EC] font-normal tabular-nums">
                       {row.period}
                     </span>
                     <span className="flex items-center justify-center">
@@ -1728,7 +1792,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                         </span>
                       )}
                     </span>
-                    <span className="text-[13px] text-[#1E2637] font-normal">
+                    <span className="text-[13px] text-[#E5E5EC] font-normal">
                       {isBn ? (big ? 'বড়' : 'ছোট') : big ? 'Big' : 'Small'}
                     </span>
                     <div className="flex items-center justify-center gap-2">
@@ -1756,17 +1820,17 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               })}
             </div>
 
-            <div className="mt-3 bg-white rounded-[10px] py-3 flex items-center justify-center gap-8 shadow-[0_1px_4px_rgba(30,38,55,0.04)]">
+            <div className="mt-3 bg-[#1F1F1F] rounded-[10px] py-3 flex items-center justify-center gap-8">
               <button
                 type="button"
                 aria-label="Previous page"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="w-[34px] h-[34px] rounded-[7px] bg-[#F2F3F7] text-[#6C7589] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                className="w-[34px] h-[34px] rounded-[7px] bg-[#2D2D32] text-[#D1D5DB] flex items-center justify-center disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="text-[12.5px] text-[#333B4A] font-semibold tabular-nums">
+              <span className="text-[12.5px] text-[#E5E5EC] font-semibold tabular-nums">
                 {safePage}/{totalPages}
               </span>
               <button
@@ -1774,7 +1838,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 aria-label="Next page"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="w-[34px] h-[34px] rounded-[7px] bg-[#F95959] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                className="w-[34px] h-[34px] rounded-[7px] bg-[#8C64D4] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer"
               >
                 <ChevronRight size={16} />
               </button>
@@ -1782,25 +1846,25 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
           </div>
         )}
 
-        {/* TAB 2: HD CHART WITH PIXEL-ALIGNED SHARED 36%/56%/8% GRID & CONTINUOUS RED POLYLINE (dadd7b99.jpg) */}
+        {/* TAB 2: DARK CHART WITH RED POLYLINE MATCHING 5b5e4552 & 9405523e */}
         {tab === 'chart' && (
           <div className="px-3 pb-10">
-            <div className="rounded-[10px] overflow-hidden bg-white shadow-[0_1px_6px_rgba(30,38,55,0.05)]">
-              <div className="grid grid-cols-[36%_56%_8%] bg-[#F95959] text-white text-[13px] font-semibold h-[42px] items-center px-2">
-                <span className="pl-0.5">{isBn ? 'সমস্যা' : 'Period'}</span>
+            <div className="rounded-[10px] overflow-hidden bg-[#1F1F1F]">
+              <div className="grid grid-cols-[36%_56%_8%] bg-[#8C64D4] text-white text-[13px] font-semibold h-[42px] items-center px-2">
+                <span className="pl-0.5">{isBn ? 'পর্ব' : 'Period'}</span>
                 <span className="text-center">{isBn ? 'সংখ্যা' : 'Number'}</span>
                 <span />
               </div>
 
-              {/* Statistic (last 100 Periods) — exact same 36%/56%/8% column grid */}
-              <div className="px-2 py-2.5 border-b border-[#F2F3F7] text-[10.5px] text-[#5E677A] space-y-1.5">
+              {/* Statistic (last 100 Periods) */}
+              <div className="px-2 py-2.5 border-b border-[#2B2B2E] text-[10.5px] text-[#B8B8C4] space-y-1.5">
                 <div className="grid grid-cols-[36%_56%_8%] items-center">
-                  <span className="font-bold text-[#1E2637] text-[12px] pl-0.5">
+                  <span className="font-bold text-white text-[12px] pl-0.5">
                     {isBn ? 'পরিসংখ্যান' : 'Statistic'}
                   </span>
-                  <span className="text-[#1E2637] font-medium pl-0.5">
+                  <span className="text-[#E5E5EC] font-medium pl-0.5">
                     {isBn
-                      ? 'বেটিং সহকারী (গত ১০০টি সমস্যা)'
+                      ? '(শেষ 100 পর্ব)'
                       : '(last 100 Periods)'}
                   </span>
                   <span />
@@ -1844,7 +1908,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     className="grid grid-cols-[36%_56%_8%] items-center"
                   >
                     <span className="truncate pr-1 pl-0.5">{statRow.label}</span>
-                    <div className="grid grid-cols-10 text-center text-[10px] text-[#7A8499] tabular-nums">
+                    <div className="grid grid-cols-10 text-center text-[10px] text-[#9E9EA8] tabular-nums">
                       {statRow.data.map((v, idx) => (
                         <span key={idx}>{v}</span>
                       ))}
@@ -1887,9 +1951,9 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                   return (
                     <div
                       key={row.period}
-                      className="relative grid grid-cols-[36%_56%_8%] h-[44px] items-center px-2 border-b border-[#F2F3F7] last:border-b-0"
+                      className="relative grid grid-cols-[36%_56%_8%] h-[44px] items-center px-2 border-b border-[#2B2B2E] last:border-b-0"
                     >
-                      <span className="text-[clamp(10px,2.95vw,11.5px)] text-[#1E2637] font-normal tabular-nums tracking-[-0.02em] truncate pr-1 pl-0.5">
+                      <span className="text-[clamp(10px,2.95vw,11.5px)] text-[#E5E5EC] font-normal tabular-nums tracking-[-0.02em] truncate pr-1 pl-0.5">
                         {row.period}
                       </span>
                       <div className="grid grid-cols-10 items-center text-center">
@@ -1921,7 +1985,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                               className={`w-[clamp(14px,4.1vw,16px)] h-[clamp(14px,4.1vw,16px)] mx-auto rounded-full text-[clamp(8.5px,2.4vw,9.5px)] leading-none flex items-center justify-center ${
                                 hit
                                   ? `relative z-20 ${hitClass} font-semibold shadow-sm`
-                                  : 'relative z-0 border border-[#C9CFDC] text-[#A2AAB9] bg-transparent'
+                                  : 'relative z-0 border border-[#52525B] text-[#9E9EA8] bg-transparent'
                               }`}
                             >
                               {d}
@@ -1942,17 +2006,17 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               </div>
             </div>
 
-            <div className="mt-3 bg-white rounded-[10px] py-3 flex items-center justify-center gap-8 shadow-[0_1px_4px_rgba(30,38,55,0.04)]">
+            <div className="mt-3 bg-[#1F1F1F] rounded-[10px] py-3 flex items-center justify-center gap-8">
               <button
                 type="button"
                 aria-label="Previous page"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="w-[34px] h-[34px] rounded-[7px] bg-[#F2F3F7] text-[#6C7589] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                className="w-[34px] h-[34px] rounded-[7px] bg-[#2D2D32] text-[#D1D5DB] flex items-center justify-center disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft size={16} />
               </button>
-              <span className="text-[12.5px] text-[#333B4A] font-semibold tabular-nums">
+              <span className="text-[12.5px] text-[#E5E5EC] font-semibold tabular-nums">
                 {safePage}/{totalPages}
               </span>
               <button
@@ -1960,7 +2024,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 aria-label="Next page"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="w-[34px] h-[34px] rounded-[7px] bg-[#F95959] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                className="w-[34px] h-[34px] rounded-[7px] bg-[#A875F8] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer"
               >
                 <ChevronRight size={16} />
               </button>
@@ -1968,22 +2032,22 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
           </div>
         )}
 
-        {/* TAB 3: EXACT FOLLOW STRATEGY MATCHING SCREENSHOT 4265116e.jpg */}
+        {/* TAB 3: DARK FOLLOW STRATEGY MATCHING 6b4eadeb */}
         {tab === 'strategy' && (
           <div className="px-3 pb-10 space-y-3">
             {/* Top Betting Strategy Status Card */}
-            <div className="bg-white rounded-[10px] p-3 shadow-[0_1px_6px_rgba(30,38,55,0.04)]">
+            <div className="bg-[#1F1F1F] rounded-[12px] p-3 border border-[#2B2B2E]">
               <div className="flex items-center justify-between mb-2.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[14.5px] font-bold text-[#1E2637]">
-                    {isBn ? 'বেটিং কৌশল' : 'Betting Strategy'}
+                  <span className="text-[14.5px] font-bold text-white">
+                    {isBn ? 'বাজির কৌশল' : 'Betting Strategy'}
                   </span>
-                  <HelpCircle size={14} className="text-[#9BA3B4]" />
+                  <HelpCircle size={14} className="text-[#8E8E98]" />
                 </div>
                 <button
                   type="button"
                   onClick={() => setTab('my')}
-                  className="h-[24px] px-2.5 rounded-[5px] bg-[#E3F9EE] text-[#18B660] text-[11.5px] font-medium flex items-center gap-1 cursor-pointer active:opacity-80"
+                  className="h-[26px] px-2.5 rounded-[6px] bg-[#10B981]/15 border border-[#10B981]/40 text-[#34D399] text-[12px] font-medium flex items-center gap-1 cursor-pointer active:opacity-80"
                 >
                   <Clock size={12} />
                   {isBn ? 'ইতিহাস' : 'History'}
@@ -1991,19 +2055,19 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               </div>
 
               {activeStrategy ? (
-                <div className="bg-[#F6F6F6] rounded-[8px] p-3 space-y-2 text-[12px]">
+                <div className="bg-[#26262B] rounded-[10px] p-3 space-y-2 text-[12px]">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <img
                         src={`${import.meta.env.BASE_URL}assets/wingo-lion-avatar.png`}
                         alt="Strategy"
-                        className="w-[28px] h-[28px] rounded-full object-cover shrink-0"
+                        className="w-[30px] h-[30px] rounded-full object-cover shrink-0"
                       />
                       <div>
-                        <div className="font-bold text-[#1E2637] leading-tight">
+                        <div className="font-bold text-white leading-tight">
                           {activeStrategy.title} · {activeStrategy.tag}
                         </div>
-                        <div className="text-[10.5px] text-[#18B660] font-semibold">
+                        <div className="text-[10.5px] text-[#34D399] font-semibold">
                           {isBn ? 'সক্রিয় কৌশল চলছে' : 'Active strategy running'}
                         </div>
                       </div>
@@ -2015,37 +2079,37 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                         setActiveStrategy(null);
                         saveActiveStrategy(null);
                       }}
-                      className="px-2.5 py-1 rounded-[5px] bg-[#FFECEC] text-[#F95959] text-[11px] font-semibold cursor-pointer"
+                      className="px-2.5 py-1 rounded-[5px] bg-[#EF4444]/20 text-[#F87171] text-[11px] font-semibold cursor-pointer"
                     >
                       {isBn ? 'বন্ধ' : 'Stop'}
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                    <div className="bg-white rounded-[6px] py-1.5 px-1">
-                      <div className="text-[10px] text-[#8C95A6]">
+                    <div className="bg-[#1B1B1E] rounded-[6px] py-1.5 px-1">
+                      <div className="text-[10px] text-[#9E9EA8]">
                         {isBn ? 'বাকি রাউন্ড' : 'Remaining'}
                       </div>
-                      <div className="font-bold text-[#1E2637] tabular-nums">
+                      <div className="font-bold text-white tabular-nums">
                         {activeStrategy.remainingRounds}/{activeStrategy.totalRounds}
                       </div>
                     </div>
-                    <div className="bg-white rounded-[6px] py-1.5 px-1">
-                      <div className="text-[10px] text-[#8C95A6]">
+                    <div className="bg-[#1B1B1E] rounded-[6px] py-1.5 px-1">
+                      <div className="text-[10px] text-[#9E9EA8]">
                         {isBn ? 'পরের বেট' : 'Next wager'}
                       </div>
-                      <div className="font-bold text-[#F5A623] tabular-nums">
+                      <div className="font-bold text-[#F2C94C] tabular-nums">
                         ৳{activeStrategy.currentAmount.toFixed(0)}
                       </div>
                     </div>
-                    <div className="bg-white rounded-[6px] py-1.5 px-1">
-                      <div className="text-[10px] text-[#8C95A6]">
+                    <div className="bg-[#1B1B1E] rounded-[6px] py-1.5 px-1">
+                      <div className="text-[10px] text-[#9E9EA8]">
                         {isBn ? 'লাভ/ক্ষতি' : 'Session P/L'}
                       </div>
                       <div
                         className={`font-bold tabular-nums ${
                           activeStrategy.sessionProfit >= 0
-                            ? 'text-[#18B660]'
-                            : 'text-[#F95959]'
+                            ? 'text-[#34D399]'
+                            : 'text-[#F87171]'
                         }`}
                       >
                         {activeStrategy.sessionProfit >= 0 ? '+' : ''}৳
@@ -2055,29 +2119,27 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="bg-[#F6F6F6] rounded-[8px] py-6 px-3 flex flex-col items-center justify-center gap-2">
+                <div className="bg-[#262629] rounded-[10px] py-6 px-3 flex flex-col items-center justify-center gap-2">
                   <img
-                    src={`${import.meta.env.BASE_URL}assets/wingo-strategy-empty.png`}
+                    src={`${import.meta.env.BASE_URL}assets/neox/neox-empty-records.png`}
                     alt=""
                     draggable={false}
-                    className="w-[122px] h-auto object-contain select-none pointer-events-none"
+                    className="w-[74px] h-[74px] object-contain select-none pointer-events-none opacity-80"
                   />
-                  <span className="text-[12.5px] text-[#8C95A6] font-normal">
-                    {isBn
-                      ? 'অনুগ্রহ করে একটি কৌশল নির্বাচন করুন'
-                      : 'Please select a strategy'}
+                  <span className="text-[13px] text-[#9E9EA8] font-normal">
+                    {isBn ? 'একটি কৌশল বাছুন' : 'Please select a strategy'}
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Strategy Cards with real golden lion avatar */}
+            {/* Strategy Cards matching 6b4eadeb */}
             {STRATEGIES.map((st) => (
               <div
                 key={st.id}
-                className="bg-white rounded-[10px] p-3.5 shadow-[0_1px_6px_rgba(30,38,55,0.05)]"
+                className="bg-[#1F1F1F] rounded-[12px] p-3.5 border border-[#2B2B2E]"
               >
-                <div className="flex items-start gap-2.5">
+                <div className="flex items-start gap-3">
                   <img
                     src={`${import.meta.env.BASE_URL}assets/wingo-lion-avatar.png`}
                     alt={st.name}
@@ -2085,32 +2147,32 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     className="w-[46px] h-[46px] rounded-full object-cover shrink-0 pointer-events-none"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-[14px] font-bold text-[#1E2637] leading-tight">
+                    <div className="text-[14.5px] font-bold text-white leading-tight">
                       {isBn
                         ? st.title === 'BigSmall'
-                          ? 'বড়/ছোট'
+                          ? 'বড়ছোট'
                           : 'রং'
                         : st.title}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[#8C95A6]">
-                      <Users size={11} className="text-[#F95959] shrink-0" />
-                      <span className="text-[#F95959] font-semibold tabular-nums">
+                    <div className="mt-0.5 flex items-center gap-1 text-[11.5px] text-[#9E9EA8]">
+                      <Users size={12} className="text-[#F87171] shrink-0" />
+                      <span className="text-[#F87171] font-semibold tabular-nums">
                         {st.followers}
                       </span>
-                      <span>{isBn ? 'জন অনুসরণ করছেন' : 'followed'}</span>
+                      <span>{isBn ? 'অনুসৃত' : 'followed'}</span>
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] text-[#8C95A6] mr-0.5">
+                    <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11.5px] text-[#8E8E98] mr-0.5">
                         {st.name}
                       </span>
                       <span
-                        className={`px-2 py-[1px] rounded-full text-[10.5px] font-medium ${st.tagStyle}`}
+                        className={`px-2.5 py-[2px] rounded-full text-[11px] font-medium ${st.tagStyle}`}
                       >
                         {isBn
                           ? st.tag === 'follow'
-                            ? 'অনুসরণ'
+                            ? 'ফলো'
                             : st.tag === 'Big'
-                            ? 'বড়'
+                            ? 'বনাম'
                             : st.tag === 'red'
                             ? 'লাল'
                             : st.tag === 'Green'
@@ -2118,40 +2180,40 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                             : st.tag
                           : st.tag}
                       </span>
-                      <span className="px-2 py-[1px] rounded-full text-[10.5px] font-medium bg-[#F2F3F7] text-[#7A8499]">
+                      <span className="px-2.5 py-[2px] rounded-full text-[11px] font-medium bg-[#2C2C32] text-[#B8B8C4]">
                         {isBn ? 'মার্টিংগেল' : 'martingale'}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-3 space-y-1.5 text-[12px]">
+                <div className="mt-3 space-y-1.5 text-[12.5px]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[#8C95A6]">
-                      {isBn ? 'বিনিয়োগে রিটার্ন' : 'Return on Investment'}
+                    <span className="text-[#9E9EA8]">
+                      {isBn ? 'বিনিয়োগ রিটার্ন' : 'Return on Investment'}
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="text-[#F95959] font-bold text-[15px] tabular-nums">
+                      <span className="text-[#F87171] font-bold text-[15.5px] tabular-nums">
                         {st.roi}
                       </span>
-                      <HelpCircle size={12} className="text-[#B5BCC9]" />
+                      <HelpCircle size={12} className="text-[#73737C]" />
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1 text-[#8C95A6]">
+                    <span className="flex items-center gap-1 text-[#9E9EA8]">
                       {isBn ? 'মোট লাভ' : 'Total Profit'}
-                      <HelpCircle size={12} className="text-[#B5BCC9]" />
+                      <HelpCircle size={12} className="text-[#73737C]" />
                     </span>
-                    <span className="text-[#1E2637] font-semibold tabular-nums">
+                    <span className="text-white font-semibold tabular-nums">
                       {st.profit}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1 text-[#8C95A6]">
-                      {isBn ? 'মোট বেট পরিমাণ' : 'Total bet amount'}
-                      <HelpCircle size={12} className="text-[#B5BCC9]" />
+                    <span className="flex items-center gap-1 text-[#9E9EA8]">
+                      {isBn ? 'মোট পরিমাণ' : 'Total bet amount'}
+                      <HelpCircle size={12} className="text-[#73737C]" />
                     </span>
-                    <span className="text-[#1E2637] font-semibold tabular-nums">
+                    <span className="text-white font-semibold tabular-nums">
                       {st.totalBet}
                     </span>
                   </div>
@@ -2167,9 +2229,13 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     setStratExpanded(true);
                     setStrategyModalOpen(true);
                   }}
-                  className="mt-3 w-full h-[38px] rounded-[6px] bg-[#FF7B70] text-white text-[13.5px] font-semibold shadow-[0_3px_10px_rgba(249,89,89,0.22)] active:opacity-90 cursor-pointer"
+                  className="mt-3 w-full h-[40px] rounded-[8px] text-white text-[14px] font-semibold shadow-[0_4px_14px_rgba(159,103,250,0.3)] active:opacity-90 cursor-pointer"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)',
+                  }}
                 >
-                  {isBn ? 'কৌশল অনুসরণ করুন' : 'Follow Strategy'}
+                  {isBn ? 'কৌশল অনুসরণ' : 'Follow Strategy'}
                 </button>
               </div>
             ))}
@@ -2187,8 +2253,8 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
           );
           return (
             <div className="px-3 pb-10">
-              <div className="rounded-[10px] bg-white overflow-hidden shadow-[0_1px_6px_rgba(30,38,55,0.05)]">
-                {/* Top-right Detail/আরও > outlined pill matching 140118 */}
+              <div className="rounded-[12px] bg-[#1F1F1F] border border-[#2B2B2E] overflow-hidden">
+                {/* Top-right Detail outlined pill */}
                 <div className="px-3 pt-2.5 pb-1.5 flex justify-end">
                   <button
                     type="button"
@@ -2198,10 +2264,10 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                         prev ? null : myRows[0]?.id ?? null
                       );
                     }}
-                    className="h-[26px] px-3 rounded-full border border-[#F95959]/45 text-[#F95959] text-[12px] font-medium flex items-center gap-1 cursor-pointer active:bg-[#FFF5F5]"
+                    className="h-[26px] px-3 rounded-full border border-[#A875F8]/60 text-[#A875F8] text-[12px] font-medium flex items-center gap-1 cursor-pointer active:bg-[#A875F8]/10"
                   >
-                    <span>{isBn ? 'আরও' : 'Detail'}</span>
-                    <span className="w-[15px] h-[15px] rounded-full border border-[#F95959]/55 flex items-center justify-center">
+                    <span>{isBn ? 'বিস্তারিত' : 'Detail'}</span>
+                    <span className="w-[15px] h-[15px] rounded-full border border-[#A875F8]/65 flex items-center justify-center">
                       <ChevronRight size={10} strokeWidth={2.4} />
                     </span>
                   </button>
@@ -2210,22 +2276,22 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 {bets.length === 0 ? (
                   <div className="py-14 px-4 text-center">
                     <img
-                      src={`${import.meta.env.BASE_URL}assets/wingo-strategy-empty.png`}
+                      src={`${import.meta.env.BASE_URL}assets/neox/neox-empty-records.png`}
                       alt=""
                       draggable={false}
-                      className="w-[116px] h-auto mx-auto mb-2 object-contain opacity-90 pointer-events-none"
+                      className="w-[76px] h-[76px] mx-auto mb-2.5 object-contain opacity-80 pointer-events-none"
                     />
-                    <p className="text-[13px] font-medium text-[#6C7589]">
+                    <p className="text-[13px] font-medium text-[#B8B8C4]">
                       {isBn ? 'কোনো বেট হিস্ট্রি নেই' : 'No betting history yet'}
                     </p>
-                    <p className="text-[11.5px] text-[#9BA3B4] mt-1">
+                    <p className="text-[11.5px] text-[#8E8E98] mt-1">
                       {isBn
-                        ? 'উপর থেকে যেকোনো কালার, নাম্বার বা Big/Small বেট করলে এখানে দেখাবে'
+                        ? 'উপর থেকে যেকোনো কালার, নাম্বার বা বড়/ছোট বেট করলে এখানে দেখাবে'
                         : 'Place a bet above to see your live history here'}
                     </p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#F2F3F7]">
+                  <div className="divide-y divide-[#2B2B2E]">
                     {myRows.map((b) => {
                       const open = expandedBetId === b.id;
                       const resColors =
@@ -2259,19 +2325,19 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                                   : b.select}
                               </span>
                               <div className="min-w-0 leading-tight">
-                                <div className="text-[14.5px] font-normal text-[#1E2637] truncate tabular-nums flex items-center gap-1.5">
+                                <div className="text-[14.5px] font-normal text-white truncate tabular-nums flex items-center gap-1.5">
                                   <span>{b.period}</span>
                                   <svg
                                     viewBox="0 0 10 6"
                                     aria-hidden="true"
-                                    className={`w-[6.5px] h-[4.5px] shrink-0 text-[#333B4A] transition-transform ${
+                                    className={`w-[6.5px] h-[4.5px] shrink-0 text-[#9E9EA8] transition-transform ${
                                       open ? 'rotate-180' : ''
                                     }`}
                                   >
                                     <path d="M5 6L0 0h10L5 6z" fill="currentColor" />
                                   </svg>
                                 </div>
-                                <div className="mt-[2px] text-[12px] text-[#8B93A4] tabular-nums">
+                                <div className="mt-[2px] text-[12px] text-[#9E9EA8] tabular-nums">
                                   {b.createdAt}
                                 </div>
                               </div>
@@ -2279,21 +2345,21 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
 
                             <div className="flex flex-col items-end gap-1 shrink-0">
                               <span
-                                className={`min-w-[84px] h-[24px] inline-flex items-center justify-center px-2.5 rounded-[5px] border text-[12px] font-medium ${
+                                className={`min-w-[80px] h-[24px] inline-flex items-center justify-center px-2.5 rounded-[5px] border text-[12px] font-medium ${
                                   b.status === 'win'
-                                    ? 'border-[#18B660]/70 text-[#18B660]'
+                                    ? 'border-[#10B981]/80 text-[#10B981]'
                                     : b.status === 'lose'
-                                    ? 'border-[#F95959]/70 text-[#F95959]'
-                                    : 'border-[#F59E0B]/70 text-[#F59E0B]'
+                                    ? 'border-[#EF4444]/80 text-[#EF4444]'
+                                    : 'border-[#F59E0B]/80 text-[#F59E0B]'
                                 }`}
                               >
                                 {b.status === 'win'
                                   ? isBn
-                                    ? 'লটারি জয়'
+                                    ? 'জয়'
                                     : 'Win'
                                   : b.status === 'lose'
                                   ? isBn
-                                    ? 'জিতেনি'
+                                    ? 'হার'
                                     : 'Lose'
                                   : isBn
                                   ? 'অপেক্ষমান'
@@ -2302,10 +2368,10 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                               <span
                                 className={`text-[12.5px] font-medium tabular-nums leading-tight ${
                                   b.status === 'win'
-                                    ? 'text-[#18B660]'
+                                    ? 'text-[#10B981]'
                                     : b.status === 'lose'
-                                    ? 'text-[#F95959]'
-                                    : 'text-[#F59E0B]'
+                                    ? 'text-[#EF4444]'
+                                    : 'text-[#F2C94C]'
                                 }`}
                               >
                                 {b.status === 'win'
@@ -2318,16 +2384,16 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                           </button>
 
                           {open && (
-                            <div className="mt-2 pt-2 border-t border-[#F2F3F7] space-y-1 text-[13px]">
-                              <div className="font-semibold text-[#1E2637] text-[17px] mb-1 leading-tight">
+                            <div className="mt-2 pt-2 border-t border-[#2B2B2E] space-y-1.5 text-[13px]">
+                              <div className="font-semibold text-white text-[16px] mb-1 leading-tight">
                                 {isBn ? 'বিস্তারিত' : 'Details'}
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5">
-                                <div className="text-[#1E2637] text-[13px] leading-snug">
-                                  {isBn ? 'অর্ডার নাম্বার' : 'Order number'}
+                              <div className="bg-[#26262B] rounded-[6px] px-2.5 py-2">
+                                <div className="text-[#E5E5EC] text-[12.5px] leading-snug">
+                                  {isBn ? 'অর্ডার নম্বর' : 'Order number'}
                                 </div>
                                 <div className="mt-0.5 flex items-center gap-1.5">
-                                  <span className="text-[#7A8499] font-normal text-[12.5px] break-all tabular-nums">
+                                  <span className="text-[#9E9EA8] font-normal text-[12px] break-all tabular-nums">
                                     {b.orderNumber}
                                   </span>
                                   <button
@@ -2343,64 +2409,64 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                                       }
                                       onToast(
                                         isBn
-                                          ? 'অর্ডার নাম্বার কপি হয়েছে'
+                                          ? 'অর্ডার নম্বর কপি হয়েছে'
                                           : 'Order copied'
                                       );
                                     }}
-                                    className="p-0.5 text-[#5E677A] cursor-pointer shrink-0 active:opacity-60"
+                                    className="p-0.5 text-[#9E9EA8] cursor-pointer shrink-0 active:opacity-60"
                                   >
                                     <Copy size={14} />
                                   </button>
                                 </div>
                               </div>
 
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
-                                  {isBn ? 'সমস্যা' : 'Period'}
+                              <div className="bg-[#2A2A2D] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
+                                  {isBn ? 'পর্ব' : 'Period'}
                                 </span>
-                                <span className="text-[#7A8499] tabular-nums">
+                                <span className="text-[#B8B8C4] tabular-nums">
                                   {b.period}
                                 </span>
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
-                                  {isBn ? 'ক্রয় পরিমাণ' : 'Purchase amount'}
+                              <div className="bg-[#2A2A2D] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
+                                  {isBn ? 'পরিমাণ' : 'Purchase amount'}
                                 </span>
-                                <span className="text-[#7A8499] tabular-nums">
+                                <span className="text-[#B8B8C4] tabular-nums">
                                   ৳{formatMoney(b.totalAmount)}
                                 </span>
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
-                                  {isBn ? 'পরিমাণ' : 'Quantity'}
+                              <div className="bg-[#2A2A2D] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
+                                  {isBn ? 'সংখ্যা' : 'Quantity'}
                                 </span>
-                                <span className="text-[#7A8499] tabular-nums">
+                                <span className="text-[#B8B8C4] tabular-nums">
                                   {b.multiplier}
                                 </span>
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
-                                  {isBn ? 'কর বাদে পরিমাণ' : 'Amount after tax'}
+                              <div className="bg-[#2A2A2D] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
+                                  {isBn ? 'কর পরের পরিমাণ' : 'Amount after tax'}
                                 </span>
-                                <span className="text-[#F95959] font-normal tabular-nums">
+                                <span className="text-[#F04A4B] font-normal tabular-nums">
                                   ৳{formatMoney(b.afterTax)}
                                 </span>
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
+                              <div className="bg-[#26262B] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
                                   {isBn ? 'কর' : 'Tax'}
                                 </span>
-                                <span className="text-[#7A8499] tabular-nums">
+                                <span className="text-[#B8B8C4] tabular-nums">
                                   ৳{formatMoney(b.tax)}
                                 </span>
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
+                              <div className="bg-[#26262B] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
                                   {isBn ? 'ফলাফল' : 'Result'}
                                 </span>
                                 {b.resultNumber !== undefined ? (
                                   <span className="flex items-center gap-1.5 font-normal">
-                                    <span className="text-[#7A8499] tabular-nums">
+                                    <span className="text-[#E5E5EC] tabular-nums">
                                       {b.resultNumber}
                                     </span>
                                     {resColors.map((c) => (
@@ -2408,10 +2474,10 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                                         key={c}
                                         className={
                                           c === 'green'
-                                            ? 'text-[#18B660]'
+                                            ? 'text-[#10B981]'
                                             : c === 'red'
-                                            ? 'text-[#F95959]'
-                                            : 'text-[#DC3FF5]'
+                                            ? 'text-[#EF4444]'
+                                            : 'text-[#C084FC]'
                                         }
                                       >
                                         {translateColorName(c, isBn)}
@@ -2420,8 +2486,8 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                                     <span
                                       className={
                                         isBig(b.resultNumber)
-                                          ? 'text-[#FFA63F]'
-                                          : 'text-[#6EA7F4]'
+                                          ? 'text-[#F59E0B]'
+                                          : 'text-[#6EA8FE]'
                                       }
                                     >
                                       {isBn
@@ -2439,51 +2505,51 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
+                              <div className="bg-[#26262B] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
                                   {isBn ? 'নির্বাচন' : 'Select'}
                                 </span>
-                                <span className="text-[#7A8499]">
+                                <span className="text-[#B8B8C4]">
                                   {translateSelect(b.select, isBn)}
                                 </span>
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
-                                  {isBn ? 'অবস্থা' : 'Status'}
+                              <div className="bg-[#26262B] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
+                                  {isBn ? 'স্ট্যাটাস' : 'Status'}
                                 </span>
                                 <span
                                   className={`font-medium ${
                                     b.status === 'win'
-                                      ? 'text-[#18B660]'
+                                      ? 'text-[#10B981]'
                                       : b.status === 'lose'
-                                      ? 'text-[#F95959]'
+                                      ? 'text-[#EF4444]'
                                       : 'text-[#F59E0B]'
                                   }`}
                                 >
                                   {b.status === 'win'
                                     ? isBn
-                                      ? 'লটারি জয়'
+                                      ? 'জয়'
                                       : 'Win'
                                     : b.status === 'lose'
                                     ? isBn
-                                      ? 'জিতেনি'
+                                      ? 'হার'
                                       : 'Lose'
                                     : isBn
                                     ? 'অপেক্ষমান'
                                     : 'Pending'}
                                 </span>
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
-                                  {isBn ? 'জয়/হার' : 'Win/lose'}
+                              <div className="bg-[#26262B] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
+                                  {isBn ? 'জয় বা হার' : 'Win/lose'}
                                 </span>
                                 <span
                                   className={`font-medium tabular-nums ${
                                     b.status === 'win'
-                                      ? 'text-[#18B660]'
+                                      ? 'text-[#10B981]'
                                       : b.status === 'lose'
-                                      ? 'text-[#F95959]'
-                                      : 'text-[#8C95A6]'
+                                      ? 'text-[#EF4444]'
+                                      : 'text-[#9E9EA8]'
                                   }`}
                                 >
                                   {b.status === 'win'
@@ -2493,11 +2559,11 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                                     : '--'}
                                 </span>
                               </div>
-                              <div className="bg-[#F7F8FC] rounded-[6px] px-2.5 py-1.5 flex items-center justify-between">
-                                <span className="text-[#1E2637]">
-                                  {isBn ? 'অর্ডারের সময়' : 'Order time'}
+                              <div className="bg-[#26262B] rounded-[6px] px-2.5 py-2 flex items-center justify-between">
+                                <span className="text-[#E5E5EC]">
+                                  {isBn ? 'তৈরির সময়' : 'Order time'}
                                 </span>
-                                <span className="text-[#7A8499] tabular-nums">
+                                <span className="text-[#B8B8C4] tabular-nums">
                                   {b.createdAt}
                                 </span>
                               </div>
@@ -2511,17 +2577,17 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               </div>
 
               {/* Exact bottom pagination card */}
-              <div className="mt-3 bg-white rounded-[10px] py-3 flex items-center justify-center gap-8 shadow-[0_1px_4px_rgba(30,38,55,0.04)]">
+              <div className="mt-3 bg-[#1F1F1F] rounded-[10px] py-3 flex items-center justify-center gap-8">
                 <button
                   type="button"
                   aria-label="Previous page"
                   disabled={safeMyPage <= 1}
                   onClick={() => setMyPage((p) => Math.max(1, p - 1))}
-                  className="w-[34px] h-[34px] rounded-[7px] bg-[#F2F3F7] text-[#6C7589] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                  className="w-[34px] h-[34px] rounded-[7px] bg-[#2D2D32] text-[#D1D5DB] flex items-center justify-center disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft size={16} />
                 </button>
-                <span className="text-[12.5px] text-[#333B4A] font-semibold tabular-nums">
+                <span className="text-[12.5px] text-[#E5E5EC] font-semibold tabular-nums">
                   {safeMyPage}/{myTotalPages}
                 </span>
                 <button
@@ -2529,7 +2595,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                   aria-label="Next page"
                   disabled={safeMyPage >= myTotalPages}
                   onClick={() => setMyPage((p) => Math.min(myTotalPages, p + 1))}
-                  className="w-[34px] h-[34px] rounded-[7px] bg-[#F95959] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                  className="w-[34px] h-[34px] rounded-[7px] bg-[#A875F8] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronRight size={16} />
                 </button>
@@ -2539,18 +2605,18 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
         })()}
       </div>
 
-      {/* BET CONFIRMATION SHEET (Exact Chevron V-shape Header + Pre-sale Rules + Full i18n) */}
+      {/* DARK NEOXCLUB BET CONFIRMATION SHEET */}
       {activeSelect && (() => {
         const theme = getBetSheetTheme(activeSelect);
         const totalAmt = sheetBaseAmount * sheetQty;
         return (
           <div
             onClick={() => setActiveSelect(null)}
-            className="absolute inset-0 z-40 bg-black/50 flex items-end justify-center"
+            className="absolute inset-0 z-40 bg-black/65 flex items-end justify-center"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`w-full bg-white rounded-t-[16px] overflow-hidden shadow-2xl ${
+              className={`w-full bg-[#1F1F1F] text-white rounded-t-[16px] overflow-hidden shadow-2xl border-t border-[#2E2E35] ${
                 sheetClosing ? 'animate-sheet-down pointer-events-none' : 'animate-sheet-up'
               }`}
             >
@@ -2575,7 +2641,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
               <div className="px-4 pt-3 pb-4 space-y-4 text-[14px]">
                 {/* Balance Chips Row */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-[#1E2637] text-[15px]">
+                  <span className="font-medium text-[#E5E5EC] text-[15px]">
                     {isBn ? 'পরিমাণ' : 'Balance'}
                   </span>
                   <div className="flex gap-2">
@@ -2589,7 +2655,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                           className={`min-w-[38px] px-2.5 py-1.5 rounded-[4px] text-[13px] font-semibold cursor-pointer touch-manipulation ${
                             active
                               ? 'text-white shadow-sm'
-                              : 'bg-[#F2F3F7] text-[#333B4A]'
+                              : 'bg-[#2C2C32] text-[#D1D5DB]'
                           }`}
                           style={active ? { backgroundColor: theme.solid } : undefined}
                         >
@@ -2602,8 +2668,8 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
 
                 {/* Quantity Stepper Row */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-[#1E2637] text-[15px]">
-                    {isBn ? 'পরিমাণ' : 'Quantity'}
+                  <span className="font-medium text-[#E5E5EC] text-[15px]">
+                    {isBn ? 'সংখ্যা' : 'Quantity'}
                   </span>
                   <div className="flex items-center gap-2.5">
                     <button
@@ -2630,7 +2696,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                             : 1
                         );
                       }}
-                      className="w-[74px] h-[30px] text-center bg-[#F4F5F8] rounded-[4px] font-semibold text-[#1E2637] outline-none tabular-nums"
+                      className="w-[74px] h-[30px] text-center bg-[#2C2C32] rounded-[4px] font-semibold text-white outline-none tabular-nums"
                     />
                     <button
                       type="button"
@@ -2655,7 +2721,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                         className={`px-3 py-1.5 rounded-[5px] text-[12.5px] font-semibold cursor-pointer touch-manipulation ${
                           active
                             ? 'text-white shadow-sm'
-                            : 'bg-[#F2F3F7] text-[#333B4A]'
+                            : 'bg-[#2C2C32] text-[#D1D5DB]'
                         }`}
                         style={active ? { backgroundColor: theme.solid } : undefined}
                       >
@@ -2673,8 +2739,8 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                     onClick={() => setPreSaleAgreed((v) => !v)}
                     className={`w-[20px] h-[20px] rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
                       preSaleAgreed
-                        ? 'bg-[#FFC800] text-white'
-                        : 'border border-[#C9CDD4] bg-white'
+                        ? 'bg-[#A875F8] text-white'
+                        : 'border border-[#6B7280] bg-transparent'
                     }`}
                   >
                     {preSaleAgreed && <Check size={13} strokeWidth={3} />}
@@ -2682,14 +2748,14 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreSaleAgreed((v) => !v)}
-                    className="text-[#4E5969] cursor-pointer"
+                    className="text-[#C8C8D2] cursor-pointer"
                   >
                     {isBn ? 'আমি রাজী' : 'I agree'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreSaleModalOpen(true)}
-                    className="text-[#F95959] font-medium cursor-pointer"
+                    className="text-[#A875F8] font-medium cursor-pointer"
                   >
                     {isBn ? 'প্রাক-বিক্রয় নিয়ম' : 'Pre-sale rules'}
                   </button>
@@ -2701,7 +2767,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSelect(null)}
-                  className="bg-[#EDEDED] text-[#666666] text-[14px] font-medium cursor-pointer active:bg-[#E0E0E0] touch-manipulation"
+                  className="bg-[#2C2C32] text-[#C8C8D2] text-[14px] font-medium cursor-pointer active:bg-[#3A3A42] touch-manipulation"
                 >
                   {isBn ? 'বাতিল করুন' : 'Cancel'}
                 </button>
@@ -2721,23 +2787,74 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
         );
       })()}
 
-      {/* PRE-SALE RULES MODAL */}
-      {preSaleModalOpen && (
+      {/* EXACT DARK HOW TO PLAY / PRE-SALE RULES MODAL MATCHING a223a141 */}
+      {(preSaleModalOpen || howToPlayOpen) && (
         <div
           role="dialog"
           aria-modal="true"
-          onClick={() => setPreSaleModalOpen(false)}
-          className="absolute inset-0 z-50 bg-black/55 flex items-center justify-center p-5"
+          onClick={() => {
+            setPreSaleModalOpen(false);
+            setHowToPlayOpen(false);
+          }}
+          className="absolute inset-0 z-50 bg-black/65 flex items-center justify-center p-5"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[330px] bg-white rounded-[16px] overflow-hidden shadow-2xl animate-popup-bounce"
+            className="w-full max-w-[336px] bg-[#1F1F1F] rounded-[16px] overflow-hidden shadow-2xl border border-[#2E2E35]"
           >
-            <div className="bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white text-center py-3 text-[15px] font-bold">
-              {isBn ? 'প্রাক-বিক্রয় নিয়ম' : 'Pre-sale rules'}
+            <div
+              className="text-white text-center py-3 text-[16px] font-semibold"
+              style={{
+                background:
+                  'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)',
+              }}
+            >
+              {howToPlayOpen
+                ? `· wingo${mode} ·`
+                : isBn
+                ? 'প্রাক-বিক্রয় নিয়ম'
+                : 'Pre-sale rules'}
             </div>
-            <div className="p-4 text-[12.5px] leading-relaxed text-[#4E5969] max-h-[260px] overflow-y-auto space-y-2">
-              {isBn ? (
+            <div className="p-4 text-[13.5px] leading-relaxed text-[#E5E5EC] max-h-[300px] overflow-y-auto space-y-2.5">
+              {howToPlayOpen ? (
+                isBn ? (
+                  <>
+                    <p>
+                      {MODE_META[mode].duration} সেকেন্ডে ১টি পর্ব, শেষ ৫ সেকেন্ড ড্র এর জন্য অপেক্ষা। দিনরাত ২৪ ঘণ্টা খোলা থাকে।
+                    </p>
+                    <p>
+                      আপনি যদি ৳100 ট্রেড করেন, 2% সার্ভিস ফি কাটার পর আপনার কন্ট্রাক্ট পরিমাণ হবে ৳98:
+                    </p>
+                    <p>
+                      ১. সবুজ নির্বাচন: ফলাফল 1,3,7,9 হলে (98×2) = 196; ফলাফল 5 হলে (98×1.5) = 147।
+                    </p>
+                    <p>
+                      ২. লাল নির্বাচন: ফলাফল 2,4,6,8 হলে (98×2) = 196; ফলাফল 0 হলে (98×1.5) = 147।
+                    </p>
+                    <p>
+                      ৩. বেগুনি নির্বাচন: ফলাফল 0 বা 5 হলে (98×4.5) = 441। সংখ্যা (0–9): 9x। বড়/ছোট: 2x।
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {MODE_META[mode].duration} seconds 1 issue, {MODE_META[mode].duration - 5} seconds to order, 5 seconds waiting for the draw. It opens all day.
+                    </p>
+                    <p>
+                      If you spend 100 to trade, after deducting 2 service fee, your contract amount is 98:
+                    </p>
+                    <p>
+                      1. Select green: if the result shows 1,3,7,9 you will get (98×2) 196; If the result shows 5, you will get (98×1.5) 147.
+                    </p>
+                    <p>
+                      2. Select red: if the result shows 2,4,6,8 you will get (98×2) 196; If the result shows 0, you will get (98×1.5) 147.
+                    </p>
+                    <p>
+                      3. Violet: 4.5x on 0 or 5. Number (0–9): 9x. Big/Small: 2x.
+                    </p>
+                  </>
+                )
+              ) : isBn ? (
                 <>
                   <p>
                     ১. প্রতিটি অর্ডার থেকে ২% সার্ভিস ফি কাটা হয়। উদাহরণ: ৳100 বেট করলে ফি ৳2 এবং ট্রেড পরিমাণ ৳98।
@@ -2769,13 +2886,16 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 </>
               )}
             </div>
-            <div className="px-4 pb-4 flex justify-center">
+            <div className="px-8 pb-5 pt-1 flex justify-center">
               <button
                 type="button"
-                onClick={() => setPreSaleModalOpen(false)}
-                className="w-full h-[38px] rounded-full bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white text-[13.5px] font-semibold cursor-pointer"
+                onClick={() => {
+                  setPreSaleModalOpen(false);
+                  setHowToPlayOpen(false);
+                }}
+                className="w-full h-[40px] rounded-full bg-[#A875F8] text-white text-[14.5px] font-semibold cursor-pointer active:opacity-90"
               >
-                {isBn ? 'বুঝেছি' : 'I know'}
+                {isBn ? 'বন্ধ' : 'Close'}
               </button>
             </div>
           </div>
@@ -2794,13 +2914,19 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[356px] flex flex-col items-center gap-4"
           >
-            <div className="w-full bg-white rounded-[12px] overflow-hidden shadow-2xl">
-              <div className="bg-gradient-to-r from-[#F95959] to-[#FF7B70] text-white text-center py-2.5 text-[15.5px] font-semibold">
+            <div className="w-full bg-[#1F1F1F] text-white rounded-[14px] overflow-hidden shadow-2xl border border-[#2E2E35]">
+              <div
+                className="text-white text-center py-2.5 text-[15.5px] font-semibold"
+                style={{
+                  background:
+                    'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)',
+                }}
+              >
                 {isBn ? '· কৌশল সেটিংস ·' : '· Strategy settings ·'}
               </div>
               <div className="p-4 space-y-3.5">
                 <div>
-                  <label className="flex items-center gap-1.5 text-[13px] font-medium text-[#5E677A] mb-1.5">
+                  <label className="flex items-center gap-1.5 text-[13px] font-medium text-[#B8B8C4] mb-1.5">
                     <img
                       src={`${import.meta.env.BASE_URL}assets/wingo-strat-coin.png`}
                       alt=""
@@ -2819,14 +2945,14 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                       onChange={(e) =>
                         setStratAmount(Math.max(1, Number(e.target.value) || 1))
                       }
-                      className="flex-1 h-[38px] rounded-[6px] bg-[#F5F5F5] px-3 text-[14.5px] font-medium text-[#1E2637] outline-none tabular-nums"
+                      className="flex-1 h-[38px] rounded-[6px] bg-[#2C2C32] border border-[#3A3A44] px-3 text-[14.5px] font-medium text-white outline-none tabular-nums focus:border-[#A875F8]"
                     />
                     <button
                       type="button"
                       onClick={() =>
                         setStratAmount((v) => Math.max(1, Math.floor(v / 2)))
                       }
-                      className="h-[38px] min-w-[54px] px-3 rounded-[6px] bg-[#FF7B70] text-white font-semibold text-[13px] cursor-pointer active:opacity-85"
+                      className="h-[38px] min-w-[54px] px-3 rounded-[6px] bg-[#A875F8] text-white font-semibold text-[13px] cursor-pointer active:opacity-85"
                     >
                       1/2
                     </button>
@@ -2835,7 +2961,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                       onClick={() =>
                         setStratAmount((v) => Math.min(50000, v * 2))
                       }
-                      className="h-[38px] min-w-[54px] px-3 rounded-[6px] bg-[#FF7B70] text-white font-semibold text-[13px] cursor-pointer active:opacity-85"
+                      className="h-[38px] min-w-[54px] px-3 rounded-[6px] bg-[#A875F8] text-white font-semibold text-[13px] cursor-pointer active:opacity-85"
                     >
                       2X
                     </button>
@@ -2843,7 +2969,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="flex items-center gap-1.5 text-[13px] font-medium text-[#5E677A] mb-1.5">
+                  <label className="flex items-center gap-1.5 text-[13px] font-medium text-[#B8B8C4] mb-1.5">
                     <img
                       src={`${import.meta.env.BASE_URL}assets/wingo-strat-alarm.png`}
                       alt=""
@@ -2864,14 +2990,14 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                         Math.max(1, Math.min(100, Number(e.target.value) || 1))
                       )
                     }
-                    className="w-full h-[38px] rounded-[6px] bg-[#F5F5F5] px-3 text-[14.5px] font-medium text-[#1E2637] outline-none tabular-nums"
+                    className="w-full h-[38px] rounded-[6px] bg-[#2C2C32] border border-[#3A3A44] px-3 text-[14.5px] font-medium text-white outline-none tabular-nums focus:border-[#A875F8]"
                   />
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setStratExpanded((v) => !v)}
-                  className="mx-auto flex items-center gap-1 text-[12px] text-[#5E677A] cursor-pointer"
+                  className="mx-auto flex items-center gap-1 text-[12px] text-[#B8B8C4] cursor-pointer"
                 >
                   <span>{isBn ? 'আরও দেখুন' : 'Expand more'}</span>
                   {stratExpanded ? (
@@ -2883,31 +3009,31 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
 
                 {stratExpanded && (
                   <div className="space-y-1.5">
-                    <div className="text-[12.5px] font-medium text-[#5E677A]">
+                    <div className="text-[12.5px] font-medium text-[#B8B8C4]">
                       {isBn ? 'কৌশলের প্যারামিটার' : 'Strategy parameters'}
                     </div>
-                    <div className="bg-[#F6F6F6] rounded-[8px] p-3 space-y-2.5 text-[12.5px]">
+                    <div className="bg-[#26262B] border border-[#35353E] rounded-[8px] p-3 space-y-2.5 text-[12.5px]">
                       <div className="flex items-center justify-between">
-                        <span className="text-[#333B4A]">
+                        <span className="text-[#E5E5EC]">
                           {isBn ? 'বাকি রাউন্ড' : 'Remaining Rounds'}
                         </span>
-                        <span className="font-semibold text-[#1E2637] tabular-nums">
+                        <span className="font-semibold text-white tabular-nums">
                           {stratRounds}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[#333B4A]">
+                        <span className="text-[#E5E5EC]">
                           {isBn ? 'জয়ের পরে বেট' : 'wager after a win'}
                         </span>
-                        <span className="font-semibold text-[#F5A623] tabular-nums">
+                        <span className="font-semibold text-[#F2C94C] tabular-nums">
                           ৳{stratAmount.toFixed(2)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[#333B4A]">
+                        <span className="text-[#E5E5EC]">
                           {isBn ? 'হারের পরে বেট' : 'wager after a loss'}
                         </span>
-                        <span className="font-semibold text-[#F5A623] tabular-nums">
+                        <span className="font-semibold text-[#F2C94C] tabular-nums">
                           ৳
                           {(stratMartingale
                             ? stratAmount * 2
@@ -2916,7 +3042,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[#333B4A]">
+                        <span className="text-[#E5E5EC]">
                           {isBn
                             ? 'মার্টিংগেল চালু করবেন কি'
                             : 'Whether to enable martingale'}
@@ -2926,7 +3052,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                           aria-label="Toggle martingale"
                           onClick={() => setStratMartingale((v) => !v)}
                           className={`w-[42px] h-[22px] rounded-full p-[2px] cursor-pointer transition-colors ${
-                            stratMartingale ? 'bg-[#18B660]' : 'bg-[#DCDEE0]'
+                            stratMartingale ? 'bg-[#18B660]' : 'bg-[#45454F]'
                           }`}
                         >
                           <span
@@ -2966,7 +3092,7 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                           : `Demo lose (${simNum}) -৳${stratAmount.toFixed(2)}`
                       );
                     }}
-                    className="h-[38px] px-3.5 rounded-[6px] border border-[#E5E7EB] text-[#333B4A] font-medium text-[13px] flex items-center gap-1.5 cursor-pointer active:bg-[#F5F5F5] shrink-0"
+                    className="h-[38px] px-3.5 rounded-[6px] bg-[#2C2C32] border border-[#3E3E48] text-[#E5E5EC] font-medium text-[13px] flex items-center gap-1.5 cursor-pointer active:bg-[#383842] shrink-0"
                   >
                     <img
                       src={`${import.meta.env.BASE_URL}assets/wingo-strat-gamepad.png`}
@@ -2998,7 +3124,11 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
                       setStrategyModalOpen(false);
                       setTab('strategy');
                     }}
-                    className="flex-1 h-[38px] rounded-[6px] bg-[#FF7B70] text-white font-semibold text-[13.5px] shadow-[0_3px_10px_rgba(249,89,89,0.22)] cursor-pointer active:opacity-90"
+                    className="flex-1 h-[38px] rounded-[6px] text-white font-semibold text-[13.5px] cursor-pointer active:opacity-90"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)',
+                    }}
                   >
                     {isBn ? 'নিশ্চিত করুন' : 'Confirm'}
                   </button>
@@ -3018,22 +3148,72 @@ export const WinGoView: React.FC<WinGoViewProps> = ({
         </div>
       )}
 
-      {/* FLOATING ENERGY BOOST BADGE + INTERACTIVE SHEET + 4-STEP TOUR */}
-      <WinGoEnergyBoost
-        lang={lang}
-        modeLabel={MODE_META[mode].label}
-        period={round.period}
-        remaining={round.remaining}
-        energyAvailable={Math.max(0, Math.min(100, energyEarned) - energySpent)}
-        energyEarned={energyEarned}
-        energySpent={energySpent}
-        unlocked={energyUnlocked}
-        userBoosts={userBoosts}
-        lastRoundBoosts={lastRoundBoosts}
-        onSpendEnergy={handleSpendEnergy}
-        onTop3Change={handleEnergyTop3Change}
-        onToast={onToast}
-      />
+      {/* DRAGGABLE FLOATING NEOXCLUB DRAGON PEDESTAL MASCOT BUTTON */}
+      {!dragonOpen && (
+        <button
+          type="button"
+          aria-label={isBn ? 'সর্বশেষ পেডেস্টাল' : 'Latest Pedestal'}
+          onPointerDown={(e) => {
+            const btn = e.currentTarget;
+            const parent = btn.offsetParent as HTMLElement | null;
+            if (!parent) return;
+            btn.setPointerCapture(e.pointerId);
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const rect = btn.getBoundingClientRect();
+            const pRect = parent.getBoundingClientRect();
+            const origLeft = rect.left - pRect.left;
+            const origTop = rect.top - pRect.top;
+            let moved = false;
+
+            const onMove = (ev: PointerEvent) => {
+              const dx = ev.clientX - startX;
+              const dy = ev.clientY - startY;
+              if (Math.hypot(dx, dy) > 6) moved = true;
+              const nextLeft = Math.max(4, Math.min(pRect.width - rect.width - 4, origLeft + dx));
+              const nextTop = Math.max(56, Math.min(pRect.height - rect.height - 8, origTop + dy));
+              btn.style.left = `${nextLeft}px`;
+              btn.style.top = `${nextTop}px`;
+              btn.style.right = 'auto';
+              btn.style.bottom = 'auto';
+            };
+            const onUp = () => {
+              btn.removeEventListener('pointermove', onMove);
+              btn.removeEventListener('pointerup', onUp);
+              btn.removeEventListener('pointercancel', onUp);
+              if (!moved) setDragonOpen(true);
+            };
+            btn.addEventListener('pointermove', onMove);
+            btn.addEventListener('pointerup', onUp);
+            btn.addEventListener('pointercancel', onUp);
+          }}
+          className="absolute right-2.5 bottom-[118px] z-30 w-[56px] h-[56px] rounded-full shadow-[0_6px_18px_rgba(0,0,0,0.45)] cursor-grab active:cursor-grabbing touch-none select-none"
+        >
+          <img
+            src={`${import.meta.env.BASE_URL}assets/neox/neox-dragon-btn.png`}
+            alt="Dragon Pedestal"
+            draggable={false}
+            className="w-full h-full object-contain pointer-events-none select-none"
+          />
+        </button>
+      )}
+
+
+      {/* DRAGON PEDESTAL LIVE STREAK VIEW (bc738eeb) */}
+      {dragonOpen && (
+        <DragonPedestalView
+          lang={lang}
+          balance={balance}
+          soundOn={soundOn}
+          onToggleSound={() => setSoundOn((v) => !v)}
+          onBalanceChange={onBalanceChange}
+          onBetPlaced={onBetPlaced}
+          onWinRecorded={onWinRecorded}
+          onBack={() => setDragonOpen(false)}
+          onSupport={onSupport}
+          onToast={onToast}
+        />
+      )}
 
       {/* ANIMATED WIN / LOSS RESULT POPUP */}
       <WinGoResultPopup

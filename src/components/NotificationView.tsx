@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Mail, Trash2 } from 'lucide-react';
+import { ChevronLeft, Trash2 } from 'lucide-react';
 import type { Lang } from './WinGoView';
 
 export interface NotificationItem {
@@ -17,7 +17,7 @@ interface NotificationViewProps {
 }
 
 const BASE = import.meta.env.BASE_URL;
-const MEGAPHONE_IMG = `${BASE}assets/notif-megaphone.jpg`;
+const EMPTY_IMG = `${BASE}assets/neox/neox-notif-empty.jpg`;
 
 export const NotificationView: React.FC<NotificationViewProps> = ({
   lang,
@@ -26,126 +26,143 @@ export const NotificationView: React.FC<NotificationViewProps> = ({
   onBack,
 }) => {
   const isBn = lang === 'bn';
-  const [tab, setTab] = useState<'notification' | 'information'>('notification');
+  const [tab, setTab] = useState<'personal' | 'platform'>('personal');
+  const [markedRead, setMarkedRead] = useState(false);
+
+  const hasPersonal = notifications.length > 0 && !markedRead;
 
   return (
-    <div className="relative w-full h-full flex flex-col bg-[#F7F8FF] select-none">
-      {/* Centered Header matching 6a6fca97.jpg & 9dc691c3.jpg */}
-      <header className="relative shrink-0 h-[50px] bg-white px-3 flex items-center justify-between border-b border-[#EFEFF6]">
+    <div className="relative w-full h-full flex flex-col bg-[#131313] select-none overflow-hidden">
+      {/* Exact Dark NeoXclub Header */}
+      <header className="relative shrink-0 h-[56px] bg-[#1F1F1F] px-3 flex items-center justify-between z-20">
         <button
           type="button"
-          aria-label="Back"
+          aria-label={isBn ? 'ফিরে যান' : 'Back'}
           onClick={onBack}
-          className="w-9 h-9 -ml-1 flex items-center justify-center rounded-full text-[#1E2637] active:bg-[#F3F4F9] cursor-pointer z-10"
+          className="w-9 h-9 -ml-1 flex items-center justify-center rounded-full text-white active:bg-white/10 cursor-pointer z-10"
         >
-          <ChevronLeft size={23} strokeWidth={1.9} />
+          <ChevronLeft size={26} strokeWidth={2.2} />
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[17.5px] font-normal text-[#1E2637] whitespace-nowrap">
-          {isBn ? 'নোটিফিকেশন' : 'Notification'}
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[19px] font-bold text-white whitespace-nowrap">
+          {isBn ? 'বিজ্ঞপ্তি' : 'Notifications'}
         </h1>
         <span className="w-9" />
       </header>
 
-      {/* Two-tab bar: Notification | Information */}
-      <div className="shrink-0 px-3 pt-3 pb-2">
-        <div className="grid grid-cols-2 rounded-[6px] overflow-hidden bg-white shadow-[0_1px_4px_rgba(30,38,55,0.03)]">
-          <button
-            type="button"
-            onClick={() => setTab('notification')}
-            className={`h-[40px] text-[14.5px] font-normal cursor-pointer transition-colors ${
-              tab === 'notification'
-                ? 'bg-[#FA5D5D] text-white'
-                : 'bg-white text-[#6E778B]'
-            }`}
-          >
-            {isBn ? 'নোটিফিকেশন' : 'Notification'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('information')}
-            className={`h-[40px] text-[14.5px] font-normal cursor-pointer transition-colors ${
-              tab === 'information'
-                ? 'bg-[#FA5D5D] text-white'
-                : 'bg-white text-[#6E778B]'
-            }`}
-          >
-            {isBn ? 'ইনফরমেশন' : 'Information'}
-          </button>
-        </div>
+      {/* Exact Two-Tab Underline Bar: ব্যক্তিগত | প্ল্যাটফর্ম */}
+      <div className="shrink-0 grid grid-cols-2 bg-[#131313] border-b border-[#1E1E1E]">
+        <button
+          type="button"
+          onClick={() => setTab('personal')}
+          className={`relative h-[48px] text-[15px] font-semibold cursor-pointer transition-colors ${
+            tab === 'personal' ? 'text-[#A875F8]' : 'text-white/95'
+          }`}
+        >
+          {isBn ? 'ব্যক্তিগত' : 'Personal'}
+          {tab === 'personal' && (
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[38px] h-[3px] rounded-full bg-[#A875F8]"
+            />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab('platform')}
+          className={`relative h-[48px] text-[15px] font-semibold cursor-pointer transition-colors ${
+            tab === 'platform' ? 'text-[#A875F8]' : 'text-white/95'
+          }`}
+        >
+          {isBn ? 'প্ল্যাটফর্ম' : 'Platform'}
+          {tab === 'platform' && (
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[38px] h-[3px] rounded-full bg-[#A875F8]"
+            />
+          )}
+        </button>
       </div>
 
-      {/* Tab Body */}
-      <div className="flex-1 overflow-y-auto px-3 pt-1 pb-10 space-y-2.5">
-        {tab === 'notification' ? (
-          <>
-            {notifications.map((n) => (
-              <div
-                key={n.id}
-                className="bg-white rounded-[8px] px-3.5 py-3 shadow-[0_1px_5px_rgba(30,38,55,0.03)]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-[20px] h-[18px] rounded-[4px] bg-[#6E778B] text-white flex items-center justify-center shrink-0">
-                      <Mail size={12} strokeWidth={2.2} />
-                    </span>
-                    <span className="text-[15px] font-semibold text-[#1E2637] truncate">
+      {/* Tab Content */}
+      <div className="flex-1 overflow-y-auto px-4 pt-4 pb-6">
+        {tab === 'personal' ? (
+          hasPersonal ? (
+            <div className="space-y-3">
+              {notifications.map((n) => (
+                <div
+                  key={n.id}
+                  className="bg-[#1F1F1F] rounded-[12px] px-4 py-3.5 border border-[#2B2B2B]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[15px] font-semibold text-white truncate">
                       {n.title}
                     </span>
+                    <button
+                      type="button"
+                      aria-label={isBn ? 'মুছুন' : 'Delete notification'}
+                      onClick={() => onDelete(n.id)}
+                      className="text-[#F87171] p-0.5 cursor-pointer active:opacity-70 shrink-0"
+                    >
+                      <Trash2 size={17} strokeWidth={1.8} />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    aria-label="Delete notification"
-                    onClick={() => onDelete(n.id)}
-                    className="text-[#F95959] p-0.5 cursor-pointer active:opacity-70 shrink-0"
-                  >
-                    <Trash2 size={18} strokeWidth={1.7} />
-                  </button>
+                  <div className="mt-1 text-[11.5px] text-[#9CA3AF] tabular-nums">
+                    {n.time}
+                  </div>
+                  <p className="mt-2 text-[13px] leading-[1.5] text-[#D1D5DB]">
+                    {n.body}
+                  </p>
                 </div>
-                <div className="mt-1 text-[12px] text-[#9BA3B4] tabular-nums">
-                  {n.time}
-                </div>
-                <p className="mt-2.5 text-[13px] leading-[1.48] text-[#6E778B]">
-                  {n.body}
-                </p>
-              </div>
-            ))}
-            <div className="pt-1 text-center text-[13.5px] text-[#4B5565]">
-              {isBn ? 'আর কিছু নেই' : 'No more'}
+              ))}
             </div>
-          </>
-        ) : (
-          <>
-            <div className="bg-white rounded-[8px] px-3.5 py-3.5 shadow-[0_1px_5px_rgba(30,38,55,0.03)]">
-              <div className="flex items-center gap-2">
-                <img
-                  src={MEGAPHONE_IMG}
-                  alt=""
-                  draggable={false}
-                  className="w-[28px] h-[27px] object-contain shrink-0 pointer-events-none select-none"
-                />
-                <span className="text-[15.5px] font-normal text-[#1E2637]">
-                  LIVECHAT
-                </span>
-              </div>
-              <p className="mt-2.5 text-[13px] leading-[1.5] text-[#6E778B]">
-                Attention! ! ! To all HGNICE, Curently our customer service only
-                use LIVE CHAT WE DON&apos;T HAVE TELEGRAM ACCOUNT LIVE CHAT
-                available on our website, apart from what we have inform you
-                that this is not HGNICE costumer service, do not provide
-                personal data and transaction outside the application or website
-                for recharge and withdrawal , please be careful with those
-                acting on behalf of HGNICE. Thank You!
+          ) : (
+            <div className="flex flex-col items-center justify-start pt-[46px] text-center">
+              <img
+                src={EMPTY_IMG}
+                alt=""
+                draggable={false}
+                className="w-[96px] h-[138px] object-contain pointer-events-none select-none"
+              />
+              <p className="mt-1 text-[14px] text-[#9CA3AF]">
+                {isBn
+                  ? 'আপনি কোনো ব্যক্তিগত বিজ্ঞপ্তি পাননি।'
+                  : 'You have not received any personal notifications.'}
               </p>
-              <div className="mt-3 text-[12.5px] text-[#9BA3B4] tabular-nums">
-                2025-06-09 15:38:09
-              </div>
             </div>
-            <div className="pt-1 text-center text-[13.5px] text-[#4B5565]">
-              {isBn ? 'আর কিছু নেই' : 'No more'}
+          )
+        ) : (
+          <div className="pt-2 text-center">
+            <div className="text-[14px] text-[#7D828C]">
+              {isBn ? 'আর নেই' : 'No more'}
             </div>
-          </>
+          </div>
         )}
       </div>
+
+      {/* Exact Dark Footer with Read All pill + 31-day red notice */}
+      {tab === 'personal' && (
+        <div className="shrink-0 bg-[#1F1F1F] px-6 pt-4 pb-6 flex flex-col items-center">
+          <button
+            type="button"
+            onClick={() => {
+              setMarkedRead(true);
+            }}
+            className="w-[62%] max-w-[260px] h-[44px] rounded-full text-white text-[15.5px] font-semibold cursor-pointer active:opacity-90 shadow-[0_6px_18px_rgba(139,92,246,0.35)]"
+            style={{
+              background:
+                'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)',
+            }}
+          >
+            {isBn ? 'সব পড়ুন' : 'Read all'}
+          </button>
+          <p className="mt-3 text-[12.5px] text-[#E11D48] text-center">
+            {isBn
+              ? 'বার্তা সর্বোচ্চ ৩১ দিন পর্যন্ত সংরক্ষণ করা যাবে।'
+              : 'Messages can be stored for up to 31 days.'}
+          </p>
+        </div>
+      )}
     </div>
   );
 };

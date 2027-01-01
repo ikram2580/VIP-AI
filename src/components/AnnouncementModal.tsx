@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Megaphone, Gift } from 'lucide-react';
 import type { Lang } from './WinGoView';
 
 interface AnnouncementModalProps {
@@ -6,155 +7,88 @@ interface AnnouncementModalProps {
   onConfirm: () => void;
 }
 
-const BASE = import.meta.env.BASE_URL;
-const MEGAPHONE_COLOR = `${BASE}assets/popup-megaphone-color.png`;
-const RECHARGE_BONUS_IMG = `${BASE}assets/popup-recharge-bonus.jpg`;
-const USDT_BONUS_IMG = `${BASE}assets/popup-usdt-bonus.jpg`;
+const HEADER_GRADIENT =
+  'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)';
 
-/**
- * Exact 4-step startup announcement sequence matching user screenshots:
- * 1) Platform Name Change Announcement (b9f710ff.jpg)
- * 2) Official Imitation & VIP Gold Reward Announcement (013e7af6.jpg)
- * 3) Christmas Recharge Bonus 5% Poster (f4b2f3f7.jpg)
- * 4) Announcement USDT Bonus 2% Poster (c9148bb8.jpg + 79b0a822.jpg)
- */
 export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
+  lang,
   onConfirm,
 }) => {
-  const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
+  const isBn = lang === 'bn';
+  const [step, setStep] = useState<0 | 1>(0);
 
   const handleNext = () => {
-    if (step < 3) {
-      setStep((prev) => (prev + 1) as 0 | 1 | 2 | 3);
+    if (step < 1) {
+      setStep(1);
     } else {
       onConfirm();
     }
   };
 
   return (
-    <div className="absolute inset-0 z-50 bg-black/50 flex items-center justify-center">
-      <div className="w-[82.6%] max-w-[356px] rounded-[12px] bg-white overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.28)] flex flex-col">
-        {/* Step 1: Platform Name Change Announcement — exact match to b9f710ff.jpg */}
+    <div className="absolute inset-0 z-50 bg-black/65 flex items-center justify-center px-5">
+      <div className="w-full max-w-[348px] rounded-[16px] bg-[#1F1F1F] border border-[#2B2B2E] overflow-hidden shadow-2xl flex flex-col">
         {step === 0 && (
-          <div className="flex flex-col" style={{ minHeight: 'clamp(420px, 54dvh, 476px)' }}>
-            <div className="h-[46px] pl-[1px] pr-3.5 flex items-center gap-[5px] text-white shrink-0 bg-[#FA6967]">
-              <img
-                src={MEGAPHONE_COLOR}
-                alt=""
-                draggable={false}
-                className="w-[24px] h-[24px] object-contain shrink-0 pointer-events-none select-none"
-              />
-              <span className="text-[17px] font-bold tracking-[0.005em] leading-none truncate">
-                Platform Name Change Announcem...
+          <>
+            <div
+              className="h-[48px] px-4 flex items-center justify-center gap-2 text-white shrink-0"
+              style={{ background: HEADER_GRADIENT }}
+            >
+              <Megaphone size={19} strokeWidth={2.2} className="shrink-0" />
+              <span className="text-[16.5px] font-bold">
+                {isBn ? 'অফিশিয়াল ঘোষণা' : 'Announcement'}
               </span>
             </div>
-            <div className="flex-1 px-[18px] pt-[18px] pb-4 text-[14px] leading-[1.45] text-[#1A1A1A] font-normal space-y-[18px]">
-              <p>Dear Valued Members,</p>
+            <div className="px-5 py-5 text-[14px] leading-[1.6] text-[#E5E5EC] space-y-3">
               <p>
-                We are pleased to inform you that, start 08 JUNE 2025, our
-                PLATFORM name has changed from:
+                {isBn
+                  ? 'প্রিয় সদস্য, NeoXclub-এ স্বাগতম। নিরাপদ ও দ্রুত লেনদেনের জন্য শুধুমাত্র আমাদের অফিশিয়াল নগদ ও বিকাশ সেন্ড মানি নম্বর ব্যবহার করুন।'
+                  : 'Dear member, welcome to NeoXclub. For safe and instant deposits, always use our official Nagad and bKash Send Money numbers only.'}
               </p>
-              <div className="font-mono text-[13.5px] leading-[1.35]">
-                <div className="text-[#1A1A1A]">[HGZY]</div>
-                <div className="text-[#1A1A1A]">to</div>
-                <div className="text-[#E02020] font-bold italic">[HGNICE]</div>
-              </div>
-              <p className="leading-[1.48]">
-                We sincerely appreciate your attention and kind cooperation thank
-                you for your understanding,
-                <br />
-                Sincerely{' '}
-                <span className="bg-[#FFE6BE] px-0.5 font-semibold text-[#1A1A1A]">
-                  HGNICE&apos;S TEAM
-                </span>
+              <p className="text-[#EAC017] font-medium">
+                {isBn
+                  ? 'যেকোনো সাহায্যের জন্য ২৪/৭ লাইভ সাপোর্টে যোগাযোগ করুন।'
+                  : 'Contact 24/7 Live Support anytime if you need assistance.'}
               </p>
             </div>
-          </div>
+          </>
         )}
 
-        {/* Step 2: Official Imitation Warning & VIP Gold Reward Announcement */}
         {step === 1 && (
-          <div className="flex flex-col" style={{ minHeight: 'clamp(420px, 54dvh, 476px)' }}>
-            <div className="h-[46px] px-4 flex items-center justify-center text-white shrink-0 bg-[#FA6967]">
-              <span className="text-[17px] font-bold">Announcement</span>
-            </div>
-            <div className="flex-1 px-[18px] pt-[18px] pb-4 text-[13.5px] leading-[1.52] text-[#1A1A1A] space-y-3.5">
-              <p>
-                <span className="underline">Dear Valuable Member</span> ,{' '}
-                <strong className="font-bold">
-                  We have noticed an increase in imitation of our{' '}
-                  <span className="bg-[#FFE4E4] px-0.5">
-                    PLATFORM, HGNICE
-                  </span>{' '}
-                  . To ensure you the legitimate{' '}
-                  <span className="text-[#3B3CE6]">HGNICE</span> website (
-                  <span className="text-[#3B3CE6]">HGNICE</span>), please
-                  verify authenticity through our official channels. Stay
-                  vigilant and report any suspicious activity.
-                </strong>
-              </p>
-              <p>
-                Our upgraded new and VIP GOLD REWARD for the month of 01
-                DECEMBER2026 - 31 JANUARY 2027. Get a chance to win GOLD by
-                inviting a friends within 2 months, if you want to participate,
-                keep inviting and make your own team for more chances of
-                winning. Click the link below for more information
-                <span className="text-[#3B3CE6] font-medium">HGNICE-VIP</span>
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Recharge Bonus Poster */}
-        {step === 2 && (
           <>
-            <div className="h-[46px] px-4 flex items-center justify-center text-white shrink-0 bg-[#FA6967]">
-              <span className="text-[17px] font-bold">Recharge Bonus</span>
-            </div>
-            <div className="p-2.5 bg-white">
-              <img
-                src={RECHARGE_BONUS_IMG}
-                alt="Christmas Recharge Bonus 5%"
-                draggable={false}
-                className="w-full h-auto rounded-[6px] object-contain select-none pointer-events-none"
-              />
-            </div>
-          </>
-        )}
-
-        {/* Step 4: Announcement USDT Bonus Poster */}
-        {step === 3 && (
-          <>
-            <div className="h-[46px] px-4 flex items-center justify-center text-white shrink-0 bg-[#FA6967]">
-              <span className="text-[16px] font-bold">
-                ANNOUNCEMENT USDT BONUS
+            <div
+              className="h-[48px] px-4 flex items-center justify-center gap-2 text-white shrink-0"
+              style={{ background: HEADER_GRADIENT }}
+            >
+              <Gift size={19} strokeWidth={2.2} className="shrink-0" />
+              <span className="text-[16.5px] font-bold">
+                {isBn ? 'বোনাস ও রিওয়ার্ড' : 'NeoXclub Rewards'}
               </span>
             </div>
-            <div className="px-2.5 pt-2.5 pb-1.5 bg-white max-h-[380px] overflow-y-auto">
-              <img
-                src={USDT_BONUS_IMG}
-                alt="Recharge USDT Get 2% Bonus"
-                draggable={false}
-                className="w-full h-auto rounded-[6px] object-contain select-none pointer-events-none"
-              />
-              <p className="pt-2 text-[13px] font-medium text-[#1A1A1A]">
-                USDT BONUS
+            <div className="px-5 py-6 flex flex-col items-center text-center gap-3">
+              <span
+                className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-md"
+                style={{ background: HEADER_GRADIENT }}
+              >
+                <Gift size={32} className="text-white" />
+              </span>
+              <p className="text-[14.5px] font-semibold text-white">
+                {isBn
+                  ? 'দৈনিক রিবেট, ভিআইপি রিওয়ার্ড ও লাকি স্পিন উপভোগ করুন'
+                  : 'Enjoy daily rebates, VIP rewards & Lucky Spin prizes'}
               </p>
             </div>
           </>
         )}
 
-        {/* Confirm Pill Button — exact size, weight & spacing */}
-        <div className="px-[9%] pt-2 pb-[22px] shrink-0 bg-white">
+        <div className="px-6 pt-1 pb-5 shrink-0">
           <button
             type="button"
             onClick={handleNext}
-            className="w-full h-[42px] rounded-full text-white text-[16px] font-bold tracking-[0.04em] cursor-pointer active:opacity-90"
-            style={{
-              background: 'linear-gradient(90deg, #FA5E5E 0%, #FF8E7C 100%)',
-            }}
+            className="w-full h-[44px] rounded-full text-white text-[15.5px] font-bold tracking-[0.02em] cursor-pointer active:scale-[0.98]"
+            style={{ background: HEADER_GRADIENT }}
           >
-            Confirm
+            {isBn ? 'নিশ্চিত করুন' : 'Confirm'}
           </button>
         </div>
       </div>

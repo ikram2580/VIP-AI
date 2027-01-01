@@ -1,15 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Activity,
-  History,
-  Lock,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Wallet,
-  X,
-} from 'lucide-react';
+import { Activity, History, Lock, RefreshCw, ShieldCheck, Sparkles, Wallet, X } from 'lucide-react';
 import type { DepositRecord } from './DepositView';
 import type { Lang } from './WinGoView';
 import {
@@ -20,6 +11,7 @@ import {
   fetchLiveWinGoState,
   fetchWinGoHistoryForMode,
   formatSignalTimestamp,
+  getDigitColor,
   getLocalRoundInfo,
   getTodayKey,
   loadSignalUsage,
@@ -32,6 +24,11 @@ import {
   type SignalUsageMap,
   type WinGoMarketMode,
 } from '../lib/wingoSignalEngine';
+import {
+  aviatorMarketEngine,
+  type AviatorMarketSnapshot,
+} from '../lib/aviatorMarketEngine';
+import { AviatorMiniRadar } from './AviatorMiniRadar';
 
 const BASE = import.meta.env.BASE_URL;
 const CREST_IMG = `${BASE}assets/signal/crest.jpg`;
@@ -39,13 +36,50 @@ const HEAD_IMG = `${BASE}assets/signal/dragon-head.png`;
 const HAND_IMG = `${BASE}assets/signal/hand.png`;
 const POSTER_IMG = `${BASE}assets/signal/bg-poster.jpg`;
 const BG_VIDEO = `${BASE}assets/signal/bg-video.mp4`;
-
 const CIRC = 2 * Math.PI * 11.5;
 const ORB_CIRC = 2 * Math.PI * 31;
 
+interface PuffParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  l: number;
+  m: number;
+  k: number;
+}
+
+interface FlameParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  l: number;
+  m: number;
+  h: number;
+}
+
+interface SparkParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  a: number;
+  d: number;
+  k: 'i' | 'a' | 'g' | 'r';
+}
+
+export interface SignalBoxAlert {
+  id: number;
+  text: string;
+}
+
 interface SignalAppOverlayProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
-  dockElement?: HTMLDivElement | null;
+  dockElement?: HTMLElement | null;
   lang: Lang;
   activeScreen: string;
   activeMarketMode?: WinGoMarketMode;
@@ -54,14 +88,11 @@ interface SignalAppOverlayProps {
   isAuthenticated: boolean;
   uid: string;
   deposits: DepositRecord[];
-  signalBoxAlert?: { id: number; text: string } | null;
+  signalBoxAlert?: SignalBoxAlert | null;
   onGoRegister: (notice: string) => void;
   onGoDeposit: () => void;
   onToast: (msg: string) => void;
 }
-
-type PanelTab = 'signal' | 'history' | 'log';
-type HistoryMode = WinGoMarketMode;
 
 function getBallBgClass(color: LiveApiRound['color']): string {
   if (color === 'green') return 'bg-[#18B660] text-white';
@@ -90,148 +121,64 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   onToast,
 }) => {
   const isBn = lang === 'bn';
-
-  // Starts visible so users immediately see DRAGON X Signal Box status (Hide/Show button minimizes to orb)
   const [minimized, setMinimized] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [panelTab, setPanelTab] = useState<PanelTab>('signal');
-  const [historyMode, setHistoryMode] = useState<HistoryMode>(activeMarketMode);
+  const [panelTab, setPanelTab] = useState<'signal' | 'history' | 'log'>('signal');
+  const [historyMode, setHistoryMode] = useState<WinGoMarketMode>(activeMarketMode);
   const [altHistory, setAltHistory] = useState<LiveApiRound[]>([]);
   const [loadingAltHistory, setLoadingAltHistory] = useState(false);
   const [localBoxNotice, setLocalBoxNotice] = useState<string | null>(null);
-
-  // Hide dock & floating box ONLY on payment cashier/receipt views so registration/login/home/wingo all show Signal Box
   const hideDock = activeScreen === 'cashier' || activeScreen === 'receipt';
   const hideOverlayChrome = hideDock;
+  const isAviatorMode = activeScreen === 'aviator';
+  const [aviatorSnap, setAviatorSnap] = useState<AviatorMarketSnapshot>(() =>
+    aviatorMarketEngine.getSnapshot()
+  );
+  const [aviatorSignalRevealed, setAviatorSignalRevealed] = useState(false);
+  const [aviatorAutoSignal, setAviatorAutoSignal] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('neox_aviator_auto_signal_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const prevAviatorRoundRef = useRef(aviatorSnap.forecast.roundId);
 
-  // Auto-synced local WinGo market state matching the active game timer (30s / 1m / 3m / 5m)
   const [apiState, setApiState] = useState<LiveWinGoState>(() =>
     buildLiveWinGoStateSync(activeMarketMode)
   );
   const [syncing, setSyncing] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
-    getLocalRoundInfo(activeMarketMode).remaining
+  const [secondsLeft, setSecondsLeft] = useState(
+    () => getLocalRoundInfo(activeMarketMode).remaining
   );
-
-  // Session-only visible signal list (never permanently accumulates) + persistent quota usage counts
   const [signalLog, setSignalLog] = useState<SignalLogEntry[]>([]);
   const [usageMap, setUsageMap] = useState<SignalUsageMap>(() =>
     isAuthenticated ? loadSignalUsage(uid) : { byDepositMode: {}, byDate: {} }
   );
 
-  // Reset visible history & reload account quota usage whenever account changes
-  useEffect(() => {
-    setSignalLog([]);
-    setUsageMap(isAuthenticated ? loadSignalUsage(uid) : { byDepositMode: {}, byDate: {} });
-    setActiveSignal(null);
-    activeCharRef.current = null;
-  }, [isAuthenticated, uid]);
-
-  // Currently active unlocked signal displayed inside the pure DRAGON X box
   const [activeSignal, setActiveSignal] = useState<SignalLogEntry | null>(null);
   const [flashActive, setFlashActive] = useState(false);
   const [impactActive, setImpactActive] = useState(false);
   const [digitPopKey, setDigitPopKey] = useState(0);
 
-  // Derived per-account entitlement & real API multi-factor analysis (Direction -> Color -> Number)
-  const entitlement = useMemo(
-    () => calculateSignalEntitlement(deposits, usageMap, getTodayKey(), uid),
-    [deposits, usageMap, uid]
-  );
+  const floatRef = useRef<HTMLDivElement>(null);
+  const orbRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const handLRef = useRef<HTMLImageElement>(null);
+  const handRRef = useRef<HTMLImageElement>(null);
+  const fxCanvasRef = useRef<HTMLCanvasElement>(null);
+  const fireCanvasRef = useRef<HTMLCanvasElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
-  const combinedAnalysis = useMemo(
-    () => computeCombinedSignalAnalysis(apiState.history, apiState.currentPeriod),
-    [apiState.history, apiState.currentPeriod]
-  );
-
-  // Live balance-based automatic mode switching:
-  // balance < ৳500 => BIG/SMALL only (NO digit shown), even if user previously deposited ৳500+
-  // balance >= ৳500 => Number mode (showing BIG/SMALL prefix before the digit + color)
-  const hasHighBalance = Number.isFinite(balance) && balance >= 500;
-  const activeTierMode: 'number' | 'big_small' = hasHighBalance ? 'number' : 'big_small';
-  const showNumberMode = activeTierMode === 'number';
-
-  const settledStats = useMemo(() => {
-    const matched = signalLog.filter((e) => e.status === 'matched').length;
-    const missed = signalLog.filter((e) => e.status === 'missed').length;
-    const pending = signalLog.filter((e) => e.status === 'pending').length;
-    const settled = matched + missed;
-    const winRatePct = settled > 0 ? Math.round((matched / settled) * 100) : 0;
-    const uniqueDeposits = new Map<string, number>();
-    for (const q of entitlement.quotas) {
-      if (!uniqueDeposits.has(q.depositId)) {
-        uniqueDeposits.set(q.depositId, q.amount);
-      }
-    }
-    const totalVerifiedDeposits = uniqueDeposits.size;
-    const totalDepositedAmount = Array.from(uniqueDeposits.values()).reduce(
-      (sum, amt) => sum + amt,
-      0
-    );
-    return {
-      matched,
-      missed,
-      pending,
-      settled,
-      winRatePct,
-      totalVerifiedDeposits,
-      totalDepositedAmount,
-    };
-  }, [signalLog, entitlement.quotas]);
-
-  // Auto-open floating Signal Box & show notice when parent triggers an auth/deposit alert
-  useEffect(() => {
-    if (!signalBoxAlert?.text) return;
-    setLocalBoxNotice(signalBoxAlert.text);
-    setMinimized(false);
-    setPanelOpen(false);
-  }, [signalBoxAlert?.id, signalBoxAlert?.text]);
-
-  // Clear stale notice automatically once user registers/logs in or gets a verified deposit
-  useEffect(() => {
-    if (isAuthenticated && entitlement.remainingTotal > 0) {
-      setLocalBoxNotice(null);
-    }
-  }, [isAuthenticated, entitlement.remainingTotal]);
-
-  // Auto-open floating Signal Box when user enters WinGo with valid unused deposit credits
-  const prevScreenRef = useRef<string>(activeScreen);
-  useEffect(() => {
-    const prev = prevScreenRef.current;
-    prevScreenRef.current = activeScreen;
-    if (
-      activeScreen === 'wingo' &&
-      prev !== 'wingo' &&
-      isAuthenticated &&
-      entitlement.remainingTotal > 0 &&
-      !entitlement.dailyLimitReached
-    ) {
-      setMinimized(false);
-    }
-  }, [activeScreen, isAuthenticated, entitlement.remainingTotal, entitlement.dailyLimitReached]);
-
-  // Refs for pure DRAGON X box, guardian dragon, FX canvas, fire/ice canvas, and video
-  const floatRef = useRef<HTMLDivElement | null>(null);
-  const orbRef = useRef<HTMLDivElement | null>(null);
-  const headRef = useRef<HTMLDivElement | null>(null);
-  const handLRef = useRef<HTMLImageElement | null>(null);
-  const handRRef = useRef<HTMLImageElement | null>(null);
-  const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fireCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-
-  const posRef = useRef<{ x: number; y: number }>({ x: 80, y: 112 });
-  const orbPosRef = useRef<{ x: number; y: number }>({ x: 14, y: 420 });
+  const posRef = useRef({ x: 80, y: 112 });
+  const orbPosRef = useRef({ x: 14, y: 420 });
   const initializedPosRef = useRef(false);
 
-  // Full-fidelity animation refs (matching nexo-signal HTML exactly)
   const gPhaseRef = useRef<'idle' | 'liquid' | 'freeze_hold' | 'charge' | 'fire'>('idle');
-  const pStartRef = useRef<number>(0);
+  const pStartRef = useRef(0);
   const didHitRef = useRef(false);
   const gTickRef = useRef(0);
-  const puffsRef = useRef<
-    Array<{ x: number; y: number; vx: number; vy: number; r: number; l: number; m: number; k: number }>
-  >([]);
+  const puffsRef = useRef<PuffParticle[]>([]);
   const lastRingRef = useRef(0);
   const lastIceRingRef = useRef(0);
 
@@ -244,15 +191,9 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   const ignFbRef = useRef<number | null>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const bufCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fFlamesRef = useRef<
-    Array<{ x: number; y: number; vx: number; vy: number; r: number; l: number; m: number; h: number }>
-  >([]);
-  const oTongRef = useRef<
-    Array<{ x: number; y: number; vx: number; vy: number; r: number; l: number; m: number; h: number }>
-  >([]);
-  const fPartsRef = useRef<
-    Array<{ x: number; y: number; vx: number; vy: number; r: number; a: number; d: number; k: string }>
-  >([]);
+  const fFlamesRef = useRef<FlameParticle[]>([]);
+  const oTongRef = useRef<FlameParticle[]>([]);
+  const fPartsRef = useRef<SparkParticle[]>([]);
 
   const busyPollRef = useRef(false);
   const apiStateRef = useRef(apiState);
@@ -260,7 +201,115 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   const minimizedRef = useRef(minimized);
   minimizedRef.current = minimized;
 
-  // Clamp coordinates cleanly inside the app container
+  useEffect(() => {
+    setSignalLog([]);
+    setUsageMap(isAuthenticated ? loadSignalUsage(uid) : { byDepositMode: {}, byDate: {} });
+    setActiveSignal(null);
+    activeCharRef.current = null;
+  }, [isAuthenticated, uid]);
+
+  const entitlement = useMemo(
+    () => calculateSignalEntitlement(deposits, usageMap, getTodayKey(), uid),
+    [deposits, usageMap, uid]
+  );
+
+  const combinedAnalysis = useMemo(
+    () => computeCombinedSignalAnalysis(apiState.history, apiState.currentPeriod),
+    [apiState.history, apiState.currentPeriod]
+  );
+
+  const nextQuota = entitlement.nextAvailableQuota;
+  const showNumberMode = nextQuota
+    ? nextQuota.mode === 'number'
+    : entitlement.remainingNumberSignals > 0;
+
+  const settledStats = useMemo(() => {
+    const matched = signalLog.filter((e) => e.status === 'matched').length;
+    const missed = signalLog.filter((e) => e.status === 'missed').length;
+    const pending = signalLog.filter((e) => e.status === 'pending').length;
+    const settled = matched + missed;
+    const winRatePct = settled > 0 ? Math.round((matched / settled) * 100) : 0;
+    const uniqueDeposits = new Map<string, number>();
+    for (const q of entitlement.quotas) {
+      if (!uniqueDeposits.has(q.depositId)) uniqueDeposits.set(q.depositId, q.amount);
+    }
+    return {
+      matched,
+      missed,
+      pending,
+      settled,
+      winRatePct,
+      totalVerifiedDeposits: uniqueDeposits.size,
+      totalDepositedAmount: Array.from(uniqueDeposits.values()).reduce((sum, amt) => sum + amt, 0),
+    };
+  }, [signalLog, entitlement.quotas]);
+
+  useEffect(() => {
+    if (!signalBoxAlert?.text) return;
+    setLocalBoxNotice(signalBoxAlert.text);
+    setMinimized(false);
+    setPanelOpen(false);
+  }, [signalBoxAlert?.id, signalBoxAlert?.text]);
+
+  useEffect(() => {
+    if (isAuthenticated && entitlement.remainingTotal > 0) {
+      setLocalBoxNotice(null);
+    }
+  }, [isAuthenticated, entitlement.remainingTotal]);
+
+  const prevScreenRef = useRef(activeScreen);
+  useEffect(() => {
+    const prev = prevScreenRef.current;
+    prevScreenRef.current = activeScreen;
+    if (
+      activeScreen === 'wingo' &&
+      prev !== 'wingo' &&
+      isAuthenticated &&
+      entitlement.remainingTotal > 0 &&
+      !entitlement.dailyLimitReached
+    ) {
+      setMinimized(false);
+    }
+    if (activeScreen === 'aviator' && prev !== 'aviator' && isAuthenticated) {
+      setMinimized(false);
+      setLocalBoxNotice(null);
+      setAviatorSignalRevealed(aviatorAutoSignal);
+    } else if (prev === 'aviator' && activeScreen !== 'aviator') {
+      setAviatorSignalRevealed(false);
+    }
+  }, [activeScreen, isAuthenticated, entitlement.remainingTotal, entitlement.dailyLimitReached, aviatorAutoSignal]);
+
+  useEffect(() => {
+    if (!isAviatorMode) return;
+    const unsub = aviatorMarketEngine.subscribe((snap) => {
+      setAviatorSnap(snap);
+    });
+    return () => unsub();
+  }, [isAviatorMode]);
+
+  // Persist Auto-Active mode & automatically reveal/hide target on round change (crash -> next round)
+  useEffect(() => {
+    try {
+      localStorage.setItem('neox_aviator_auto_signal_v1', aviatorAutoSignal ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [aviatorAutoSignal]);
+
+  useEffect(() => {
+    if (!isAviatorMode) return;
+    const nextRound = aviatorSnap.forecast.roundId;
+    if (prevAviatorRoundRef.current !== nextRound) {
+      prevAviatorRoundRef.current = nextRound;
+      if (aviatorAutoSignal) {
+        setAviatorSignalRevealed(true);
+      } else {
+        // Manual mode: hide target on next round until user clicks Signal again
+        setAviatorSignalRevealed(false);
+      }
+    }
+  }, [isAviatorMode, aviatorSnap.forecast.roundId, aviatorAutoSignal]);
+
   const clampBox = useCallback(
     (x: number, y: number, isOrb: boolean) => {
       const box = containerRef.current?.getBoundingClientRect();
@@ -270,7 +319,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       const h = isOrb ? 68 : 158;
       const padX = 12;
       const padTop = isOrb ? 14 : 90;
-      // Container itself now ends cleanly above the 48px dock
       const padBottom = hasBottomNav ? 104 : 16;
       return {
         x: Math.min(Math.max(padX, cw - w - padX), Math.max(padX, x)),
@@ -311,7 +359,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, [applyPositions, minimized, hasBottomNav, hideOverlayChrome]);
 
-  // Auto-play background looping video
   const tryPlayVideo = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
@@ -325,31 +372,23 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (!minimized && !hideOverlayChrome) {
-      tryPlayVideo();
-    } else {
-      v.pause();
-    }
+    if (!minimized && !hideOverlayChrome) tryPlayVideo();
+    else v.pause();
   }, [minimized, hideOverlayChrome, tryPlayVideo]);
 
-  // Keep history mode selector auto-synced when active market switches
   useEffect(() => {
     setHistoryMode(activeMarketMode);
   }, [activeMarketMode]);
 
-  // Load local market history for whichever tab the user selects in History drawer
-  const pollAltHistory = useCallback(
-    async (modeToLoad: WinGoMarketMode, showSpinner = false) => {
-      if (showSpinner) setLoadingAltHistory(true);
-      try {
-        const list = await fetchWinGoHistoryForMode(modeToLoad);
-        if (list.length > 0) setAltHistory(list);
-      } finally {
-        if (showSpinner) setLoadingAltHistory(false);
-      }
-    },
-    []
-  );
+  const pollAltHistory = useCallback(async (modeToLoad: WinGoMarketMode, showSpinner = false) => {
+    if (showSpinner) setLoadingAltHistory(true);
+    try {
+      const list = await fetchWinGoHistoryForMode(modeToLoad);
+      if (list.length > 0) setAltHistory(list);
+    } finally {
+      if (showSpinner) setLoadingAltHistory(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!panelOpen || panelTab !== 'history') return;
@@ -357,7 +396,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     void pollAltHistory(historyMode, true);
   }, [panelOpen, panelTab, historyMode, activeMarketMode, pollAltHistory]);
 
-  // Sync local market state strictly for the auto-detected active market (30s / 1m / 3m / 5m)
   const pollApi = useCallback(
     async (manual = false) => {
       if (busyPollRef.current) return;
@@ -377,7 +415,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         );
         const rem = Math.max(0, Math.ceil((next.endTime - Date.now()) / 1000));
         setSecondsLeft((prev) => (prev === rem ? prev : rem));
-
         if (isAuthenticated && uid && next.history.length > 0) {
           setSignalLog((prev) => {
             const { entries, changed } = settleSignalLogWithHistory(prev, next.history);
@@ -392,7 +429,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     [activeMarketMode, isAuthenticated, uid]
   );
 
-  // Immediately resync whenever the active WinGo market changes (e.g., 30s <-> 1m <-> 3m <-> 5m)
   useEffect(() => {
     const next = buildLiveWinGoStateSync(activeMarketMode);
     setApiState(next);
@@ -406,89 +442,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     }
     void pollApi(false);
   }, [activeMarketMode, isAuthenticated, uid, pollApi]);
-
-  // Sync activeSignal outcome OR clear when new period starts so stale signals never mislead
-  useEffect(() => {
-    if (!activeSignal) return;
-    if (
-      apiState.currentPeriod !== '----' &&
-      activeSignal.period !== apiState.currentPeriod
-    ) {
-      // Clear expired period's glyph cleanly from the DRAGON X box
-      setActiveSignal(null);
-      activeCharRef.current = null;
-      return;
-    }
-    const updated = signalLog.find((e) => e.id === activeSignal.id);
-    if (updated && updated.status !== activeSignal.status) {
-      setActiveSignal(updated);
-    }
-  }, [activeSignal, apiState.currentPeriod, signalLog]);
-
-  // If balance drops below ৳500 while a Number signal is on screen, immediately switch to single letter B / S
-  useEffect(() => {
-    if (!activeSignal || hasHighBalance || activeSignal.mode !== 'number') return;
-    const dir = Number(activeSignal.signalValue) >= 5 ? 'BIG' : 'SMALL';
-    const shortGlyph = dir === 'BIG' ? 'B' : 'S';
-    setActiveSignal((prev) =>
-      prev && prev.mode === 'number' ? { ...prev, mode: 'big_small', signalValue: dir } : prev
-    );
-    activeCharRef.current = shortGlyph;
-    const mc = maskCanvasRef.current;
-    if (mc) {
-      const mctx = mc.getContext('2d');
-      if (mctx) {
-        mctx.clearRect(0, 0, 200, 200);
-        mctx.fillStyle = '#fff';
-        drawGlyph(mctx, shortGlyph, 'f');
-      }
-    }
-  }, [activeSignal, hasHighBalance]);
-
-  // Lightweight countdown clock — only triggers React render when integer second changes
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      if (document.hidden) return;
-      const lm = apiStateRef.current.endTime - Date.now();
-      const s = Math.max(0, Math.ceil(lm / 1000));
-      setSecondsLeft((prev) => (prev === s ? prev : s));
-      if (lm <= 0) {
-        void pollApi(false);
-      }
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [pollApi]);
-
-  // Initialize offscreen mask/buffer canvases & flame particles (exact math from nexo-signal)
-  useEffect(() => {
-    const FW = 200;
-    const FH = 200;
-    const mc = document.createElement('canvas');
-    mc.width = FW;
-    mc.height = FH;
-    maskCanvasRef.current = mc;
-    const bc = document.createElement('canvas');
-    bc.width = FW;
-    bc.height = FH;
-    bufCanvasRef.current = bc;
-
-    const seed: typeof fFlamesRef.current = [];
-    for (let i = 0; i < 65; i++) {
-      const r = Math.random();
-      const h = r < 0.14 ? 4 : r < 0.3 ? 0 : r < 0.58 ? 1 : r < 0.84 ? 2 : 3;
-      seed.push({
-        x: 42 + Math.random() * (FW - 84),
-        y: 45 + Math.random() * (FH - 60),
-        vx: (Math.random() - 0.5) * 1.3,
-        vy: -(2.4 + Math.random() * 3.1),
-        r: h === 4 ? 12 + Math.random() * 10 : 18 + Math.random() * 24,
-        l: Math.random() * 24,
-        m: 30 + Math.random() * 30,
-        h,
-      });
-    }
-    fFlamesRef.current = seed;
-  }, []);
 
   const drawGlyph = (ctx: CanvasRenderingContext2D, ch: string, mode: 'f' | 's') => {
     const isLetter = !/^[0-9]$/.test(ch);
@@ -505,6 +458,59 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     if (mode === 'f') ctx.fillText(ch, 100, 104);
     else ctx.strokeText(ch, 100, 104);
   };
+
+  useEffect(() => {
+    if (!activeSignal) return;
+    if (apiState.currentPeriod !== '----' && activeSignal.period !== apiState.currentPeriod) {
+      setActiveSignal(null);
+      activeCharRef.current = null;
+      return;
+    }
+    const updated = signalLog.find((e) => e.id === activeSignal.id);
+    if (updated && updated.status !== activeSignal.status) {
+      setActiveSignal(updated);
+    }
+  }, [activeSignal, apiState.currentPeriod, signalLog]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      const lm = apiStateRef.current.endTime - Date.now();
+      const s = Math.max(0, Math.ceil(lm / 1000));
+      setSecondsLeft((prev) => (prev === s ? prev : s));
+      if (lm <= 0) void pollApi(false);
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [pollApi]);
+
+  useEffect(() => {
+    const FW = 200;
+    const FH = 200;
+    const mc = document.createElement('canvas');
+    mc.width = FW;
+    mc.height = FH;
+    maskCanvasRef.current = mc;
+    const bc = document.createElement('canvas');
+    bc.width = FW;
+    bc.height = FH;
+    bufCanvasRef.current = bc;
+    const seed: FlameParticle[] = [];
+    for (let i = 0; i < 65; i++) {
+      const r = Math.random();
+      const h = r < 0.14 ? 4 : r < 0.3 ? 0 : r < 0.58 ? 1 : r < 0.84 ? 2 : 3;
+      seed.push({
+        x: 42 + Math.random() * 116,
+        y: 45 + Math.random() * 140,
+        vx: (Math.random() - 0.5) * 1.3,
+        vy: -(2.4 + Math.random() * 3.1),
+        r: h === 4 ? 12 + Math.random() * 10 : 18 + Math.random() * 24,
+        l: Math.random() * 24,
+        m: 30 + Math.random() * 30,
+        h,
+      });
+    }
+    fFlamesRef.current = seed;
+  }, []);
 
   const setAnimatedGlyph = useCallback((ch: string, igniteNow: boolean) => {
     activeCharRef.current = ch;
@@ -554,10 +560,8 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     [igniteDigit, setAnimatedGlyph]
   );
 
-  // Full-fidelity guardian dragon + laser eye rays + fire breath + ice-to-roaring-fire numeral loop
   useEffect(() => {
     if (minimized || hideOverlayChrome) return;
-
     const FW = 200;
     const FH = 200;
     const getPad = () => ({ top: 104, side: 36, bot: 24 });
@@ -568,7 +572,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
     const resizeFx = () => {
       const fxC = fxCanvasRef.current;
-      const boxEl = floatRef.current?.querySelector('.dx-box-shell') as HTMLElement | null;
+      const boxEl = floatRef.current?.querySelector('.dx-box-shell');
       if (!fxC || !boxEl) return;
       const r = boxEl.getBoundingClientRect();
       if (r.width === 0) return;
@@ -584,8 +588,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       fxC.style.top = `${-pd.top}px`;
       fxC.style.width = `${fxW}px`;
       fxC.style.height = `${fxH}px`;
-      const fxCtx = fxC.getContext('2d');
-      fxCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fxC.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     resizeFx();
@@ -814,16 +817,21 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         }
         if (now - lastRingRef.current > 260) {
           lastRingRef.current = now;
-          puffsRef.current.push({ x: tx, y: ty, vx: 0, vy: 0, r: 8, l: 0, m: 20, k: 9 });
+          puffsRef.current.push({
+            x: tx,
+            y: ty,
+            vx: 0,
+            vy: 0,
+            r: 8,
+            l: 0,
+            m: 20,
+            k: 9,
+          });
         }
       }
     };
 
-    const paintFlame = (
-      tgt: CanvasRenderingContext2D,
-      f: { x: number; y: number; r: number; h: number },
-      a: number
-    ) => {
+    const paintFlame = (tgt: CanvasRenderingContext2D, f: FlameParticle, a: number) => {
       const g = tgt.createRadialGradient(f.x, f.y, 1, f.x, f.y, f.r);
       if (f.h === 4) {
         g.addColorStop(0, `rgba(240,252,255,${a})`);
@@ -856,7 +864,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       const r = Math.random();
       const h = r < 0.14 ? 4 : r < 0.3 ? 0 : r < 0.58 ? 1 : r < 0.84 ? 2 : 3;
       fFlamesRef.current.push({
-        x: 42 + Math.random() * (FW - 84),
+        x: 42 + Math.random() * 116,
         y: 158 + Math.random() * 22,
         vx: (Math.random() - 0.5) * 1.3,
         vy: -(2.4 + Math.random() * 3.1),
@@ -869,10 +877,10 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
     let rafId = 0;
     let lastFrameTime = 0;
+
     const loop = (ts: number) => {
       rafId = window.requestAnimationFrame(loop);
       if (document.hidden || minimizedRef.current) return;
-      // Throttle canvas rendering to keep mobile UI silky smooth (~15fps idle, ~30fps active)
       const isAnimating = gPhaseRef.current !== 'idle' || Boolean(activeCharRef.current);
       const minDelta = isAnimating ? 32 : 66;
       if (ts - lastFrameTime < minDelta) return;
@@ -888,8 +896,8 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         gTickRef.current += isAnimating ? 0.068 : 0.095;
         const gTick = gTickRef.current;
         fxCtx.clearRect(0, 0, fxW, fxH);
-
         const el = now - pStartRef.current;
+
         if (gPhaseRef.current === 'liquid' && el >= 1500) {
           gPhaseRef.current = 'freeze_hold';
           pStartRef.current = now;
@@ -917,7 +925,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         const bY = Math.sin(gTick * 1.8) * 0.9;
         const hS = 1 + chg * 0.03 + fir * 0.06 + Math.sin(gTick * 1.8) * 0.006;
         const hD = fir * 2.5 - chg * 0.8;
-
         headEl.style.transform = `translate3d(-50%, ${(bY + hD).toFixed(2)}px, 0) scale(${hS.toFixed(3)})`;
         const cOff = boxW < 240 ? 50 : 56;
         const cFl = Math.sin(gTick * 1.8) * 0.35 + fir;
@@ -943,7 +950,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           const fLx = hx + hw * 0.38;
           const fRx = hx + hw * 0.615;
           const fY = hy + hh * 0.725;
-
           const pd = getPad();
           const tx = pd.side + boxW * 0.5;
           const ty = pd.top + boxH * 0.64;
@@ -1048,6 +1054,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             drawGlint(fxCtx, fLx, fY, fSz, fAl, mh > 0.2 ? '#fff4bd' : '#e6f4ff');
             drawGlint(fxCtx, fRx, fY, fSz * 0.94, fAl, mh > 0.2 ? '#ffd978' : '#e6f4ff');
           }
+
           if (mh > 0.15) {
             [
               [fLx, fY],
@@ -1089,9 +1096,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               fxCtx.save();
               fxCtx.globalCompositeOperation = 'lighter';
               fxCtx.strokeStyle =
-                p.k === 11
-                  ? `rgba(186,230,253,${a * 0.8})`
-                  : `rgba(255,224,132,${a * 0.7})`;
+                p.k === 11 ? `rgba(186,230,253,${a * 0.8})` : `rgba(255,224,132,${a * 0.7})`;
               fxCtx.lineWidth = Math.max(0.8, 2.6 * a);
               fxCtx.beginPath();
               fxCtx.ellipse(p.x, p.y, p.r, p.r * 0.62, 0, 0, Math.PI * 2);
@@ -1213,7 +1218,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         }
       }
 
-      // Ice -> Roaring Outer-Tongue Fire Numeral Renderer
       const fdCanvas = fireCanvasRef.current;
       const maskC = maskCanvasRef.current;
       const bufC = bufCanvasRef.current;
@@ -1224,7 +1228,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         if (fdCtx && bctx) {
           fdTickRef.current += 0.088;
           const fdTick = fdTickRef.current;
-
           if (dIgnitedRef.current && !wasIgnRef.current) {
             flashBRef.current = 1;
             for (let i = 0; i < 34; i++) {
@@ -1232,7 +1235,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               const sp = 2 + Math.random() * 4.8;
               fPartsRef.current.push({
                 x: FW / 2 + (Math.random() - 0.5) * 32,
-                y: FH / 2 + 4 + (Math.random() - 0.5) * 30,
+                y: 104 + (Math.random() - 0.5) * 30,
                 vx: Math.cos(a) * sp,
                 vy: Math.sin(a) * sp - 1.4,
                 r: 1.4 + Math.random() * 2.5,
@@ -1268,6 +1271,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               }
             }
           }
+
           for (let i = oTongRef.current.length - 1; i >= 0; i--) {
             const f = oTongRef.current[i];
             f.l += 1;
@@ -1317,7 +1321,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             ig.addColorStop(1, '#fff3c4');
             bctx.fillStyle = ig;
             bctx.fillRect(0, 0, FW, FH);
-            // Ice crack lines
             bctx.strokeStyle = 'rgba(255,255,255,0.52)';
             bctx.lineWidth = 2.8;
             bctx.beginPath();
@@ -1328,7 +1331,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             bctx.moveTo(54, 108);
             bctx.lineTo(132, 138);
             bctx.stroke();
-            // Shimmer sweep
             const gx = ((fdTick * 16) % 260) - 40;
             const gg = bctx.createLinearGradient(gx - 22, 0, gx + 22, 0);
             gg.addColorStop(0, 'rgba(255,255,255,0)');
@@ -1375,7 +1377,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             bg.addColorStop(1, '#3b0205');
             bctx.fillStyle = bg;
             bctx.fillRect(0, 0, FW, FH);
-
             for (let i = 0; i < 5; i++) spawnFlameParticle();
             const flames = fFlamesRef.current;
             for (let i = flames.length - 1; i >= 0; i--) {
@@ -1413,7 +1414,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             fdCtx.strokeStyle = rg;
             drawGlyph(fdCtx, activeChar, 's');
             fdCtx.restore();
-
             if (flashBRef.current > 0.02) {
               fdCtx.save();
               fdCtx.globalCompositeOperation = 'lighter';
@@ -1449,7 +1449,13 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             }
             fdCtx.globalAlpha = s.a;
             fdCtx.fillStyle =
-              s.k === 'i' ? '#e0f7ff' : s.k === 'a' ? '#7dd3fc' : s.k === 'g' ? '#ffe49e' : '#ff3b22';
+              s.k === 'i'
+                ? '#e0f7ff'
+                : s.k === 'a'
+                ? '#7dd3fc'
+                : s.k === 'g'
+                ? '#ffe49e'
+                : '#ff3b22';
             fdCtx.beginPath();
             fdCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
             fdCtx.fill();
@@ -1466,7 +1472,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     };
   }, [hideOverlayChrome, igniteDigit, minimized]);
 
-  // Smooth drag handlers
   const makeDragHandlers = (isOrb: boolean) => {
     let start: { id: number; sx: number; sy: number; ox: number; oy: number } | null = null;
     let moved = false;
@@ -1486,10 +1491,14 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         const next = clampBox(start.ox + dx, start.oy + dy, isOrb);
         if (isOrb) {
           orbPosRef.current = next;
-          if (orbRef.current) orbRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0)`;
+          if (orbRef.current) {
+            orbRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0)`;
+          }
         } else {
           posRef.current = next;
-          if (floatRef.current) floatRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0)`;
+          if (floatRef.current) {
+            floatRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0)`;
+          }
         }
       },
       onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1506,7 +1515,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     };
   };
 
-  // Strict automated flow: Registration -> Balance > 0 -> Daily Limit / Quota -> Deposit redirect
   const handleUnlockSignal = () => {
     if (!isAuthenticated) {
       setPanelOpen(false);
@@ -1557,24 +1565,15 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       return;
     }
 
-    // Re-show existing unlocked signal for same period without double-charging
-    // Respect live balance rule: >=500 => digit (0-9) ONLY; <500 => single letter B / S ONLY
     const existing = signalLog.find((e) => e.period === targetPeriod);
     if (existing) {
       const isExistingNum = existing.mode === 'number';
-      const dir = isExistingNum
-        ? Number(existing.signalValue) >= 5
-          ? 'BIG'
-          : 'SMALL'
+      const replayGlyph = isExistingNum
+        ? existing.signalValue
         : existing.signalValue === 'BIG' || existing.signalValue === 'B'
-        ? 'BIG'
-        : 'SMALL';
-      const replayGlyph = isExistingNum && hasHighBalance ? existing.signalValue : dir === 'BIG' ? 'B' : 'S';
-      const replayEntry: SignalLogEntry =
-        isExistingNum && !hasHighBalance
-          ? { ...existing, mode: 'big_small', signalValue: dir }
-          : existing;
-      setActiveSignal(replayEntry);
+        ? 'B'
+        : 'S';
+      setActiveSignal(existing);
       setMinimized(false);
       setPanelOpen(false);
       triggerDragonAnimation(replayGlyph);
@@ -1582,8 +1581,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     }
 
     const now = Date.now();
-    // Auto-switch based on live balance: >= ৳500 => Number ONLY, < ৳500 => single letter B or S ONLY
-    const isNumMode = hasHighBalance;
+    const isNumMode = quota.mode === 'number';
     const entry: SignalLogEntry = isNumMode
       ? {
           id: `sig-${now}-${Math.floor(Math.random() * 9999)}`,
@@ -1617,14 +1615,12 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           source: apiState.source,
         };
 
-    // Persist ONLY quota usage counter against the active deposit quota slot; keep signal list session-only
     const nextUsage = recordSignalUsage(uid, quota.depositId, quota.mode, entry.dateKey);
     setUsageMap(nextUsage);
     setSignalLog((prev) => [entry, ...prev].slice(0, 20));
     setActiveSignal(entry);
     setMinimized(false);
     setPanelOpen(false);
-    // Floating box output: >= ৳500 => single digit 0–9 centered; < ৳500 => single letter B or S centered
     triggerDragonAnimation(
       isNumMode ? String(combinedAnalysis.digit) : combinedAnalysis.direction === 'BIG' ? 'B' : 'S'
     );
@@ -1661,20 +1657,32 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     secondsLeft >= 60
       ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
       : String(secondsLeft).padStart(2, '0');
+
   const orbDrag = makeDragHandlers(true);
   const boxDrag = makeDragHandlers(false);
   const activeHistoryList = historyMode === activeMarketMode ? apiState.history : altHistory;
 
   const sourceBadge =
     apiState.source === 'api-live'
-      ? { label: isBn ? 'লাইভ API' : 'API LIVE', cls: 'text-[#34D399] border-[#34D399]/40 bg-[#064E3B]/40' }
+      ? {
+          label: isBn ? 'লাইভ API' : 'API LIVE',
+          cls: 'text-[#34D399] border-[#34D399]/40 bg-[#064E3B]/40',
+        }
       : apiState.source === 'api-offline'
-      ? { label: isBn ? 'API অফলাইন' : 'API OFFLINE', cls: 'text-[#F87171] border-[#F87171]/40 bg-[#7F1D1D]/40' }
+      ? {
+          label: isBn ? 'API অফলাইন' : 'API OFFLINE',
+          cls: 'text-[#F87171] border-[#F87171]/40 bg-[#7F1D1D]/40',
+        }
       : apiState.source === 'api-partial'
-      ? { label: isBn ? 'আংশিক API' : 'PARTIAL', cls: 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#78350F]/40' }
-      : { label: isBn ? 'UTC সিঙ্ক' : 'UTC SYNC', cls: 'text-[#93C5FD] border-[#93C5FD]/40 bg-[#1E3A8A]/40' };
+      ? {
+          label: isBn ? 'আংশিক API' : 'PARTIAL',
+          cls: 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#78350F]/40',
+        }
+      : {
+          label: isBn ? 'UTC সিঙ্ক' : 'UTC SYNC',
+          cls: 'text-[#93C5FD] border-[#93C5FD]/40 bg-[#1E3A8A]/40',
+        };
 
-  // Bottom dock rendered cleanly BELOW the club container (never overlapping!)
   const dockBar = (
     <div
       className="relative w-full h-[48px] border-t border-[#f0b44c]/35 px-2 flex items-center justify-between gap-1.5 shadow-[0_-4px_18px_rgba(0,0,0,0.45)]"
@@ -1706,24 +1714,47 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         </div>
         <span
           className="dx-font-dragon text-[10.5px] font-extrabold tracking-[0.09em] whitespace-nowrap text-transparent bg-clip-text truncate"
-          style={{
-            backgroundImage: 'linear-gradient(180deg, #fff1c9, #f0b44c 58%, #b9771d)',
-          }}
+          style={{ backgroundImage: 'linear-gradient(180deg, #fff1c9, #f0b44c 58%, #b9771d)' }}
         >
-          DRAGON X
+          NeoXclub
         </span>
       </button>
 
       <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"
-          onClick={handleUnlockSignal}
+          onClick={() => {
+            if (isAviatorMode) {
+              if (!aviatorSignalRevealed) {
+                setAviatorSignalRevealed(true);
+                setMinimized(false);
+                return;
+              }
+              setMinimized(false);
+              setPanelTab('signal');
+              setPanelOpen(true);
+              return;
+            }
+            handleUnlockSignal();
+          }}
           className="min-h-[30px] px-2 rounded-[4px] text-[10px] font-bold text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#ffd985]/65 shadow-[0_4px_12px_rgba(184,11,22,0.4),inset_0_1px_0_rgba(255,232,178,0.32)] active:scale-95 touch-manipulation"
-          style={{ background: 'linear-gradient(180deg, #b80b16, #7d050c)' }}
+          style={{
+            background: isAviatorMode
+              ? 'linear-gradient(180deg, #b80539, #6e0322)'
+              : 'linear-gradient(180deg, #b80b16, #7d050c)',
+          }}
         >
           <Sparkles className="w-2.5 h-2.5 shrink-0" />
           <span>
-            {entitlement.remainingTotal > 0
+            {isAviatorMode
+              ? !aviatorSignalRevealed
+                ? isBn
+                  ? 'সিগন্যাল'
+                  : 'Signal'
+                : isBn
+                ? `এভিয়েটর ${aviatorSnap.forecast.tier === 'skip' ? 'স্কিপ' : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}`
+                : `Aviator ${aviatorSnap.forecast.tier === 'skip' ? 'SKIP' : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}`
+              : entitlement.remainingTotal > 0
               ? isBn
                 ? `সিগন্যাল (${entitlement.remainingTotal})`
                 : `Signal (${entitlement.remainingTotal})`
@@ -1732,6 +1763,35 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               : 'Signal'}
           </span>
         </button>
+
+        {isAviatorMode && (
+          <button
+            type="button"
+            onClick={() => {
+              setAviatorAutoSignal((prev) => {
+                const next = !prev;
+                if (next) {
+                  setAviatorSignalRevealed(true);
+                  setMinimized(false);
+                }
+                return next;
+              });
+            }}
+            className={`min-h-[30px] px-2 rounded-[4px] text-[9.5px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border active:scale-95 touch-manipulation transition-colors ${
+              aviatorAutoSignal
+                ? 'bg-[#174A12] border-[#52E028] text-[#B7FFA3] shadow-[0_0_10px_rgba(82,224,40,0.35)]'
+                : 'bg-[#1A0D0E] border-[#f0b44c]/35 text-white/80'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                aviatorAutoSignal ? 'bg-[#52E028] animate-pulse' : 'bg-white/40'
+              }`}
+            />
+            <span>{isBn ? 'অটো' : 'AUTO'}</span>
+          </button>
+        )}
+
         {!hideOverlayChrome && (
           <button
             type="button"
@@ -1744,6 +1804,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             {minimized ? (isBn ? 'দেখান' : 'Show') : isBn ? 'লুকান' : 'Hide'}
           </button>
         )}
+
         <button
           type="button"
           onClick={() => {
@@ -1766,6 +1827,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           <History className="w-2.5 h-2.5 shrink-0" />
           <span>{isBn ? 'হিস্টোরি' : 'History'}</span>
         </button>
+
         <button
           type="button"
           onClick={() => void handleReloadSync()}
@@ -1781,7 +1843,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
   return (
     <>
-      {/* Full-frame ignition flash */}
       {!hideOverlayChrome && (
         <div
           aria-hidden="true"
@@ -1795,285 +1856,326 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
         />
       )}
 
-      {/* Minimized Draggable DRAGON X Orb */}
       {!hideOverlayChrome && (
-      <div
-        ref={orbRef}
-        role="button"
-        tabIndex={0}
-        aria-label="Open DRAGON X signal box"
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            if (!isAuthenticated) onGoRegister('Please Register a New Account First, Then Login.');
-            else setMinimized(false);
-          }
-        }}
-        {...orbDrag}
-        className={`absolute left-0 top-0 z-[48] w-[68px] h-[68px] touch-none cursor-grab active:cursor-grabbing select-none items-center justify-center ${
-          minimized ? 'flex' : 'hidden'
-        }`}
-      >
-        <span className="dx-orb-pulse absolute inset-0 rounded-full border-[1.8px] border-[#f0b44c]/80 shadow-[0_0_16px_rgba(255,34,42,0.55)] pointer-events-none" />
-        <span className="dx-orb-pulse-delay absolute inset-0 rounded-full border-[1.8px] border-[#ff2a2e]/75 pointer-events-none" />
-        <span className="dx-orb-orbit absolute -inset-[7px] rounded-full pointer-events-none">
-          <span className="absolute left-1/2 top-0 w-[6px] h-[6px] -ml-[3px] -mt-[3px] rounded-full bg-[#ffe19c] shadow-[0_0_10px_#f0b44c,0_0_16px_#ff262e]" />
-          <span className="absolute left-1/2 bottom-0 w-[5px] h-[5px] -ml-[2.5px] -mb-[2.5px] rounded-full bg-[#ff2d36] shadow-[0_0_10px_#ff262e]" />
-        </span>
-        <div className="dx-orb-shell relative w-[64px] h-[64px] rounded-full p-[2.5px] overflow-hidden bg-[#140506] flex items-center justify-center shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_24px_rgba(217,10,22,0.52),0_0_10px_rgba(240,180,76,0.45)]">
-          <div className="relative w-[58px] h-[58px] rounded-full bg-[#070203] overflow-hidden flex items-center justify-center">
-            <img
-              src={CREST_IMG}
-              alt="DRAGON X"
-              draggable={false}
-              className="w-[106%] h-[106%] object-contain mix-blend-screen pointer-events-none"
-            />
+        <div
+          ref={orbRef}
+          role="button"
+          tabIndex={0}
+          aria-label="Open NeoXclub DRAGON X signal box"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              if (!isAuthenticated) {
+                onGoRegister('Please Register a New Account First, Then Login.');
+              } else {
+                setMinimized(false);
+              }
+            }
+          }}
+          {...orbDrag}
+          className={`absolute left-0 top-0 z-[48] w-[68px] h-[68px] touch-none cursor-grab active:cursor-grabbing select-none items-center justify-center ${
+            minimized ? 'flex' : 'hidden'
+          }`}
+        >
+          <span className="dx-orb-pulse absolute inset-0 rounded-full border-[1.8px] border-[#f0b44c]/80 shadow-[0_0_16px_rgba(255,34,42,0.55)] pointer-events-none" />
+          <span className="dx-orb-pulse-delay absolute inset-0 rounded-full border-[1.8px] border-[#ff2a2e]/75 pointer-events-none" />
+          <span className="dx-orb-orbit absolute -inset-[7px] rounded-full pointer-events-none">
+            <span className="absolute left-1/2 top-0 w-[6px] h-[6px] -ml-[3px] -mt-[3px] rounded-full bg-[#ffe19c] shadow-[0_0_10px_#f0b44c,0_0_16px_#ff262e]" />
+            <span className="absolute left-1/2 bottom-0 w-[5px] h-[5px] -ml-[2.5px] -mb-[2.5px] rounded-full bg-[#ff2d36] shadow-[0_0_10px_#ff262e]" />
+          </span>
+          <div className="dx-orb-shell relative w-[64px] h-[64px] rounded-full p-[2.5px] overflow-hidden bg-[#140506] flex items-center justify-center shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_24px_rgba(217,10,22,0.52),0_0_10px_rgba(240,180,76,0.45)]">
+            <div className="relative w-[58px] h-[58px] rounded-full bg-[#070203] overflow-hidden flex items-center justify-center">
+              <img
+                src={CREST_IMG}
+                alt="NeoXclub Dragon X"
+                draggable={false}
+                className="w-[106%] h-[106%] object-contain mix-blend-screen pointer-events-none"
+              />
+            </div>
+            <svg
+              viewBox="0 0 68 68"
+              className="absolute -inset-[2px] w-[68px] h-[68px] -rotate-90 pointer-events-none"
+              aria-hidden="true"
+            >
+              <circle
+                cx="34"
+                cy="34"
+                r="31"
+                fill="none"
+                stroke={urgent ? '#ffe19c' : '#ff2d36'}
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeDasharray={ORB_CIRC}
+                strokeDashoffset={ORB_CIRC * (1 - pct)}
+              />
+            </svg>
           </div>
-          <svg
-            viewBox="0 0 68 68"
-            className="absolute -inset-[2px] w-[68px] h-[68px] -rotate-90 pointer-events-none"
-            aria-hidden="true"
-          >
-            <circle
-              cx="34"
-              cy="34"
-              r="31"
-              fill="none"
-              stroke={urgent ? '#ffe19c' : '#ff2d36'}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeDasharray={ORB_CIRC}
-              strokeDashoffset={ORB_CIRC * (1 - pct)}
-            />
-          </svg>
         </div>
-      </div>
       )}
 
-      {/* PURE Floating Draggable DRAGON X Signal Box (Exact match to attached nexo-signal HTML — zero buttons inside or attached!) */}
       {!hideOverlayChrome && (
-      <div
-        ref={floatRef}
-        {...boxDrag}
-        className={`absolute left-0 top-0 z-[48] w-[228px] touch-none cursor-grab active:cursor-grabbing select-none ${
-          minimized ? 'hidden' : 'block'
-        }`}
-      >
-        <img
-          ref={handLRef}
-          src={HAND_IMG}
-          alt=""
-          draggable={false}
-          aria-hidden="true"
-          className="absolute left-1/2 -top-[5px] w-[35px] h-auto z-30 pointer-events-none origin-top drop-shadow-[0_6px_10px_rgba(0,0,0,0.92)]"
-          style={{ transform: 'translate3d(calc(-50% - 50px), 0, 0)' }}
-        />
-        <img
-          ref={handRRef}
-          src={HAND_IMG}
-          alt=""
-          draggable={false}
-          aria-hidden="true"
-          className="absolute left-1/2 -top-[5px] w-[35px] h-auto z-30 pointer-events-none origin-top drop-shadow-[0_6px_10px_rgba(0,0,0,0.92)]"
-          style={{ transform: 'translate3d(calc(-50% + 50px), 0, 0) scaleX(-1)' }}
-        />
         <div
-          ref={headRef}
-          aria-hidden="true"
-          className="absolute left-1/2 -top-[80px] w-[86px] z-30 pointer-events-none origin-bottom"
-          style={{ transform: 'translate3d(-50%, 0, 0)' }}
+          ref={floatRef}
+          {...boxDrag}
+          className={`absolute left-0 top-0 z-[48] w-[228px] touch-none cursor-grab active:cursor-grabbing select-none ${
+            minimized ? 'hidden' : 'block'
+          }`}
         >
           <img
-            src={HEAD_IMG}
+            ref={handLRef}
+            src={HAND_IMG}
             alt=""
             draggable={false}
-            className="w-full h-auto block drop-shadow-[0_14px_22px_rgba(0,0,0,0.92)]"
+            aria-hidden="true"
+            className="absolute left-1/2 -top-[5px] w-[35px] h-auto z-30 pointer-events-none origin-top drop-shadow-[0_6px_10px_rgba(0,0,0,0.92)]"
+            style={{ transform: 'translate3d(calc(-50% - 50px), 0, 0)' }}
           />
-        </div>
+          <img
+            ref={handRRef}
+            src={HAND_IMG}
+            alt=""
+            draggable={false}
+            aria-hidden="true"
+            className="absolute left-1/2 -top-[5px] w-[35px] h-auto z-30 pointer-events-none origin-top drop-shadow-[0_6px_10px_rgba(0,0,0,0.92)]"
+            style={{ transform: 'translate3d(calc(-50% + 50px), 0, 0) scaleX(-1)' }}
+          />
+          <div
+            ref={headRef}
+            aria-hidden="true"
+            className="absolute left-1/2 -top-[80px] w-[86px] z-30 pointer-events-none origin-bottom"
+            style={{ transform: 'translate3d(-50%, 0, 0)' }}
+          >
+            <img
+              src={HEAD_IMG}
+              alt=""
+              draggable={false}
+              className="w-full h-auto block drop-shadow-[0_14px_22px_rgba(0,0,0,0.92)]"
+            />
+          </div>
 
-        <div
-          className={`dx-box-shell relative z-20 overflow-hidden rounded-[12px] p-[2.5px] bg-gradient-to-br from-[#f5cc78]/65 via-[#18121a] to-[#b81622]/55 shadow-[0_18px_46px_rgba(0,0,0,0.9),0_0_22px_rgba(56,189,248,0.2)] ${
-            urgent ? 'dx-urgent' : ''
-          } ${impactActive ? 'dx-impact' : ''}`}
-        >
-          <div className="relative w-full h-[154px] rounded-[9px] overflow-hidden bg-[#05060e] flex flex-col justify-between border border-[#f5cc78]/20">
-            {/* Video + Scrim + Scanline */}
-            <div className="absolute inset-[5px] rounded-[6px] overflow-hidden border border-[#f0b44c]/38 bg-[#04060d] pointer-events-none">
-              <video
-                ref={videoRef}
-                poster={POSTER_IMG}
-                src={BG_VIDEO}
-                autoPlay
-                loop
-                muted
-                playsInline
-                preload="auto"
-                disablePictureInPicture
-                className="w-full h-full object-cover object-center brightness-105 contrast-110 saturate-115"
-              />
-              <div
-                className="absolute inset-0"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 80% 76% at 50% 42%, rgba(4,6,14,0) 0%, rgba(4,6,14,0.18) 68%, rgba(3,4,10,0.78) 100%), linear-gradient(180deg, rgba(4,6,14,0.52) 0%, rgba(4,6,14,0) 28%, rgba(4,6,14,0.14) 70%, rgba(4,5,10,0.78) 100%)',
-                }}
-              />
-              <div className="dx-scan-line absolute inset-0" />
-            </div>
-
-            {urgent && (
-              <div className="dx-urgent-edge absolute inset-0 pointer-events-none border-2 border-[#f0b44c]/75 shadow-[inset_0_0_24px_rgba(255,34,42,0.52)]" />
-            )}
-
-            {/* Crisp brass corner clasps (zero GPU drop-shadow lag during drag) */}
-            {[
-              'left-0 top-0',
-              'right-0 top-0 -scale-x-100',
-              'left-0 bottom-0 -scale-y-100',
-              'right-0 bottom-0 -scale-x-100 -scale-y-100',
-            ].map((pos, idx) => (
-              <svg
-                key={idx}
-                viewBox="0 0 48 48"
-                fill="none"
-                aria-hidden="true"
-                className={`absolute z-20 pointer-events-none w-[30px] h-[30px] ${pos}`}
-              >
-                <path
-                  d="M1 38V6L6 1H38L32 5H8L5 8V32L1 38Z"
-                  fill="#0f0b0e"
-                  fillOpacity=".92"
-                  stroke="#f0b44c"
-                  strokeWidth="1.5"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M8.5 28V10.5L10.5 8.5H28"
-                  stroke="#f5cc78"
-                  strokeOpacity=".68"
-                  strokeWidth=".95"
-                />
-                <polygon points="4.8,4.8 11.4,6.4 8.8,8.8 6.4,11.4" fill="#ffe8a8" />
-                <circle cx="16.5" cy="3.2" r="1" fill="#ffe19c" />
-                <circle cx="3.2" cy="16.5" r="1" fill="#ffe19c" />
-              </svg>
-            ))}
-
-            {/* Top HUD Row: ONLY Period Number + Countdown Timer */}
-            <div className="relative z-20 flex items-start justify-between px-[9px] pt-[9px] gap-1 pointer-events-none">
-              <div className="flex items-center gap-[4px] rounded-[5px] px-[6px] py-[2.5px] bg-[#08070d]/92 border border-[#f5cc78]/50">
-                <div className="w-[14px] h-[14px] rounded-[3px] overflow-hidden bg-[#070203] border border-[#f0b44c]/55 grid place-items-center shrink-0">
-                  <img
-                    src={CREST_IMG}
-                    alt=""
-                    className="w-[118%] h-[118%] object-contain mix-blend-screen scale-110"
+          <div
+            className={`dx-box-shell relative w-full h-[154px] rounded-[12px] p-[2.5px] overflow-hidden bg-[#0b0a12] shadow-[0_24px_62px_rgba(0,0,0,0.94),0_0_24px_rgba(240,180,76,0.28),0_0_32px_rgba(56,189,248,0.16)] ${
+              urgent ? 'dx-urgent' : ''
+            } ${impactActive ? 'dx-impact' : ''}`}
+          >
+            <div className="relative z-10 w-full h-full rounded-[9.5px] overflow-hidden bg-[#05060e] flex flex-col justify-between border border-[#f5cc78]/20">
+              <div className="absolute inset-[5px] rounded-[6px] overflow-hidden border border-[#f0b44c]/38 bg-[#04060d] pointer-events-none">
+                {isAviatorMode ? (
+                  <AviatorMiniRadar
+                    snap={aviatorSnap}
+                    isBn={isBn}
+                    showTarget={aviatorSignalRevealed}
+                    autoActive={aviatorAutoSignal}
                   />
+                ) : (
+                  <>
+                    <video
+                      ref={videoRef}
+                      poster={POSTER_IMG}
+                      src={BG_VIDEO}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      preload="auto"
+                      disablePictureInPicture
+                      className="w-full h-full object-cover object-center brightness-105 contrast-110 saturate-115"
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          'radial-gradient(ellipse 80% 76% at 50% 42%, rgba(4,6,14,0) 0%, rgba(4,6,14,0.18) 68%, rgba(3,4,10,0.78) 100%), linear-gradient(180deg, rgba(4,6,14,0.52) 0%, rgba(4,6,14,0) 28%, rgba(4,6,14,0.14) 70%, rgba(4,5,10,0.78) 100%)',
+                      }}
+                    />
+                    <div className="dx-scan-line absolute inset-0" />
+                  </>
+                )}
+              </div>
+
+              {urgent && (
+                <div className="dx-urgent-edge absolute inset-0 pointer-events-none border-2 border-[#f0b44c]/75 shadow-[inset_0_0_24px_rgba(255,34,42,0.52)]" />
+              )}
+
+              {[
+                'left-0 top-0',
+                'right-0 top-0 -scale-x-100',
+                'left-0 bottom-0 -scale-y-100',
+                'right-0 bottom-0 -scale-x-100 -scale-y-100',
+              ].map((pos, idx) => (
+                <svg
+                  key={idx}
+                  viewBox="0 0 48 48"
+                  fill="none"
+                  aria-hidden="true"
+                  className={`absolute z-20 pointer-events-none w-[30px] h-[30px] ${pos}`}
+                >
+                  <path
+                    d="M1 38V6L6 1H38L32 5H8L5 8V32L1 38Z"
+                    fill="#0f0b0e"
+                    fillOpacity=".92"
+                    stroke="#f0b44c"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M8.5 28V10.5L10.5 8.5H28"
+                    stroke="#f5cc78"
+                    strokeOpacity=".68"
+                    strokeWidth=".95"
+                  />
+                  <polygon points="4.8,4.8 11.4,6.4 8.8,8.8 6.4,11.4" fill="#ffe8a8" />
+                  <circle cx="16.5" cy="3.2" r="1" fill="#ffe19c" />
+                  <circle cx="3.2" cy="16.5" r="1" fill="#ffe19c" />
+                </svg>
+              ))}
+
+              <div className="relative z-20 flex items-start justify-between px-[9px] pt-[9px] gap-1 pointer-events-none">
+                <div className="flex items-center gap-[4px] rounded-[5px] px-[6px] py-[2.5px] bg-[#08070d]/92 border border-[#f5cc78]/50">
+                  <div className="w-[14px] h-[14px] rounded-[3px] overflow-hidden bg-[#070203] border border-[#f0b44c]/55 grid place-items-center shrink-0">
+                    <img
+                      src={CREST_IMG}
+                      alt=""
+                      className="w-[118%] h-[118%] object-contain mix-blend-screen scale-110"
+                    />
+                  </div>
+                  <div className="flex items-baseline gap-[2px] tabular-nums">
+                    {isAviatorMode ? (
+                      <>
+                        <span className="inline-block w-[6px] h-[6px] rounded-full bg-[#35C419] mr-0.5 animate-pulse" />
+                        <span className="text-[10.5px] font-black text-[#FFE19C] leading-none">
+                          {aviatorSnap.forecast.roundId}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-[10px] font-bold text-[#f0b44c]/90">#</span>
+                        <span className="text-[11px] font-black text-white leading-none">
+                          {periodShort}
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-baseline gap-[2px] tabular-nums">
-                  <span className="text-[10px] font-bold text-[#f0b44c]/90">#</span>
-                  <span className="text-[11px] font-black text-white leading-none">
-                    {periodShort}
+
+                <div className="relative w-[28px] h-[28px] grid place-items-center shrink-0">
+                  <svg viewBox="0 0 28 28" className="w-[28px] h-[28px] -rotate-90">
+                    <circle
+                      cx="14"
+                      cy="14"
+                      r="11.5"
+                      fill="rgba(5,6,12,0.84)"
+                      stroke="rgba(240,180,76,0.28)"
+                      strokeWidth="2.1"
+                    />
+                    <circle
+                      cx="14"
+                      cy="14"
+                      r="11.5"
+                      fill="none"
+                      stroke={
+                        isAviatorMode
+                          ? aviatorSnap.phase === 'flying'
+                            ? '#35C419'
+                            : aviatorSnap.phase === 'crashed'
+                            ? '#E50539'
+                            : '#f0b44c'
+                          : urgent
+                          ? '#ffe19c'
+                          : '#38bdf8'
+                      }
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      strokeDasharray={CIRC}
+                      strokeDashoffset={
+                        isAviatorMode
+                          ? CIRC * (1 - (aviatorSnap.phase === 'waiting' ? 1 - aviatorSnap.waitProgress : 1))
+                          : CIRC * (1 - pct)
+                      }
+                    />
+                  </svg>
+                  <span
+                    className={`absolute inset-0 grid place-items-center font-extrabold tabular-nums leading-none ${
+                      isAviatorMode
+                        ? 'text-[7px] text-[#ffe19c]'
+                        : secondsLeft >= 60
+                        ? 'text-[7.5px]'
+                        : 'text-[9.5px]'
+                    } ${!isAviatorMode && (urgent ? 'text-[#ffe39f]' : 'text-white')}`}
+                  >
+                    {isAviatorMode
+                      ? aviatorSnap.phase === 'flying'
+                        ? 'FLY'
+                        : aviatorSnap.phase === 'crashed'
+                        ? 'END'
+                        : 'WAIT'
+                      : timerText}
                   </span>
                 </div>
               </div>
 
-              <div className="relative w-[28px] h-[28px] grid place-items-center shrink-0">
-                <svg viewBox="0 0 28 28" className="w-[28px] h-[28px] -rotate-90">
-                  <circle
-                    cx="14"
-                    cy="14"
-                    r="11.5"
-                    fill="rgba(5,6,12,0.84)"
-                    stroke="rgba(240,180,76,0.28)"
-                    strokeWidth="2.1"
-                  />
-                  <circle
-                    cx="14"
-                    cy="14"
-                    r="11.5"
-                    fill="none"
-                    stroke={urgent ? '#ffe19c' : '#38bdf8'}
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                    strokeDasharray={CIRC}
-                    strokeDashoffset={CIRC * (1 - pct)}
-                  />
-                </svg>
-                <span
-                  className={`absolute inset-0 grid place-items-center font-extrabold tabular-nums leading-none ${
-                    secondsLeft >= 60 ? 'text-[7.5px]' : 'text-[9.5px]'
-                  } ${urgent ? 'text-[#ffe39f]' : 'text-white'}`}
-                >
-                  {timerText}
-                </span>
-              </div>
-            </div>
-
-            {/* Center Stage: Pure dead-center ice->fire single digit (0-9) when balance >= 500 OR single letter (B / S) when balance < 500 */}
-            {activeSignal ? (
-              <div className="absolute inset-0 top-[14%] z-20 flex items-center justify-center pointer-events-none">
-                <div key={digitPopKey} className="dx-digit-pop relative grid place-items-center">
-                  <span
-                    aria-hidden="true"
-                    className="dx-aura absolute left-1/2 top-[52%] w-[134px] h-[134px] rounded-full mix-blend-screen"
-                    style={{
-                      background:
-                        'radial-gradient(circle, rgba(255,178,42,0.46), rgba(255,32,18,0.34) 38%, transparent 72%)',
-                    }}
-                  />
-                  <canvas
-                    ref={fireCanvasRef}
-                    width={200}
-                    height={200}
-                    className="relative z-10 w-[86px] h-[86px] block pointer-events-none"
-                  />
+              {isAviatorMode ? null : activeSignal ? (
+                <div className="absolute inset-0 top-[14%] z-20 flex items-center justify-center pointer-events-none">
+                  <div key={digitPopKey} className="dx-digit-pop relative grid place-items-center">
+                    <span
+                      aria-hidden="true"
+                      className="dx-aura absolute left-1/2 top-[52%] w-[134px] h-[134px] rounded-full mix-blend-screen"
+                      style={{
+                        background:
+                          'radial-gradient(circle, rgba(255,178,42,0.46), rgba(255,32,18,0.34) 38%, transparent 72%)',
+                      }}
+                    />
+                    <canvas
+                      ref={fireCanvasRef}
+                      width={200}
+                      height={200}
+                      className="relative z-10 w-[86px] h-[86px] block pointer-events-none"
+                    />
+                  </div>
                 </div>
-              </div>
-            ) : !isAuthenticated ? (
-              <div className="absolute inset-x-[14px] top-[58%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
-                <div className="px-3 py-1.5 rounded-[6px] bg-black/78 border border-[#f5cc78]/50 text-center">
-                  <p className="text-[10.5px] font-bold tracking-[0.03em] leading-[1.3] text-[#ffe19c]">
-                    Register a New Account
-                  </p>
+              ) : !isAuthenticated ? (
+                <div className="absolute inset-x-[14px] top-[58%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+                  <div className="px-3 py-1.5 rounded-[6px] bg-black/78 border border-[#f5cc78]/50 text-center">
+                    <p className="text-[10.5px] font-bold tracking-[0.03em] leading-[1.3] text-[#ffe19c]">
+                      Register a New Account
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ) : balance <= 0 || entitlement.remainingTotal <= 0 ? (
-              <div className="absolute inset-x-[14px] top-[58%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
-                <div className="px-3 py-1.5 rounded-[6px] bg-black/78 border border-[#f5cc78]/50 text-center">
-                  <p className="text-[10.5px] font-bold tracking-[0.03em] leading-[1.3] text-[#ffe19c]">
-                    {localBoxNotice && localBoxNotice !== 'Deposit Required' && balance > 0
-                      ? localBoxNotice
-                      : 'Deposit Required'}
-                  </p>
+              ) : balance <= 0 || entitlement.remainingTotal <= 0 ? (
+                <div className="absolute inset-x-[14px] top-[58%] -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+                  <div className="px-3 py-1.5 rounded-[6px] bg-black/78 border border-[#f5cc78]/50 text-center">
+                    <p className="text-[10.5px] font-bold tracking-[0.03em] leading-[1.3] text-[#ffe19c]">
+                      {localBoxNotice && localBoxNotice !== 'Deposit Required' && balance > 0
+                        ? localBoxNotice
+                        : 'Deposit Required'}
+                    </p>
+                  </div>
                 </div>
+              ) : null}
+
+              <div className="relative z-20 h-[6px] pointer-events-none" />
+              <div className="relative z-20 h-[3px] w-full bg-black/60 overflow-hidden">
+                <div
+                  className="h-full w-full origin-left transition-transform duration-700 linear"
+                  style={{
+                    transform: `scaleX(${pct})`,
+                    background: 'linear-gradient(90deg, #7a040c, #ff212a, #ffe5a3)',
+                    boxShadow: '0 0 12px rgba(240,180,76,0.7)',
+                  }}
+                />
               </div>
-            ) : null}
-
-            {/* Clean empty bottom spacer — zero extra text/badges inside the Signal Box */}
-            <div className="relative z-20 h-[6px] pointer-events-none" />
-
-            {/* Bottom Progress Track */}
-            <div className="relative z-20 h-[3px] w-full bg-black/60 overflow-hidden">
-              <div
-                className="h-full w-full origin-left transition-transform duration-700 linear"
-                style={{
-                  transform: `scaleX(${pct})`,
-                  background: 'linear-gradient(90deg, #7a040c, #ff212a, #ffe5a3)',
-                  boxShadow: '0 0 12px rgba(240,180,76,0.7)',
-                }}
-              />
             </div>
           </div>
-        </div>
 
-        {/* Full-fidelity Dragon laser & fire FX canvas */}
-        <canvas ref={fxCanvasRef} aria-hidden="true" className="absolute pointer-events-none z-40" />
-      </div>
+          <canvas
+            ref={fxCanvasRef}
+            aria-hidden="true"
+            className="absolute pointer-events-none z-40"
+          />
+        </div>
       )}
 
-      {/* Render DRAGON X bottom dock strictly below the club container via portal (fallback inside container) */}
       {dockElement ? createPortal(dockBar, dockElement) : dockBar}
 
-      {/* Expandable Signal App Panel Drawer */}
       {panelOpen && (
         <div
           className="absolute inset-0 z-[52] bg-black/72 flex items-end justify-center"
@@ -2095,14 +2197,26 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="dx-font-dragon text-[13px] font-extrabold tracking-[0.12em] text-[#ffe19c]">
-                      DRAGON X
+                      NeoXclub
                     </span>
-                    <span className={`px-1.5 py-[1px] rounded border text-[9px] font-bold ${sourceBadge.cls}`}>
-                      {sourceBadge.label} · {activeModeShort}
+                    <span
+                      className={`px-1.5 py-[1px] rounded border text-[9px] font-bold ${
+                        isAviatorMode
+                          ? 'border-[#35C419]/60 bg-[#0d3312] text-[#86EFAC]'
+                          : sourceBadge.cls
+                      }`}
+                    >
+                      {isAviatorMode ? 'AVIATOR LIVE' : `${sourceBadge.label} · ${activeModeShort}`}
                     </span>
                   </div>
                   <p className="text-[10.5px] text-white/65 tabular-nums truncate">
-                    {WINGO_MODE_META[activeMarketMode].label} · #{apiState.currentPeriod} · {timerText}
+                    {isAviatorMode
+                      ? `Aviator Market · #${aviatorSnap.forecast.roundId} · ${
+                          aviatorSnap.phase === 'flying'
+                            ? `${aviatorSnap.multiplier.toFixed(2)}x`
+                            : aviatorSnap.phase.toUpperCase()
+                        }`
+                      : `${WINGO_MODE_META[activeMarketMode].label} · #${apiState.currentPeriod} · ${timerText}`}
                   </p>
                 </div>
               </div>
@@ -2128,11 +2242,13 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             </div>
 
             <div className="shrink-0 grid grid-cols-3 border-b border-white/10 bg-[#0f0507]">
-              {[
-                { id: 'signal' as const, icon: Activity, label: isBn ? 'সিগন্যাল' : 'Signal' },
-                { id: 'history' as const, icon: History, label: isBn ? 'আসল হিস্টোরি' : 'Live History' },
-                { id: 'log' as const, icon: ShieldCheck, label: isBn ? 'আমার লগ' : 'My Log' },
-              ].map((t) => {
+              {(
+                [
+                  { id: 'signal', icon: Activity, label: isBn ? 'সিগন্যাল' : 'Signal' },
+                  { id: 'history', icon: History, label: isBn ? 'আসল হিস্টোরি' : 'Live History' },
+                  { id: 'log', icon: ShieldCheck, label: isBn ? 'আমার লগ' : 'My Log' },
+                ] as const
+              ).map((t) => {
                 const Icon = t.icon;
                 const active = panelTab === t.id;
                 return (
@@ -2154,9 +2270,149 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
-              {panelTab === 'signal' && (
+              {panelTab === 'signal' && isAviatorMode && (
+                <div className="space-y-3">
+                  {/* Auto-Active Toggle Card */}
+                  <div className="rounded-xl border border-[#f0b44c]/35 bg-[#16070a] px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[12px] font-bold text-[#FFE19C]">
+                        {isBn ? 'অটো অ্যাক্টিভ সিগন্যাল মোড' : 'Auto-Active Signal Mode'}
+                      </div>
+                      <div className="text-[10.5px] text-white/60">
+                        {aviatorAutoSignal
+                          ? isBn
+                            ? 'ক্র্যাশ হলে অটোমেটিক পরের সিগন্যাল আসবে'
+                            : 'Auto-reveals next signal after every crash'
+                          : isBn
+                          ? 'ম্যানুয়াল: প্রতি রাউন্ডে ক্লিক করে দেখুন'
+                          : 'Manual: tap Signal button each round'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAviatorAutoSignal((prev) => {
+                          const next = !prev;
+                          if (next) setAviatorSignalRevealed(true);
+                          return next;
+                        });
+                      }}
+                      className={`relative w-[44px] h-[24px] rounded-full border transition-colors cursor-pointer shrink-0 ${
+                        aviatorAutoSignal
+                          ? 'bg-[#28A909] border-[#52E028]'
+                          : 'bg-[#1D1E22] border-[#45474D]'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-[2px] w-[18px] h-[18px] rounded-full bg-white transition-transform ${
+                          aviatorAutoSignal ? 'left-[22px]' : 'left-[2px]'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E50539]/55 bg-gradient-to-b from-[#2A0612] via-[#120408] to-[#0A0306] p-4 text-center shadow-[0_0_24px_rgba(229,5,57,0.2)]">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-[#3A0918] border border-[#FF2E5B]/60 px-3 py-0.5 text-[10px] font-bold tracking-[0.14em] text-[#FF85A1] uppercase">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#35C419] animate-pulse" />
+                      {aviatorAutoSignal
+                        ? isBn
+                          ? 'অটো-ডিটেক্ট চালু আছে'
+                          : 'Auto-Detect Active'
+                        : isBn
+                        ? 'ম্যানুয়াল সিগন্যাল মোড'
+                        : 'Manual Signal Mode'}
+                    </div>
+                    <div className="mt-2 text-[11px] text-white/65 tabular-nums">
+                      {isBn ? 'পরবর্তী / চলমান রাউন্ড:' : 'Target Round:'}{' '}
+                      <span className="text-[#FFE19C] font-bold">#{aviatorSnap.forecast.roundId}</span>
+                    </div>
+                    {!aviatorSignalRevealed ? (
+                      <div className="py-4">
+                        <button
+                          type="button"
+                          onClick={() => setAviatorSignalRevealed(true)}
+                          className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#E50539] to-[#B80539] border border-[#FF85A1]/60 text-white font-bold text-[13px] shadow-[0_6px_18px_rgba(229,5,57,0.45)] cursor-pointer active:scale-95"
+                        >
+                          {isBn ? 'এই রাউন্ডের সিগন্যাল দেখুন' : 'Reveal Round Signal'}
+                        </button>
+                      </div>
+                    ) : (
+                    <>
+                    <div
+                      className="mt-1 font-black tabular-nums leading-none"
+                      style={{
+                        fontSize: '42px',
+                        color:
+                          aviatorSnap.forecast.tier === 'skip'
+                            ? '#E50539'
+                            : aviatorSnap.forecast.tier === 'pink'
+                            ? '#E63DD3'
+                            : aviatorSnap.forecast.tier === 'purple'
+                            ? '#A86DFF'
+                            : '#34B4FF',
+                      }}
+                    >
+                      {aviatorSnap.forecast.tier === 'skip'
+                        ? isBn
+                          ? 'স্কিপ (1.00x)'
+                          : 'SKIP (1.00x)'
+                        : `${aviatorSnap.forecast.targetCrash.toFixed(2)}x`}
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-3 gap-2">
+                      <div className="rounded-lg bg-black/50 border border-white/10 p-2">
+                        <div className="text-[9.5px] text-white/55">
+                          {isBn ? 'সেফ ক্যাশ আউট' : 'Safe Exit'}
+                        </div>
+                        <div className="text-[14px] font-black text-[#35C419] tabular-nums">
+                          {aviatorSnap.forecast.tier === 'skip'
+                            ? '—'
+                            : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-black/50 border border-white/10 p-2">
+                        <div className="text-[9.5px] text-white/55">
+                          {isBn ? 'নিশ্চয়তা' : 'Confidence'}
+                        </div>
+                        <div className="text-[14px] font-black text-[#FFE19C] tabular-nums">
+                          {aviatorSnap.forecast.confidence}%
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-black/50 border border-white/10 p-2">
+                        <div className="text-[9.5px] text-white/55">
+                          {isBn ? 'প্যাটার্ন' : 'Regime'}
+                        </div>
+                        <div className="text-[10.5px] font-bold text-[#93C5FD] truncate mt-0.5">
+                          {aviatorSnap.forecast.regime}
+                        </div>
+                      </div>
+                    </div>
+                    </>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-white/10 bg-[#14070a] p-3">
+                    <div className="text-[10.5px] font-bold text-[#FFE19C] uppercase tracking-wider mb-2">
+                      {isBn ? 'সর্বশেষ ১০টি এভিয়েটর ফলাফল' : 'Last 10 Aviator Rounds'}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {aviatorSnap.history.slice(0, 10).map((val, idx) => (
+                        <span
+                          key={`sig-av-${val}-${idx}`}
+                          className="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-black/55 border border-white/10"
+                          style={{
+                            color: val >= 10 ? '#E63DD3' : val >= 2 ? '#A86DFF' : '#34B4FF',
+                          }}
+                        >
+                          {val.toFixed(2)}x
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {panelTab === 'signal' && !isAviatorMode && (
                 <>
-                  {/* Latest Local Market Result Card */}
                   <div className="rounded-lg border border-[#34D399]/35 bg-[#062119]/60 p-3 flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[10px] font-bold tracking-wider text-[#34D399] uppercase">
@@ -2243,108 +2499,151 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                       </div>
 
                       <div className="rounded-lg border border-white/10 bg-[#120609] p-3 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-[#7dd3fc]">
-                            {showNumberMode
-                              ? isBn
-                                ? 'ডিরেকশন + কালার + নাম্বার বিশ্লেষণ'
-                                : 'Direction + Color + Number Analysis'
-                              : isBn
-                              ? 'BIG / SMALL বিশ্লেষণ'
-                              : 'BIG / SMALL Analysis'}
-                          </span>
-                          <span className="text-[10px] font-semibold text-white/60">
-                            {combinedAnalysis.sampleSize} rounds
-                          </span>
-                        </div>
-                        <div
-                          className={`grid gap-1.5 text-center text-[10.5px] ${
-                            showNumberMode ? 'grid-cols-3' : 'grid-cols-2'
-                          }`}
-                        >
-                          <div className="rounded bg-white/5 px-1.5 py-1.5 border border-white/10">
-                            <div className="text-[9px] text-white/55">
-                              {isBn ? '১. ডিরেকশন' : '1. Direction'}
-                            </div>
-                            <div className="font-bold text-[#FCD34D]">
-                              {combinedAnalysis.direction} ({combinedAnalysis.directionConfidencePct}%)
-                            </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-[#7dd3fc] truncate">
+                              {showNumberMode
+                                ? isBn
+                                  ? 'ডিরেকশন + কালার + নাম্বার'
+                                  : 'Direction + Color + Number'
+                                : isBn
+                                ? 'BIG / SMALL বিশ্লেষণ'
+                                : 'BIG / SMALL Analysis'}
+                            </span>
+                            <span className="px-1.5 py-[1px] rounded bg-[#f0b44c]/15 border border-[#f0b44c]/35 text-[9.5px] font-bold text-[#ffe19c] shrink-0">
+                              {isBn
+                                ? combinedAnalysis.regimeLabelBn || 'মার্কেট ট্রেন্ড'
+                                : combinedAnalysis.regimeLabelEn || 'Trend'}
+                              {combinedAnalysis.consensusTotal
+                                ? ` · ${combinedAnalysis.consensusAgreed}/${combinedAnalysis.consensusTotal}`
+                                : ''}
+                            </span>
                           </div>
-                          <div className="rounded bg-white/5 px-1.5 py-1.5 border border-white/10">
-                            <div className="text-[9px] text-white/55">
-                              {isBn ? '২. কালার' : '2. Color'}
-                            </div>
-                            <div
-                              className={`font-bold ${
-                                combinedAnalysis.color === 'GREEN'
-                                  ? 'text-[#34D399]'
-                                  : 'text-[#F87171]'
-                              }`}
-                            >
-                              {combinedAnalysis.color} ({combinedAnalysis.colorConfidencePct}%)
-                            </div>
+
+                          <div className="flex items-center justify-between text-[9.5px] text-white/55">
+                            <span>
+                              {isBn
+                                ? `${combinedAnalysis.sampleSize}টি লাইভ রাউন্ড বিশ্লেষিত`
+                                : `${combinedAnalysis.sampleSize} live rounds analyzed`}
+                            </span>
+                            <span>
+                              {isBn ? 'ঐকমত্য' : 'Consensus'}:{' '}
+                              {combinedAnalysis.bigSmall.agreementPct ?? 55}%
+                            </span>
                           </div>
-                          {showNumberMode && (
+
+                          <div
+                            className={`grid gap-1.5 text-center text-[10.5px] ${
+                              showNumberMode ? 'grid-cols-3' : 'grid-cols-2'
+                            }`}
+                          >
                             <div className="rounded bg-white/5 px-1.5 py-1.5 border border-white/10">
                               <div className="text-[9px] text-white/55">
-                                {isBn ? '৩. নাম্বার' : '3. Number'}
+                                {isBn ? '১. ডিরেকশন' : '1. Direction'}
                               </div>
-                              <div className="font-bold text-[#ffe19c]">
-                                {combinedAnalysis.digit} ({combinedAnalysis.confidencePct}%)
+                              <div className="font-bold text-[#FCD34D]">
+                                {combinedAnalysis.direction} ({combinedAnalysis.directionConfidencePct}
+                                %)
                               </div>
                             </div>
-                          )}
-                        </div>
-                        <p className="text-[10.5px] text-white/70 leading-relaxed">
-                          {showNumberMode
-                            ? isBn
-                              ? combinedAnalysis.summaryBn
-                              : combinedAnalysis.summaryEn
-                            : isBn
-                            ? `ডিরেকশন: ${combinedAnalysis.direction} (${combinedAnalysis.directionConfidencePct}%) · কালার: ${combinedAnalysis.color} (${combinedAnalysis.colorConfidencePct}%)। এটি শুধুমাত্র পরিসংখ্যানগত অনুমান, নিশ্চিত নয়।`
-                            : `Direction: ${combinedAnalysis.direction} (${combinedAnalysis.directionConfidencePct}%) · Color: ${combinedAnalysis.color} (${combinedAnalysis.colorConfidencePct}%). Statistical estimate only.`}
-                        </p>
-                      </div>
+                            <div className="rounded bg-white/5 px-1.5 py-1.5 border border-white/10">
+                              <div className="text-[9px] text-white/55">
+                                {isBn ? '২. কালার' : '2. Color'}
+                              </div>
+                              <div
+                                className={`font-bold ${
+                                  combinedAnalysis.color === 'GREEN'
+                                    ? 'text-[#34D399]'
+                                    : 'text-[#F87171]'
+                                }`}
+                              >
+                                {combinedAnalysis.color} ({combinedAnalysis.colorConfidencePct}%)
+                              </div>
+                            </div>
+                            {showNumberMode && (
+                              <div className="rounded bg-white/5 px-1.5 py-1.5 border border-white/10">
+                                <div className="text-[9px] text-white/55">
+                                  {isBn ? '৩. নাম্বার' : '3. Number'}
+                                </div>
+                                <div className="font-bold text-[#ffe19c]">
+                                  {combinedAnalysis.digit} ({combinedAnalysis.confidencePct}%)
+                                </div>
+                              </div>
+                            )}
+                          </div>
 
-                      {activeSignal && (
-                        <div className="rounded-xl border border-[#f0b44c]/60 bg-gradient-to-br from-[#23070b] to-[#110406] p-3.5 space-y-1.5 shadow-[0_0_24px_rgba(200,11,22,0.25)]">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10.5px] font-extrabold tracking-wider text-[#ffe19c] uppercase">
-                              {activeSignal.mode === 'number'
-                                ? isBn
-                                  ? 'নাম্বার সিগন্যাল (বিশ্লেষণ)'
-                                  : 'Number Signal Estimate'
-                                : isBn
-                                ? 'BIG/SMALL সিগন্যাল (বিশ্লেষণ)'
-                                : 'BIG/SMALL Trend Signal'}
-                            </span>
-                            <span className="text-[10px] font-bold tabular-nums text-white/70">
-                              #{activeSignal.period.slice(-4)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-baseline gap-2">
-                              <span className="text-[24px] font-black text-white leading-none">
-                                {activeSignal.mode === 'number' && hasHighBalance
-                                  ? `${Number(activeSignal.signalValue) >= 5 ? 'BIG' : 'SMALL'} · ${activeSignal.signalValue}`
-                                  : activeSignal.mode === 'number'
-                                  ? Number(activeSignal.signalValue) >= 5
-                                    ? 'BIG'
-                                    : 'SMALL'
-                                  : activeSignal.signalValue}
-                              </span>
-                              {activeSignal.mode === 'number' && hasHighBalance && activeSignal.runnerUps && (
-                                <span className="text-[11px] text-white/70">
-                                  {isBn ? 'বিকল্প' : 'Alt'}: {activeSignal.runnerUps.join(', ')}
-                                </span>
-                              )}
-                            </div>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-[#F59E0B]/25 text-[#FCD34D]">
-                              {isBn ? 'ফলাফলের অপেক্ষায়' : 'Pending Result'}
-                            </span>
-                          </div>
+                          <p className="text-[10.5px] text-white/70 leading-relaxed">
+                            {showNumberMode
+                              ? isBn
+                                ? combinedAnalysis.summaryBn
+                                : combinedAnalysis.summaryEn
+                              : isBn
+                              ? `ডিরেকশন: ${combinedAnalysis.direction} (${combinedAnalysis.directionConfidencePct}%) · কালার: ${combinedAnalysis.color} (${combinedAnalysis.colorConfidencePct}%)। এটি শুধুমাত্র পরিসংখ্যানগত অনুমান, নিশ্চিত নয়।`
+                              : `Direction: ${combinedAnalysis.direction} (${combinedAnalysis.directionConfidencePct}%) · Color: ${combinedAnalysis.color} (${combinedAnalysis.colorConfidencePct}%). Statistical estimate only.`}
+                          </p>
                         </div>
-                      )}
+
+                        <div className="rounded-lg border border-[#f0b44c]/25 bg-[#160609]/80 px-2.5 py-2 text-[10px] text-[#ffe19c]/85 text-center leading-snug">
+                          {isBn
+                            ? 'ডিপোজিট নিয়ম: ৳৫০০-এর নিচে ৫টি BIG/SMALL · ৳৫০০ = ১টি Number · ৳১০০০ = ২টি Number'
+                            : 'Tier Rules: <৳500 = 5 BIG/SMALL · ৳500 = 1 Number · ৳1000 = 2 Number'}
+                        </div>
+
+                        {activeSignal && (
+                          <div className="rounded-xl border border-[#f0b44c]/60 bg-gradient-to-br from-[#23070b] to-[#110406] p-3.5 space-y-2 shadow-[0_0_24px_rgba(200,11,22,0.25)]">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10.5px] font-extrabold tracking-wider text-[#ffe19c] uppercase">
+                                {activeSignal.mode === 'number'
+                                  ? isBn
+                                    ? 'নাম্বার সিগন্যাল (৳৫০০+ টায়ার)'
+                                    : 'Number Signal (৳500+ Tier)'
+                                  : isBn
+                                  ? 'BIG/SMALL সিগন্যাল'
+                                  : 'BIG/SMALL Trend Signal'}
+                              </span>
+                              <span className="text-[10px] font-bold tabular-nums text-white/70">
+                                #{activeSignal.period.slice(-4)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5">
+                                {activeSignal.mode === 'number' && (
+                                  <span
+                                    className={`w-10 h-10 rounded-full text-[19px] font-black grid place-items-center shadow-[0_0_14px_rgba(240,180,76,0.45)] border border-[#ffe19c]/70 ${getBallBgClass(
+                                      getDigitColor(Number(activeSignal.signalValue))
+                                    )}`}
+                                  >
+                                    {activeSignal.signalValue}
+                                  </span>
+                                )}
+                                <div>
+                                  <div className="text-[20px] font-black text-white leading-none">
+                                    {activeSignal.mode === 'number'
+                                      ? Number(activeSignal.signalValue) >= 5
+                                        ? 'BIG'
+                                        : 'SMALL'
+                                      : activeSignal.signalValue}
+                                  </div>
+                                  {activeSignal.mode === 'number' && activeSignal.runnerUps && (
+                                    <div className="mt-1 text-[10.5px] text-white/75">
+                                      {isBn ? 'বিকল্প নাম্বার' : 'Alt'}:{' '}
+                                      <span className="font-bold text-[#ffe19c]">
+                                        {activeSignal.runnerUps.join(', ')}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-[#F59E0B]/25 text-[#FCD34D]">
+                                  {isBn ? 'ফলাফলের অপেক্ষায়' : 'Pending Result'}
+                                </span>
+                                <div className="mt-1 text-[10px] font-bold text-[#7dd3fc] tabular-nums">
+                                  {activeSignal.confidencePct}%
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
 
                       {entitlement.remainingTotal > 0 && balance > 0 ? (
                         <button
@@ -2383,13 +2682,22 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                               </div>
                               <ul className="mt-1 space-y-0.5 text-white/75 text-[11px]">
                                 <li>
-                                  • {isBn ? '৳৫০০ এর নিচে: ৫টি শুধু BIG/SMALL Signal' : 'Below ৳500: 5 BIG/SMALL Signals Only'}
+                                  •{' '}
+                                  {isBn
+                                    ? '৳৫০০ এর নিচে: ৫টি শুধু BIG/SMALL Signal'
+                                    : 'Below ৳500: 5 BIG/SMALL Signals Only'}
                                 </li>
                                 <li>
-                                  • {isBn ? '৳৫০০ ডিপোজিট = ১টি শুধু Number Signal' : '৳500 Deposit = 1 Number Signal Only'}
+                                  •{' '}
+                                  {isBn
+                                    ? '৳৫০০ ডিপোজিট = ১টি শুধু Number Signal'
+                                    : '৳500 Deposit = 1 Number Signal Only'}
                                 </li>
                                 <li>
-                                  • {isBn ? '৳১০০০ ডিপোজিট = ২টি শুধু Number Signal' : '৳1000 Deposit = 2 Number Signals Only'}
+                                  •{' '}
+                                  {isBn
+                                    ? '৳১০০০ ডিপোজিট = ২টি শুধু Number Signal'
+                                    : '৳1000 Deposit = 2 Number Signals Only'}
                                 </li>
                               </ul>
                             </div>
@@ -2437,9 +2745,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                             type="button"
                             onClick={() => setHistoryMode(m.id)}
                             className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#b80b16] text-white shadow'
-                                : 'text-white/65 hover:text-white'
+                              active ? 'bg-[#b80b16] text-white shadow' : 'text-white/65 hover:text-white'
                             }`}
                           >
                             {m.label}
@@ -2512,7 +2818,6 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                     </div>
                   ) : (
                     <>
-                      {/* Refined Deposit & Signal Summary Banner */}
                       <div className="rounded-xl border border-[#f0b44c]/35 bg-gradient-to-br from-[#20080c] to-[#110406] p-3.5 grid grid-cols-2 gap-3 shadow-[inset_0_1px_0_rgba(255,225,156,0.08)]">
                         <div>
                           <div className="text-[9.5px] text-white/55 uppercase tracking-wide">
@@ -2584,7 +2889,9 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                               className="rounded-lg border border-white/10 bg-[#120609] px-3 py-2.5 flex items-center justify-between text-[11px]"
                             >
                               <div>
-                                <div className="font-bold text-white tabular-nums">৳{q.amount.toFixed(0)}</div>
+                                <div className="font-bold text-white tabular-nums">
+                                  ৳{q.amount.toFixed(0)}
+                                </div>
                                 <div className="text-[9.5px] text-white/55">
                                   {q.mode === 'number' ? 'Number Mode' : 'BIG/SMALL Mode'} ·{' '}
                                   {q.orderNumber.slice(-8)}
@@ -2607,7 +2914,9 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between px-0.5">
                             <div className="text-[10.5px] font-bold text-white/80">
-                              {isBn ? 'বর্তমান সেশন সিগন্যাল (জমা থাকে না)' : 'Current Session Signals (not saved)'}
+                              {isBn
+                                ? 'বর্তমান সেশন সিগন্যাল (জমা থাকে না)'
+                                : 'Current Session Signals (not saved)'}
                             </div>
                             <button
                               type="button"
@@ -2639,7 +2948,9 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                               </div>
                               <div className="text-right shrink-0">
                                 {entry.status === 'pending' ? (
-                                  <span className="text-[10px] font-bold text-[#FCD34D]">Pending</span>
+                                  <span className="text-[10px] font-bold text-[#FCD34D]">
+                                    Pending
+                                  </span>
                                 ) : (
                                   <span
                                     className={`text-[10px] font-bold ${

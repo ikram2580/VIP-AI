@@ -36,6 +36,9 @@ interface FirstDepositBonusModalProps {
   onClose: (dontShowFor24h: boolean) => void;
 }
 
+const BTN_GRADIENT =
+  'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)';
+
 function formatBonus(n: number): string {
   return n.toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -56,21 +59,21 @@ export const FirstDepositBonusModal: React.FC<FirstDepositBonusModalProps> = ({
   const [dontShowToday, setDontShowToday] = useState(false);
 
   return (
-    <div className="absolute inset-0 z-50 bg-black/55 flex flex-col items-center justify-center px-5">
-      <div className="w-full max-w-[340px] rounded-[14px] bg-[#F7F8FC] overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.3)] flex flex-col max-h-[70vh]">
-        {/* Header */}
-        <div className="bg-white pt-4 pb-3 px-4 text-center border-b border-[#EFEFF6] shrink-0">
-          <h2 className="text-[16px] font-semibold text-[#1E2637] leading-snug">
+    <div className="absolute inset-0 z-50 bg-black/70 flex flex-col items-center justify-center px-5">
+      <div className="w-full max-w-[344px] rounded-[16px] bg-[#161619] border border-[#2B2B2E] overflow-hidden shadow-2xl flex flex-col max-h-[72vh]">
+        {/* Dark Header */}
+        <div className="bg-[#1F1F1F] pt-4 pb-3 px-4 text-center border-b border-[#2B2B2E] shrink-0">
+          <h2 className="text-[16px] font-bold text-white leading-snug">
             {isBn ? 'অতিরিক্ত প্রথম ডিপোজিট বোনাস' : 'Extra first deposit bonus'}
           </h2>
-          <p className="mt-1 text-[11.5px] text-[#7A8499]">
+          <p className="mt-1 text-[11.5px] text-[#9A9AA4]">
             {isBn
               ? 'প্রতিটি অ্যাকাউন্টে শুধুমাত্র একবার এই বোনাস পাওয়া যাবে'
               : 'Each account can only receive rewards once'}
           </p>
         </div>
 
-        {/* Scrollable tier cards matching 26c108af.jpg */}
+        {/* Scrollable tier cards */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
           {FIRST_DEPOSIT_TIERS.map((tier) => {
             const progressVal = Math.min(tier.deposit, Math.max(0, firstDepositAmount));
@@ -81,35 +84,35 @@ export const FirstDepositBonusModal: React.FC<FirstDepositBonusModalProps> = ({
             return (
               <div
                 key={tier.deposit}
-                className="bg-white rounded-[10px] px-3 py-2.5 shadow-[0_1px_4px_rgba(30,38,55,0.04)]"
+                className="bg-[#1F1F1F] border border-[#2B2B2E] rounded-[12px] px-3 py-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[14px] font-medium text-[#1E2637] leading-tight">
+                  <div className="text-[14px] font-medium text-white leading-tight">
                     {isBn ? 'প্রথম ডিপোজিট ' : 'First deposit '}
-                    <span className="text-[#F59E0B] font-semibold tabular-nums">
+                    <span className="text-[#EAC017] font-semibold tabular-nums">
                       {tier.deposit}
                     </span>
                   </div>
-                  <span className="text-[13.5px] font-semibold text-[#F59E0B] whitespace-nowrap tabular-nums">
+                  <span className="text-[13.5px] font-semibold text-[#EAC017] whitespace-nowrap tabular-nums">
                     + ৳{formatBonus(tier.bonus)}
                   </span>
                 </div>
 
-                <p className="mt-1 text-[11px] leading-[1.35] text-[#7A8499]">
+                <p className="mt-1 text-[11px] leading-[1.35] text-[#9A9AA4]">
                   {isBn
                     ? `প্রথমবার ${tier.deposit} টাকা ডিপোজিট করলে ${tier.bonus} টাকা বোনাস পাবেন`
                     : `Deposit ${tier.deposit} for the first time and you will receive ${tier.bonus} bonus`}
                 </p>
 
                 <div className="mt-2.5 flex items-center gap-2.5">
-                  <div className="relative flex-1 h-[16px] rounded-full bg-[#F1F3F8] overflow-hidden">
+                  <div className="relative flex-1 h-[16px] rounded-full bg-[#2A2A31] overflow-hidden">
                     {pct > 0 && (
                       <div
-                        className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#F95959] to-[#FFA94D]"
-                        style={{ width: `${pct}%` }}
+                        className="absolute inset-y-0 left-0 rounded-full"
+                        style={{ width: `${pct}%`, background: BTN_GRADIENT }}
                       />
                     )}
-                    <span className="relative z-10 w-full h-full flex items-center justify-center text-[10.5px] font-medium text-[#1E2637] tabular-nums">
+                    <span className="relative z-10 w-full h-full flex items-center justify-center text-[10.5px] font-medium text-white tabular-nums">
                       {Math.round(progressVal)}/{tier.deposit}
                     </span>
                   </div>
@@ -125,25 +128,26 @@ export const FirstDepositBonusModal: React.FC<FirstDepositBonusModalProps> = ({
                         onDepositClick();
                       }
                     }}
-                    className={`min-w-[78px] h-[26px] rounded-[6px] text-[12px] font-medium cursor-pointer transition-colors ${
+                    className={`min-w-[78px] h-[28px] rounded-full text-[12px] font-medium cursor-pointer transition-colors ${
                       isClaimed
-                        ? 'border border-[#18B160] text-[#18B160] bg-[#F0FDF4] cursor-default'
+                        ? 'border border-[#22C55E] text-[#22C55E] bg-[#22C55E]/10 cursor-default'
                         : canClaim
-                        ? 'bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white shadow-[0_2px_6px_rgba(249,89,89,0.22)] active:opacity-90'
-                        : 'border border-[#F5A862] text-[#F59E0B] bg-white active:bg-[#FFF8F1]'
+                          ? 'text-white active:opacity-90'
+                          : 'border border-[#EAC017] text-[#EAC017] bg-transparent active:bg-[#EAC017]/10'
                     }`}
+                    style={canClaim ? { background: BTN_GRADIENT } : undefined}
                   >
                     {isClaimed
                       ? isBn
                         ? 'প্রাপ্ত'
                         : 'Received'
                       : canClaim
-                      ? isBn
-                        ? 'ক্লেইম'
-                        : 'Claim'
-                      : isBn
-                      ? 'ডিপোজিট'
-                      : 'Deposit'}
+                        ? isBn
+                          ? 'ক্লেইম'
+                          : 'Claim'
+                        : isBn
+                          ? 'ডিপোজিট'
+                          : 'Deposit'}
                   </button>
                 </div>
               </div>
@@ -152,17 +156,17 @@ export const FirstDepositBonusModal: React.FC<FirstDepositBonusModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="bg-white px-3.5 py-3 flex items-center justify-between gap-2 border-t border-[#EFEFF6] shrink-0">
+        <div className="bg-[#1F1F1F] px-3.5 py-3 flex items-center justify-between gap-2 border-t border-[#2B2B2E] shrink-0">
           <button
             type="button"
             onClick={() => setDontShowToday((v) => !v)}
-            className="flex items-center gap-2 text-[12px] text-[#7A8499] cursor-pointer"
+            className="flex items-center gap-2 text-[12px] text-[#A0A0AA] cursor-pointer"
           >
             <span
               className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                 dontShowToday
-                  ? 'bg-[#F95959] border-[#F95959] text-white'
-                  : 'border-[#CFD5E2] bg-white'
+                  ? 'bg-[#9F67FA] border-[#9F67FA] text-white'
+                  : 'border-[#4A4A54] bg-transparent'
               }`}
             >
               {dontShowToday && <Check size={11} strokeWidth={3} />}
@@ -178,19 +182,20 @@ export const FirstDepositBonusModal: React.FC<FirstDepositBonusModalProps> = ({
               onClose(dontShowToday);
               onActivityClick();
             }}
-            className="h-[32px] px-6 rounded-full bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white text-[13px] font-semibold cursor-pointer active:opacity-90 shrink-0"
+            className="h-[32px] px-5 rounded-full text-white text-[13px] font-semibold cursor-pointer active:opacity-90 shrink-0"
+            style={{ background: BTN_GRADIENT }}
           >
             {isBn ? 'অ্যাক্টিভিটি' : 'Activity'}
           </button>
         </div>
       </div>
 
-      {/* Floating circular X close button directly below modal */}
+      {/* Floating circular X close button */}
       <button
         type="button"
         aria-label="Close"
         onClick={() => onClose(dontShowToday)}
-        className="mt-4 w-[32px] h-[32px] rounded-full border-[1.8px] border-white/95 bg-black/25 text-white flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+        className="mt-4 w-[32px] h-[32px] rounded-full border-[1.8px] border-white/90 bg-black/30 text-white flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
       >
         <X size={18} strokeWidth={2.2} />
       </button>

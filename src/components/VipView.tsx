@@ -1,121 +1,123 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, Crown, Gem, Lock, Star, Wallet } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Crown,
+  Gift,
+  Lock,
+  Shield,
+  TrendingUp,
+} from 'lucide-react';
 import type { Lang } from './WinGoView';
 import {
   VIP_TIERS,
   getCurrentMonthKey,
-  getDaysUntilMonthlySettlement,
   getVipTier,
   type VipHistoryItem,
   type VipTierConfig,
 } from '../lib/vipConfig';
-
-const BASE = import.meta.env.BASE_URL;
-const EXACT_VIP_BADGE_IMGS: Record<number, string> = {
-  0: `${BASE}assets/vip0-badge-exact.png`,
-  1: `${BASE}assets/vip1-badge-exact.png`,
-  2: `${BASE}assets/vip2-badge-exact.png`,
-  3: `${BASE}assets/vip3-badge-exact.png`,
-  4: `${BASE}assets/vip4-badge-exact.png`,
-};
-const ICO_LEVELUP = `${BASE}assets/vip/ico-levelup.png`;
-const ICO_MONTHLY = `${BASE}assets/vip/ico-monthly.png`;
-const ICO_DEPOSIT = `${BASE}assets/vip/ico-deposit.png`;
-const ICO_SAFE = `${BASE}assets/vip/ico-safe.png`;
-const ICO_REBATE = `${BASE}assets/vip/ico-rebate.png`;
-const BEN_LEVELUP = `${BASE}assets/vip/ben-levelup.jpg`;
-const BEN_DEPOSIT = `${BASE}assets/vip/ben-deposit.jpg`;
-const BEN_SAFE = `${BASE}assets/vip/ben-safe.jpg`;
-const BEN_REBATE = `${BASE}assets/vip/ben-rebate.jpg`;
-const EMPTY_IMG = `${BASE}assets/withdraw-empty.jpg`;
 
 interface VipBadgeProps {
   level: number;
   className?: string;
 }
 
-const VIP_RIBBON_STYLES: Record<
-  number,
-  { bg: string; text: string; shadow: string }
-> = {
-  5: {
-    bg: 'linear-gradient(180deg, #F08BC6 0%, #CA5097 52%, #A63377 100%)',
-    text: '#FFFFFF',
-    shadow: '0 1px 1px rgba(82,14,54,0.28)',
-  },
-  6: {
-    bg: 'linear-gradient(180deg, #6BD9BC 0%, #27A481 52%, #16785C 100%)',
-    text: '#FFFFFF',
-    shadow: '0 1px 1px rgba(8,60,44,0.28)',
-  },
-  7: {
-    bg: 'linear-gradient(180deg, #7BCDA3 0%, #377A5B 52%, #20503A 100%)',
-    text: '#FFFFFF',
-    shadow: '0 1px 1px rgba(14,44,30,0.28)',
-  },
-  8: {
-    bg: 'linear-gradient(180deg, #89A0FF 0%, #495ED8 52%, #2E40AC 100%)',
-    text: '#FFFFFF',
-    shadow: '0 1px 1px rgba(22,32,102,0.28)',
-  },
-  9: {
-    bg: 'linear-gradient(180deg, #C090FF 0%, #8041DB 52%, #5C21B0 100%)',
-    text: '#FFFFFF',
-    shadow: '0 1px 1px rgba(52,14,108,0.28)',
-  },
-  10: {
-    bg: 'linear-gradient(180deg, #FBD466 0%, #D7921B 52%, #A26606 100%)',
-    text: '#FFFFFF',
-    shadow: '0 1px 1px rgba(92,50,0,0.3)',
-  },
+const BADGE_PALETTES: Record<number, { outer: string; inner: string; accent: string }> = {
+  0: { outer: '#C6D4E8', inner: '#7B93B2', accent: '#E8F0FA' },
+  1: { outer: '#E89B72', inner: '#B85F39', accent: '#FFD9C2' },
+  2: { outer: '#EDA574', inner: '#C1623B', accent: '#FFE2CC' },
+  3: { outer: '#F2AE79', inner: '#C7683E', accent: '#FFE8D2' },
+  4: { outer: '#99D8FF', inner: '#4A8FE0', accent: '#E0F3FF' },
+  5: { outer: '#8AD0FF', inner: '#3E82DC', accent: '#DCF1FF' },
+  6: { outer: '#86C4FF', inner: '#4C74EA', accent: '#E0EEFF' },
+  7: { outer: '#89BCFF', inner: '#4F72EE', accent: '#E3ECFF' },
+  8: { outer: '#FFA3BE', inner: '#D95D82', accent: '#FFE3EC' },
+  9: { outer: '#FAD07A', inner: '#C98924', accent: '#FFF2CC' },
+  10: { outer: '#FFE084', inner: '#C97B12', accent: '#FFF6D6' },
+};
+
+const NeoXVipHexBadge: React.FC<{ level: number; size?: number }> = ({
+  level,
+  size = 44,
+}) => {
+  const pal = BADGE_PALETTES[level] || BADGE_PALETTES[0];
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-label={`VIP${level}`}
+      className="shrink-0 drop-shadow-[0_3px_8px_rgba(0,0,0,0.4)]"
+    >
+      <defs>
+        <linearGradient id={`vipOuter${level}`} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={pal.accent} />
+          <stop offset="45%" stopColor={pal.outer} />
+          <stop offset="100%" stopColor={pal.inner} />
+        </linearGradient>
+        <linearGradient id={`vipInner${level}`} x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={pal.outer} />
+          <stop offset="100%" stopColor={pal.inner} />
+        </linearGradient>
+      </defs>
+      {/* Side wings */}
+      <path d="M8 22L16 17V47L8 42L6 32L8 22Z" fill={pal.inner} opacity="0.88" />
+      <path d="M56 22L48 17V47L56 42L58 32L56 22Z" fill={pal.inner} opacity="0.88" />
+      {/* Outer hexagon shield */}
+      <path
+        d="M32 4L54 17V43L32 58L10 43V17L32 4Z"
+        fill={`url(#vipOuter${level})`}
+        stroke="#FFFFFF"
+        strokeWidth="1.5"
+        strokeOpacity="0.55"
+      />
+      {/* Inner faceted shield */}
+      <path
+        d="M32 10L48 20V40L32 51L16 40V20L32 10Z"
+        fill={`url(#vipInner${level})`}
+        stroke={pal.accent}
+        strokeWidth="1.2"
+        strokeOpacity="0.7"
+      />
+      {/* Center emblem */}
+      {level === 0 ? (
+        <path d="M23 26L32 41L41 26L32 30L23 26Z" fill="#FFFFFF" opacity="0.95" />
+      ) : level <= 3 ? (
+        <path d="M32 21L41 36H23L32 21Z" fill="#FFFFFF" opacity="0.92" />
+      ) : level <= 7 ? (
+        <path d="M32 19L42 30L32 41L22 30L32 19Z" fill="#FFFFFF" opacity="0.94" />
+      ) : (
+        <path
+          d="M32 18L35.4 26.2L44 27L37.4 32.8L39.4 41.3L32 36.8L24.6 41.3L26.6 32.8L20 27L28.6 26.2L32 18Z"
+          fill="#FFFFFF"
+          opacity="0.95"
+        />
+      )}
+      {/* Bottom numeric ribbon */}
+      <rect x="23" y="45" width="18" height="12" rx="3" fill="#1F1D28" fillOpacity="0.85" stroke={pal.accent} strokeWidth="0.9" />
+      <text
+        x="32"
+        y="54"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontSize="9"
+        fontWeight="800"
+        fontFamily="Roboto, sans-serif"
+      >
+        {level}
+      </text>
+    </svg>
+  );
 };
 
 export const VipBadge: React.FC<VipBadgeProps> = ({ level, className = '' }) => {
   const safeLevel = Math.max(0, Math.min(10, Math.floor(level || 0)));
-  const exactImg = EXACT_VIP_BADGE_IMGS[safeLevel];
-  if (exactImg) {
-    return (
-      <img
-        src={exactImg}
-        alt={`VIP${safeLevel}`}
-        draggable={false}
-        className={`h-[24px] w-auto shrink-0 object-contain pointer-events-none select-none ${className}`}
-      />
-    );
-  }
-  const tier = getVipTier(safeLevel);
-  const rib = VIP_RIBBON_STYLES[safeLevel] || VIP_RIBBON_STYLES[5];
   return (
-    <span
-      className={`relative shrink-0 inline-flex items-center h-[24px] select-none pointer-events-none ${className}`}
-      aria-label={`VIP${safeLevel}`}
-    >
-      <span
-        className="flex items-center justify-center h-[15px] pl-[13px] pr-[9px] -ml-[11px] order-2"
-        style={{
-          background: rib.bg,
-          clipPath: 'polygon(0 0, 100% 0, calc(100% - 3px) 100%, 0 100%)',
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(0,0,0,0.1)',
-          minWidth: safeLevel >= 10 ? '50px' : '44px',
-        }}
-      >
-        <span
-          className="text-[10.5px] font-bold not-italic tracking-[0.02em] leading-none whitespace-nowrap"
-          style={{
-            color: rib.text,
-            textShadow: rib.shadow,
-            fontFamily: "'Roboto', 'DM Sans', -apple-system, sans-serif",
-          }}
-        >
-          VIP{safeLevel}
-        </span>
-      </span>
-      <img
-        src={tier.emblemSrc}
-        alt=""
-        draggable={false}
-        className="relative z-10 order-1 h-[24px] w-[24px] shrink-0 object-contain"
-      />
+    <span className={`inline-flex items-center justify-center ${className}`}>
+      <NeoXVipHexBadge level={safeLevel} size={38} />
     </span>
   );
 };
@@ -126,6 +128,7 @@ interface VipViewProps {
   avatarSrc: string;
   vipLevel: number;
   exp: number;
+  totalDeposited?: number;
   claimedLevelUps: number[];
   claimedMonthly: Record<string, number[]>;
   history: VipHistoryItem[];
@@ -137,10 +140,9 @@ interface VipViewProps {
 
 export const VipView: React.FC<VipViewProps> = ({
   lang,
-  nickname,
-  avatarSrc,
   vipLevel,
   exp,
+  totalDeposited = 0,
   claimedLevelUps,
   claimedMonthly,
   history,
@@ -152,753 +154,453 @@ export const VipView: React.FC<VipViewProps> = ({
   const isBn = lang === 'bn';
   const currentMonthKey = getCurrentMonthKey();
   const claimedThisMonth = claimedMonthly[currentMonthKey] || [];
-  const daysLeft = getDaysUntilMonthlySettlement();
+  const [selectedLevel, setSelectedLevel] = useState<number>(
+    Math.max(0, Math.min(10, vipLevel || 0))
+  );
+  const [historyOpen, setHistoryOpen] = useState(false);
 
-  const initialIdx = Math.max(0, Math.min(9, (vipLevel > 0 ? vipLevel : 1) - 1));
-  const [selectedIdx, setSelectedIdx] = useState(initialIdx);
-  const [bottomTab, setBottomTab] = useState<'history' | 'rules'>('history');
+  const nextTier = getVipTier(Math.min(10, Math.max(1, (vipLevel || 0) + 1)));
+  const selectedTier = selectedLevel > 0 ? getVipTier(selectedLevel) : null;
 
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const bottomSectionRef = useRef<HTMLDivElement>(null);
+  const depTarget = nextTier.depositRequired;
+  const wagerTarget = nextTier.expRequired;
+  const depPct = Math.min(100, (totalDeposited / Math.max(1, depTarget)) * 100);
+  const wagerPct = Math.min(100, (exp / Math.max(1, wagerTarget)) * 100);
 
-  const selectedTier = VIP_TIERS[selectedIdx];
-  const myActiveTier = vipLevel > 0 ? getVipTier(vipLevel) : null;
-  const benefitDisplayTier = myActiveTier ?? selectedTier;
+  const isSelectedUnlocked = selectedTier ? vipLevel >= selectedTier.level : true;
+  const isLevelUpClaimed = selectedTier
+    ? claimedLevelUps.includes(selectedTier.level)
+    : false;
+  const isMonthlyClaimed = selectedTier
+    ? claimedThisMonth.includes(selectedTier.level)
+    : false;
 
-  useEffect(() => {
-    const el = cardRefs.current[initialIdx];
-    const scroller = carouselRef.current;
-    if (el && scroller) {
-      const targetLeft = el.offsetLeft - (scroller.clientWidth - el.clientWidth) / 2;
-      scroller.scrollLeft = Math.max(0, targetLeft);
-    }
-  }, [initialIdx]);
+  const fmtMoney = (n: number) =>
+    `৳${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-  const scrollToTier = (idx: number) => {
-    const clamped = Math.max(0, Math.min(VIP_TIERS.length - 1, idx));
-    setSelectedIdx(clamped);
-    const el = cardRefs.current[clamped];
-    const scroller = carouselRef.current;
-    if (el && scroller) {
-      const targetLeft = el.offsetLeft - (scroller.clientWidth - el.clientWidth) / 2;
-      scroller.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
-    }
-  };
-
-  const handleCarouselScroll = () => {
-    const scroller = carouselRef.current;
-    if (!scroller) return;
-    const center = scroller.scrollLeft + scroller.clientWidth / 2;
-    let bestIdx = selectedIdx;
-    let bestDist = Number.POSITIVE_INFINITY;
-    cardRefs.current.forEach((card, i) => {
-      if (!card) return;
-      const cardCenter = card.offsetLeft + card.clientWidth / 2;
-      const d = Math.abs(cardCenter - center);
-      if (d < bestDist) {
-        bestDist = d;
-        bestIdx = i;
-      }
-    });
-    if (bestIdx !== selectedIdx) {
-      setSelectedIdx(bestIdx);
-    }
-  };
-
-  const isSelectedUnlocked = vipLevel >= selectedTier.level;
-  const isMyLevelUpClaimed =
-    myActiveTier !== null && claimedLevelUps.includes(myActiveTier.level);
-  const isSelectedMonthlyClaimed = claimedThisMonth.includes(selectedTier.level);
-
-  const openRulesTab = () => {
-    setBottomTab('rules');
-    bottomSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  const fmtPlain = (n: number) => String(Math.round(n));
 
   return (
-    <div className="relative w-full h-full flex flex-col bg-[#F7F8FF] overflow-hidden">
-      {/* Top Bar */}
-      <div
-        className="relative h-[48px] shrink-0 flex items-center justify-between px-3 text-white"
-        style={{
-          background: 'linear-gradient(90deg, #F95959 0%, #FF8A7A 100%)',
-        }}
-      >
+    <div className="relative w-full h-full bg-[#131313] text-white flex flex-col overflow-hidden select-none">
+      {/* Dark NeoXclub Header */}
+      <header className="relative shrink-0 h-[52px] bg-[#1F1F1F] px-3 flex items-center justify-between border-b border-[#2B2B2E]/70">
         <button
           type="button"
           aria-label="Back"
           onClick={onBack}
-          className="w-8 h-8 flex items-center justify-center text-white cursor-pointer z-10 active:opacity-75"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-white active:bg-white/10 cursor-pointer"
         >
-          <ChevronLeft size={23} strokeWidth={2.1} />
+          <ChevronLeft size={23} strokeWidth={2.2} />
         </button>
-        <span className="absolute left-1/2 -translate-x-1/2 text-[18px] font-medium tracking-[0.02em] whitespace-nowrap">
-          VIP
-        </span>
-        <span className="w-8" />
-      </div>
+        <h1 className="text-[19px] font-semibold tracking-[0.02em] text-white">VIP</h1>
+        <span className="w-9" />
+      </header>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto pb-8">
-        {/* Profile Hero Band */}
+      <div className="flex-1 overflow-y-auto pb-8 px-3 pt-3.5 space-y-3">
+        {/* Top Silver-Blue VIP Summary Card (matching 6ed304b4.jpg) */}
         <div
-          className="relative px-4 pt-3 pb-12 text-white"
+          className="relative rounded-[14px] p-3.5 flex items-center gap-3 overflow-hidden"
           style={{
-            background: 'linear-gradient(90deg, #F95959 0%, #FF8A7A 100%)',
+            background:
+              'linear-gradient(135deg, #F4F7FC 0%, #DCE6F7 52%, #CEDDF5 100%)',
           }}
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-[62px] h-[62px] rounded-full overflow-hidden border-2 border-white/75 bg-white shrink-0 shadow-sm">
-              <img
-                src={avatarSrc}
-                alt={nickname}
-                draggable={false}
-                className="w-full h-full object-cover select-none pointer-events-none"
-              />
-            </div>
-            <div className="min-w-0 flex flex-col items-start gap-1.5">
-              <VipBadge level={vipLevel} />
-              <span className="text-[15.5px] font-normal text-white/95 truncate max-w-[220px]">
-                {nickname}
-              </span>
-            </div>
-          </div>
-        </div>
+          <NeoXVipHexBadge level={vipLevel} size={62} />
 
-        {/* Two overlapping white summary cards: My experience | Payout time */}
-        <div className="relative -mt-8 px-3 grid grid-cols-2 gap-2.5 z-10">
-          <div className="bg-white rounded-[8px] py-3 px-2 text-center shadow-[0_3px_12px_rgba(30,38,55,0.06)]">
-            <div className="text-[15px] font-semibold text-[#F95959] tabular-nums leading-tight">
-              {exp.toLocaleString('en-US')} EXP
+          <div className="flex-1 min-w-0">
+            <div className="text-[20px] font-bold text-[#1E2433] leading-tight">
+              VIP{vipLevel}
             </div>
-            <div className="mt-1 text-[12px] text-[#7A8499]">
-              {isBn ? 'আমার অভিজ্ঞতা' : 'My experience'}
-            </div>
-          </div>
-          <div className="bg-white rounded-[8px] py-3 px-2 text-center shadow-[0_3px_12px_rgba(30,38,55,0.06)]">
-            <div className="text-[15px] text-[#1E2637] leading-tight">
-              <span className="font-bold tabular-nums">{daysLeft}</span>{' '}
-              <span className="font-normal text-[#6C7589]">
-                {isBn ? 'দিন' : 'Days'}
-              </span>
-            </div>
-            <div className="mt-1 text-[12px] text-[#7A8499]">
-              {isBn ? 'বেতন প্রদানের সময়' : 'Payout time'}
-            </div>
-          </div>
-        </div>
 
-        {/* Settlement Notice */}
-        <div className="mx-3 mt-2.5 py-2 px-3 rounded-[6px] bg-white border border-[#EFEFF6] text-center text-[11.5px] text-[#7A8499]">
-          VIP level rewards are settled at 2:00 am on the 1st of every month
-        </div>
-
-        {/* Horizontal VIP1–VIP10 Carousel — EXACT REAL SCREENSHOT CARD IMAGES */}
-        <div
-          ref={carouselRef}
-          onScroll={handleCarouselScroll}
-          className="mt-3 flex gap-2.5 overflow-x-auto snap-x snap-mandatory px-[8.5%] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {VIP_TIERS.map((tier, idx) => {
-            const achieved = vipLevel >= tier.level;
-            const remainingExp = Math.max(0, tier.expRequired - exp);
-            const progressPct = achieved
-              ? 100
-              : Math.min(100, Math.max(0, (exp / tier.expRequired) * 100));
-            const maintPct = achieved
-              ? Math.min(100, Math.max(0, Math.round((exp / tier.maintenanceExp) * 100)))
-              : 0;
-            const isSelected = idx === selectedIdx;
-
-            return (
+            {/* Deposit Progress Bar */}
+            <div className="mt-2 h-[22px] rounded-full bg-[#C3D1EA]/70 relative overflow-hidden flex items-center px-2.5">
               <div
-                key={tier.level}
-                ref={(el) => {
-                  cardRefs.current[idx] = el;
-                }}
-                onClick={() => scrollToTier(idx)}
-                className={`relative w-[86%] aspect-[336/184] shrink-0 snap-center rounded-[10px] overflow-hidden text-white cursor-pointer transition-transform duration-200 select-none ${
-                  isSelected
-                    ? 'scale-100 shadow-[0_6px_16px_rgba(30,38,55,0.16)]'
-                    : 'scale-[0.97] opacity-95'
-                }`}
-              >
-                {/* Exact original VIP card artwork (crown, VIPn text, diagonal sheen, seamless 3D emblem) */}
-                <img
-                  src={tier.cardImageSrc}
-                  alt={`VIP${tier.level}`}
-                  draggable={false}
-                  className="block w-full h-full object-fill pointer-events-none select-none"
-                />
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#B892F8] to-[#7484FA] transition-all"
+                style={{ width: `${Math.max(0, depPct)}%` }}
+              />
+              <span className="relative z-10 text-[11.5px] font-medium text-[#2A3347] tabular-nums truncate">
+                {isBn ? 'জমা করুন:' : 'Deposit:'} {fmtPlain(totalDeposited)} / {depTarget}
+              </span>
+            </div>
 
-                {/* Live status right beside the real baked-in VIPn title */}
-                <div
-                  className={`absolute top-[7.5%] flex items-center gap-1 text-[10.5px] font-medium whitespace-nowrap ${
-                    tier.level === 10 ? 'left-[40.5%]' : 'left-[35.5%]'
-                  }`}
-                >
-                  {achieved ? (
-                    <>
-                      <span className="w-[13px] h-[13px] rounded-full bg-[#24C16B] flex items-center justify-center shrink-0">
-                        <Check size={8.5} strokeWidth={3.2} className="text-white" />
-                      </span>
-                      <span className="text-white/95 drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">
-                        Achieved
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="w-[13px] h-[13px] rounded-full bg-[#E85454] flex items-center justify-center shrink-0">
-                        <Lock size={8} strokeWidth={2.6} className="text-white" />
-                      </span>
-                      <span className="text-white/95 drop-shadow-[0_1px_1px_rgba(0,0,0,0.12)]">
-                        Not open yet
-                      </span>
-                    </>
-                  )}
-                </div>
-
-                {/* Live subtext */}
-                <div className="absolute left-[3.8%] top-[24%] max-w-[60%]">
-                  {achieved ? (
-                    <span className="inline-block px-1.5 py-[1px] rounded-[3px] bg-white/15 text-[10.5px] text-white/95 leading-tight">
-                      Dear VIP{tier.level} customer
-                    </span>
-                  ) : (
-                    <div className="text-[11px] leading-[1.32] text-white/95 font-normal">
-                      Upgrading VIP{tier.level} requires{' '}
-                      <span className="font-medium tabular-nums">
-                        {remainingExp.toLocaleString('en-US')}EXP
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Bet ৳1=1EXP tag on locked cards */}
-                {!achieved && (
-                  <div className="absolute left-[3.8%] top-[51%] px-1.5 py-[1.5px] rounded-[3px] border border-white/55 bg-white/10 text-[10px] font-medium leading-none">
-                    Bet ৳1=1EXP
-                  </div>
-                )}
-
-                {/* Bottom live progress / maintenance bar */}
-                <div className="absolute inset-x-[3.8%] bottom-[4.5%]">
-                  {achieved ? (
-                    tier.level === 1 ? (
-                      <div className="pb-2 text-[11.5px] font-medium text-white/95">
-                        {claimedLevelUps.includes(tier.level)
-                          ? `Received VIP level up bonus${tier.level}`
-                          : `VIP${tier.level} level up bonus ready`}
-                      </div>
-                    ) : (
-                      <div className="space-y-[3px]">
-                        <div className="flex items-center justify-between text-[10px] text-white/95 tabular-nums leading-none">
-                          <span>Level maintenance</span>
-                          <span>{maintPct}% Completed</span>
-                        </div>
-                        <div className="flex items-center gap-2 text-[9.5px] text-white/95 tabular-nums leading-none">
-                          <span className="px-1.5 py-[1.5px] rounded-full bg-black/20">
-                            {Math.min(exp, tier.maintenanceExp)}/{tier.maintenanceExp}
-                          </span>
-                        </div>
-                        <div
-                          className="h-[5.5px] w-full rounded-full overflow-hidden"
-                          style={{ background: tier.progressTrack }}
-                        >
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{
-                              width: `${maintPct}%`,
-                              background: tier.progressFill,
-                            }}
-                          />
-                        </div>
-                        <div className="text-[9.5px] text-white/90 leading-tight">
-                          Incomplete will be deducted by the system [{tier.deductExp}EXP]
-                        </div>
-                      </div>
-                    )
-                  ) : (
-                    <div className="space-y-[3px]">
-                      <div className="flex justify-end text-[10px] text-white/95 font-medium leading-none">
-                        VIP{tier.level}
-                      </div>
-                      <div
-                        className="h-[6.5px] w-full rounded-full overflow-hidden"
-                        style={{ background: tier.progressTrack }}
-                      >
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${progressPct}%`,
-                            background: tier.progressFill,
-                          }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-[9.5px] text-white/95 tabular-nums leading-tight">
-                        <span className="px-1.5 py-[1.5px] rounded-full bg-black/20 font-medium shrink-0">
-                          {exp}/{tier.expRequired}
-                        </span>
-                        <span className="text-right leading-tight">
-                          {tier.expRequired} EXP can be leveled up
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Selected Tier Benefits level Card */}
-        <div className="mx-3 mt-3 bg-white rounded-[10px] px-3.5 py-3 shadow-[0_1px_8px_rgba(30,38,55,0.04)]">
-          <div className="flex items-center gap-2 pb-2.5 border-b border-[#F2F3F8]">
-            <Gem size={18} className="text-[#F95959] fill-[#FFE4E4]" />
-            <span className="text-[15px] font-semibold text-[#1E2637]">
-              VIP{selectedTier.level} Benefits level
-            </span>
+            {/* Wager Progress Bar */}
+            <div className="mt-1.5 h-[22px] rounded-full bg-[#C3D1EA]/70 relative overflow-hidden flex items-center px-2.5">
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#B892F8] to-[#7484FA] transition-all"
+                style={{ width: `${Math.max(0, wagerPct)}%` }}
+              />
+              <span className="relative z-10 text-[11.5px] font-medium text-[#2A3347] tabular-nums truncate">
+                {isBn ? 'বাজি:' : 'Wager:'} {exp.toFixed(2)} / {wagerTarget}
+              </span>
+            </div>
           </div>
 
-          <div className="divide-y divide-[#F5F6FA]">
-            {/* 1. Level up rewards */}
-            <div className="py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={ICO_LEVELUP}
-                  alt=""
-                  draggable={false}
-                  className="w-[42px] h-[42px] rounded-[10px] object-contain shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                    Level up rewards
-                  </div>
-                  <div className="text-[11px] text-[#8A92A6] leading-tight">
-                    Each account can only receive 1 time
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-col gap-1 shrink-0 min-w-[74px]">
-                <div className="h-[20px] px-2 rounded-[4px] border border-[#F5C67E] bg-[#FFFDF7] flex items-center justify-center gap-1 text-[11px] font-medium text-[#E08A22] tabular-nums">
-                  <Wallet size={11} className="text-[#F5A84E]" />
-                  <span>{selectedTier.levelUpBonus.toLocaleString('en-US')}</span>
-                </div>
-                <div className="h-[20px] px-2 rounded-[4px] border border-[#F9B4B4] bg-[#FFF8F8] flex items-center justify-center gap-1 text-[11px] font-medium text-[#F26060] tabular-nums">
-                  <span className="w-[10px] h-[10px] rounded-full border-[2px] border-[#F26060] inline-block" />
-                  <span>{selectedTier.levelUpCoin.toLocaleString('en-US')}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Monthly reward (includes one-tap Claim button when unlocked) */}
-            <div className="py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={ICO_MONTHLY}
-                  alt=""
-                  draggable={false}
-                  className="w-[42px] h-[42px] rounded-[10px] object-contain shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                    Monthly reward
-                  </div>
-                  <div className="text-[11px] text-[#8A92A6] leading-tight">
-                    Each account can only receive 1 time per month
-                  </div>
-                  {isSelectedUnlocked && (
-                    <button
-                      type="button"
-                      disabled={isSelectedMonthlyClaimed}
-                      onClick={() => onClaimMonthly(selectedTier)}
-                      className={`mt-1 h-[21px] px-2.5 rounded-full text-[10.5px] font-semibold transition-all ${
-                        isSelectedMonthlyClaimed
-                          ? 'bg-[#CBD1DC] text-white cursor-default'
-                          : 'bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white cursor-pointer active:opacity-85'
-                      }`}
-                    >
-                      {isSelectedMonthlyClaimed ? 'Received' : 'Claim monthly'}
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-col gap-1 shrink-0 min-w-[74px]">
-                <div className="h-[20px] px-2 rounded-[4px] border border-[#F5C67E] bg-[#FFFDF7] flex items-center justify-center gap-1 text-[11px] font-medium text-[#E08A22] tabular-nums">
-                  <Wallet size={11} className="text-[#F5A84E]" />
-                  <span>{selectedTier.monthlyBonus.toLocaleString('en-US')}</span>
-                </div>
-                <div className="h-[20px] px-2 rounded-[4px] border border-[#F9B4B4] bg-[#FFF8F8] flex items-center justify-center gap-1 text-[11px] font-medium text-[#F26060] tabular-nums">
-                  <span className="w-[10px] h-[10px] rounded-full border-[2px] border-[#F26060] inline-block" />
-                  <span>{selectedTier.monthlyCoin.toLocaleString('en-US')}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Deposit Reward (shown for VIP2–VIP10 matching exact screenshots) */}
-            {selectedTier.depositRewardPct > 0 && (
-              <div className="py-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <img
-                    src={ICO_DEPOSIT}
-                    alt=""
-                    draggable={false}
-                    className="w-[42px] h-[42px] rounded-[10px] object-contain shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                      Deposit Reward
-                    </div>
-                    <div className="text-[11px] text-[#8A92A6] leading-tight">
-                      Get rewards every deposit
-                    </div>
-                  </div>
-                </div>
-                <div className="h-[24px] min-w-[68px] px-2.5 rounded-[4px] border border-[#F5C67E] bg-[#FFFDF7] flex items-center justify-center gap-1 text-[11.5px] font-medium text-[#E08A22] tabular-nums shrink-0">
-                  <Wallet size={11} className="text-[#F5A84E]" />
-                  <span>{selectedTier.depositRewardPct}%</span>
-                </div>
-              </div>
-            )}
-
-            {/* 4. Safe */}
-            <div className="py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={ICO_SAFE}
-                  alt=""
-                  draggable={false}
-                  className="w-[42px] h-[42px] rounded-[10px] object-contain shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                    Safe
-                  </div>
-                  <div className="text-[11px] text-[#8A92A6] leading-tight">
-                    Increase the extra income of the safe
-                  </div>
-                </div>
-              </div>
-              <div className="h-[24px] min-w-[68px] px-2.5 rounded-[4px] border border-[#F9B4B4] bg-[#FFF8F8] flex items-center justify-center gap-1 text-[11.5px] font-medium text-[#F26060] tabular-nums shrink-0">
-                <span className="w-[10px] h-[10px] rounded-[2px] border border-[#F26060] flex items-center justify-center text-[7px] font-bold">
-                  •
-                </span>
-                <span>{selectedTier.safeRatePct}%</span>
-              </div>
-            </div>
-
-            {/* 5. Rebate rate */}
-            <div className="py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={ICO_REBATE}
-                  alt=""
-                  draggable={false}
-                  className="w-[42px] h-[42px] rounded-[10px] object-contain shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-[13.5px] font-medium text-[#1E2637] truncate">
-                    Rebate rate
-                  </div>
-                  <div className="text-[11px] text-[#8A92A6] leading-tight">
-                    Increase income of rebate
-                  </div>
-                </div>
-              </div>
-              <div className="h-[24px] min-w-[68px] px-2.5 rounded-[4px] border border-[#F9B4B4] bg-[#FFF8F8] flex items-center justify-center gap-1 text-[11.5px] font-medium text-[#F26060] tabular-nums shrink-0">
-                <Star size={11} className="text-[#F26060]" />
-                <span>{selectedTier.rebateRatePct}%</span>
-              </div>
-            </div>
+          {/* Right Quick Icons (History / Rules) */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              aria-label="VIP History"
+              onClick={() => setHistoryOpen((v) => !v)}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#5A6A8C] active:bg-black/5 cursor-pointer"
+            >
+              <ClipboardCheck size={20} strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              aria-label="VIP Schedule"
+              onClick={() =>
+                onToast(
+                  isBn
+                    ? 'মাসিক ও সাপ্তাহিক পুরস্কার স্বয়ংক্রিয়ভাবে আপডেট হয়।'
+                    : 'Monthly and weekly rewards unlock automatically.'
+                )
+              }
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#5A6A8C] active:bg-black/5 cursor-pointer"
+            >
+              <Clock size={20} strokeWidth={2} />
+            </button>
           </div>
         </div>
 
-        {/* My benefits — EXACT screenshot 2×2 grid matching VIP1 vs VIP2–VIP10 */}
-        <div className="mx-3 mt-3 bg-white rounded-[10px] px-3 py-3 shadow-[0_1px_8px_rgba(30,38,55,0.04)]">
-          <div className="flex items-center gap-2 pb-2.5">
-            <Crown size={18} className="text-[#F95959] fill-[#F95959]" />
-            <span className="text-[15px] font-semibold text-[#1E2637]">
-              My benefits
-            </span>
-          </div>
-
+        {/* Bonus Preview Strip (matches 6ed304b4 / abe58e17 / 3c2af1dc) */}
+        {selectedLevel === 0 ? (
           <div className="grid grid-cols-2 gap-2.5">
-            {/* Level up rewards */}
-            <div className="flex flex-col">
-              <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
-                <div className="relative aspect-[197/108] w-full overflow-hidden">
-                  <img
-                    src={BEN_LEVELUP}
-                    alt=""
-                    draggable={false}
-                    className="w-full h-full object-cover pointer-events-none select-none"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 h-[23px] px-1.5 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/82 to-[#87503C]/90 flex items-center justify-between text-white text-[10.5px] font-semibold tabular-nums">
-                    <span className="flex items-center gap-1">
-                      <Wallet size={10} className="text-[#FFD966]" />
-                      {benefitDisplayTier.levelUpBonus.toLocaleString('en-US')}
-                    </span>
-                    <span className="flex items-center gap-0.5 text-[#FFE066]">
-                      ● {benefitDisplayTier.levelUpCoin}
-                    </span>
-                  </div>
-                </div>
-                <div className="p-2">
-                  <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
-                    Level up rewards
-                  </div>
-                  <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
-                    Each account can only receive 1 time
-                  </div>
-                </div>
+            <div className="rounded-[12px] bg-[#1F1F1F] border border-[#2E2E33] px-3 py-3 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-[10px] bg-[#2D2418] flex items-center justify-center shrink-0">
+                <Shield size={22} className="text-[#F2C14E]" />
               </div>
-              <button
-                type="button"
-                disabled={!myActiveTier || isMyLevelUpClaimed}
-                onClick={() => myActiveTier && onClaimLevelUp(myActiveTier)}
-                className={`mt-2 h-[30px] w-full rounded-full text-[12px] font-semibold transition-all ${
-                  !myActiveTier
-                    ? 'bg-[#D6DAE4] text-white cursor-not-allowed'
-                    : isMyLevelUpClaimed
-                    ? 'bg-[#BCC2CF] text-white cursor-default'
-                    : 'bg-gradient-to-r from-[#F95959] to-[#FF8A7A] text-white shadow-[0_2px_8px_rgba(249,89,89,0.28)] cursor-pointer active:opacity-85'
-                }`}
-              >
-                {!myActiveTier
-                  ? 'Locked'
-                  : isMyLevelUpClaimed
-                  ? 'Received'
-                  : 'Receive'}
-              </button>
-            </div>
-
-            {/* Deposit Reward (only shown when active/selected tier is VIP2+, matching screenshots) */}
-            {benefitDisplayTier.depositRewardPct > 0 && (
-              <div className="flex flex-col">
-                <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
-                  <div className="relative aspect-[197/108] w-full overflow-hidden">
-                    <img
-                      src={BEN_DEPOSIT}
-                      alt=""
-                      draggable={false}
-                      className="w-full h-full object-cover pointer-events-none select-none"
-                    />
-                    <div className="absolute inset-x-0 bottom-0 h-[23px] px-2 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/82 to-[#87503C]/90 flex items-center gap-1 text-white text-[11px] font-semibold tabular-nums">
-                      <Wallet size={10} className="text-[#FFD966]" />
-                      <span>{benefitDisplayTier.depositRewardPct}%</span>
-                    </div>
-                  </div>
-                  <div className="p-2">
-                    <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
-                      Deposit Reward
-                    </div>
-                    <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
-                      Get rewards every deposit
-                    </div>
-                  </div>
+              <div className="min-w-0 text-center flex-1">
+                <div className="text-[11.5px] text-[#C8C8CE] leading-tight">
+                  {isBn ? 'দৈনিক উত্তোলন সীমা' : 'Daily Limit'}
                 </div>
-              </div>
-            )}
-
-            {/* Safe */}
-            <div className="flex flex-col">
-              <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
-                <div className="relative aspect-[197/108] w-full overflow-hidden">
-                  <img
-                    src={BEN_SAFE}
-                    alt=""
-                    draggable={false}
-                    className="w-full h-full object-cover pointer-events-none select-none"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 h-[23px] px-2 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/82 to-[#87503C]/90 flex items-center gap-1 text-white text-[11px] font-semibold tabular-nums">
-                    <Wallet size={10} className="text-[#FFD966]" />
-                    <span>{myActiveTier ? `${myActiveTier.safeRatePct}%` : '0%'}</span>
-                  </div>
-                </div>
-                <div className="p-2">
-                  <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
-                    Safe
-                  </div>
-                  <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
-                    Increase the extra income of the safe
-                  </div>
+                <div className="mt-1 text-[17px] font-bold text-[#EAB308] leading-none">
+                  ∞
                 </div>
               </div>
             </div>
 
-            {/* Rebate rate */}
-            <div className="flex flex-col">
-              <div className="rounded-[8px] overflow-hidden bg-[#F7F8FC] flex-1 flex flex-col">
-                <div className="relative aspect-[197/108] w-full overflow-hidden">
-                  <img
-                    src={BEN_REBATE}
-                    alt=""
-                    draggable={false}
-                    className="w-full h-full object-cover pointer-events-none select-none"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 h-[23px] px-2 bg-gradient-to-r from-[#87503C]/90 via-[#9E6146]/82 to-[#87503C]/90 flex items-center gap-1 text-white text-[11px] font-semibold tabular-nums">
-                    <Wallet size={10} className="text-[#FFD966]" />
-                    <span>{myActiveTier ? `${myActiveTier.rebateRatePct}%` : '0%'}</span>
-                  </div>
+            <div className="rounded-[12px] bg-[#1F1F1F] border border-[#2E2E33] px-3 py-3 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-[10px] bg-[#2D2418] flex items-center justify-center shrink-0">
+                <Gift size={22} className="text-[#F2C14E]" />
+              </div>
+              <div className="min-w-0 text-center flex-1">
+                <div className="text-[11.5px] text-[#C8C8CE] leading-tight">
+                  {isBn ? 'ফি-মুক্ত লেনদেন' : 'Free Transfers'}
                 </div>
-                <div className="p-2">
-                  <div className="text-[12.5px] font-medium text-[#1E2637] leading-tight">
-                    Rebate rate
-                  </div>
-                  <div className="mt-0.5 text-[10.5px] text-[#8A92A6] leading-tight">
-                    Increase income of rebate
-                  </div>
+                <div className="mt-1 text-[16px] font-bold text-[#EAB308] leading-none">
+                  4
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={openRulesTab}
-                className="mt-2 h-[30px] w-full rounded-full border border-[#F95959] bg-white text-[#F95959] text-[11.5px] font-medium cursor-pointer active:bg-[#FFF5F5]"
-              >
-                Check the details
-              </button>
             </div>
           </div>
-        </div>
+        ) : (
+          selectedTier && (
+            <div className="flex items-stretch gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+              {selectedTier.weeklyBonus > 0 && (
+                <div className="relative min-w-[148px] flex-1 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E33] px-2.5 py-2.5 flex items-center gap-2">
+                  {!isSelectedUnlocked && (
+                    <Lock size={12} className="absolute top-1.5 left-1.5 text-[#8E8E98]" />
+                  )}
+                  <div className="w-9 h-9 rounded-[9px] bg-[#2D2418] flex items-center justify-center shrink-0">
+                    <Crown size={20} className="text-[#F2C14E]" />
+                  </div>
+                  <div className="min-w-0 text-center flex-1">
+                    <div className="text-[11px] text-[#C4C4CC] truncate">
+                      {isBn ? 'সাপ্তাহিক বোনাস' : 'Weekly Bonus'}
+                    </div>
+                    <div className="text-[14px] font-bold text-[#EAB308] tabular-nums">
+                      {fmtMoney(selectedTier.weeklyBonus)}
+                    </div>
+                  </div>
+                </div>
+              )}
 
-        {/* History | Rules Tabbed Card — ZERO fake history when empty! */}
-        <div
-          ref={bottomSectionRef}
-          className="mx-3 mt-3 bg-white rounded-[10px] overflow-hidden shadow-[0_1px_8px_rgba(30,38,55,0.04)]"
-        >
-          <div className="grid grid-cols-2 border-b border-[#EFEFF6]">
-            {(
-              [
-                { id: 'history', label: 'History' },
-                { id: 'rules', label: 'Rules' },
-              ] as const
-            ).map((t) => {
-              const active = bottomTab === t.id;
+              <div className="relative min-w-[148px] flex-1 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E33] px-2.5 py-2.5 flex items-center gap-2">
+                {!isSelectedUnlocked && (
+                  <Lock size={12} className="absolute top-1.5 left-1.5 text-[#8E8E98]" />
+                )}
+                <div className="w-9 h-9 rounded-[9px] bg-[#2D2418] flex items-center justify-center shrink-0">
+                  <Gift size={20} className="text-[#F2C14E]" />
+                </div>
+                <div className="min-w-0 text-center flex-1">
+                  <div className="text-[11px] text-[#C4C4CC] truncate">
+                    {isBn ? 'মাসিক বোনাস' : 'Monthly Bonus'}
+                  </div>
+                  <div className="text-[14px] font-bold text-[#EAB308] tabular-nums">
+                    {fmtMoney(selectedTier.monthlyBonus)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative min-w-[148px] flex-1 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E33] px-2.5 py-2.5 flex items-center gap-2">
+                {!isSelectedUnlocked && (
+                  <Lock size={12} className="absolute top-1.5 left-1.5 text-[#8E8E98]" />
+                )}
+                <div className="w-9 h-9 rounded-[9px] bg-[#2D2418] flex items-center justify-center shrink-0">
+                  <TrendingUp size={20} className="text-[#F2C14E]" />
+                </div>
+                <div className="min-w-0 text-center flex-1">
+                  <div className="text-[11px] text-[#C4C4CC] truncate">
+                    {isBn ? 'আপগ্রেড বোনাস' : 'Upgrade Bonus'}
+                  </div>
+                  <div className="text-[14px] font-bold text-[#EAB308] tabular-nums">
+                    {fmtMoney(selectedTier.levelUpBonus)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )
+        )}
+
+        {/* Optional VIP History Panel */}
+        {historyOpen && (
+          <div className="rounded-[12px] bg-[#1F1F1F] border border-[#2E2E33] p-3.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[13.5px] font-semibold text-white">
+                {isBn ? 'VIP ইতিহাস' : 'VIP History'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="text-[11.5px] text-[#A78BFA] cursor-pointer"
+              >
+                {isBn ? 'বন্ধ করুন' : 'Close'}
+              </button>
+            </div>
+            {history.length === 0 ? (
+              <p className="text-[12px] text-[#8E8E98] py-2 text-center">
+                {isBn ? 'কোনো রেকর্ড নেই' : 'No records yet'}
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
+                {history.slice(0, 12).map((h) => (
+                  <div
+                    key={h.id}
+                    className="flex items-center justify-between text-[12px] border-b border-[#2B2B2E] pb-1.5 last:border-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-white/90 truncate">{h.title}</div>
+                      <div className="text-[10.5px] text-[#8E8E98]">{h.time}</div>
+                    </div>
+                    <span className="text-[#EAB308] font-semibold tabular-nums">
+                      {h.amountText}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Two-Column Main Panel: Left VIP0..10 Rail | Right Benefits & Claim */}
+        <div className="flex items-start gap-2.5 pt-1">
+          {/* Left Vertical VIP Level Selector */}
+          <div className="w-[88px] shrink-0 space-y-2">
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((lvl) => {
+              const isSelected = selectedLevel === lvl;
+              const isCurrent = vipLevel === lvl;
+              const isLocked = lvl > vipLevel;
               return (
                 <button
-                  key={t.id}
+                  key={lvl}
                   type="button"
-                  onClick={() => setBottomTab(t.id)}
-                  className={`relative h-[44px] text-[14.5px] font-medium cursor-pointer transition-colors ${
-                    active ? 'text-[#F95959]' : 'text-[#6C7589]'
+                  onClick={() => setSelectedLevel(lvl)}
+                  className={`w-full rounded-[10px] py-2.5 px-1.5 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#B18FD9] text-white'
+                      : 'bg-[#1D1D20] text-[#D8D8E0] border border-[#2B2B2E]/60'
                   }`}
                 >
-                  {t.label}
-                  {active && (
-                    <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[54px] h-[2.5px] rounded-full bg-[#F95959]" />
+                  <div className="flex items-center gap-1">
+                    <NeoXVipHexBadge level={lvl} size={24} />
+                    <span className="text-[13.5px] font-semibold leading-none">
+                      VIP{lvl}
+                    </span>
+                  </div>
+                  {isCurrent ? (
+                    <span
+                      className={`text-[10.5px] font-medium ${
+                        isSelected ? 'text-[#2B1F45]' : 'text-[#A78BFA]'
+                      }`}
+                    >
+                      {isBn ? 'বর্তমান' : 'Current'}
+                    </span>
+                  ) : isLocked ? (
+                    <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center">
+                      <Lock size={11} className={isSelected ? 'text-white' : 'text-[#9A9AA2]'} />
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-[#34D399] font-medium">
+                      {isBn ? 'আনলকড' : 'Open'}
+                    </span>
                   )}
                 </button>
               );
             })}
           </div>
 
-          {bottomTab === 'history' ? (
-            history.length === 0 ? (
-              <div className="py-8 flex flex-col items-center justify-center text-center">
-                <img
-                  src={EMPTY_IMG}
-                  alt=""
-                  draggable={false}
-                  className="w-[120px] h-auto object-contain"
-                />
-                <span className="mt-1.5 text-[12.5px] text-[#9BA3B4]">
-                  {isBn ? 'কোনো তথ্য নেই' : 'No data'}
-                </span>
-              </div>
+          {/* Right Panel */}
+          <div className="flex-1 min-w-0 space-y-3">
+            {selectedLevel === 0 || !selectedTier ? (
+              <>
+                <div className="rounded-[12px] bg-[#1F1F1F] px-4 py-8 text-center">
+                  <div className="text-[17px] font-medium text-white">
+                    {isBn ? 'VIP0 সুবিধাসমূহ' : 'VIP0 Benefits'}
+                  </div>
+                  <div className="mt-4 text-[14.5px] text-[#9A9AA4]">
+                    {isBn ? 'কোনো সুবিধা নেই' : 'No benefits'}
+                  </div>
+                </div>
+                <div className="rounded-[12px] bg-[#1F1F1F] px-4 py-10 text-center">
+                  <div className="text-[14.5px] text-[#9A9AA4]">
+                    {isBn ? 'কোনো পুরস্কার নেই' : 'No rewards'}
+                  </div>
+                </div>
+              </>
             ) : (
-              <div className="divide-y divide-[#F2F3F8] px-3.5">
-                {history.map((item) => (
-                  <div
-                    key={item.id}
-                    className="py-3 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-medium text-[#4D78D6] leading-tight">
-                        {item.title}
+              <>
+                {/* Maintenance Card */}
+                <div className="rounded-[12px] bg-[#1F1F1F] overflow-hidden">
+                  <div className="py-2.5 text-center text-[15px] font-medium text-[#E8E8EE] border-b border-[#2C2C30]">
+                    {isBn ? 'লেভেল রক্ষণাবেক্ষণ' : 'Level Maintenance'}
+                  </div>
+                  <div className="grid grid-cols-2 divide-x divide-[#2C2C30] py-3.5">
+                    <div className="text-center px-2">
+                      <div className="text-[12.5px] text-[#BDBDC6]">
+                        {isBn ? 'জমা করুন' : 'Deposit'}
                       </div>
-                      <div className="mt-0.5 text-[11.5px] text-[#7A8499]">
-                        {item.subtitle}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[#9BA3B4] tabular-nums">
-                        {item.time}
+                      <div className="mt-1 text-[16px] font-semibold text-[#EAB308] tabular-nums">
+                        {selectedTier.maintenanceDeposit}
                       </div>
                     </div>
-                    <div className="text-[13px] font-semibold text-[#18B660] tabular-nums shrink-0">
-                      {item.amountText}
+                    <div className="text-center px-2">
+                      <div className="text-[12.5px] text-[#BDBDC6]">
+                        {isBn ? 'বাজি' : 'Wager'}
+                      </div>
+                      <div className="mt-1 text-[16px] font-semibold text-[#EAB308] tabular-nums">
+                        {selectedTier.maintenanceExp}
+                      </div>
                     </div>
                   </div>
-                ))}
-              </div>
-            )
-          ) : (
-            <div className="px-3.5 py-3 space-y-3 text-[12px] leading-[1.5] text-[#6C7589]">
-              <div className="rounded-[8px] bg-[#F7F8FC] p-3 space-y-1.5">
-                <div className="font-semibold text-[#1E2637]">
-                  1. Promotion &amp; EXP Standard
                 </div>
-                <p>
-                  Every ৳1 wagered earns 1 EXP. Once your EXP reaches a tier
-                  requirement, your account automatically upgrades to that VIP
-                  level.
-                </p>
-              </div>
-              <div className="rounded-[8px] bg-[#F7F8FC] p-3 space-y-1.5">
-                <div className="font-semibold text-[#1E2637]">
-                  2. Level-Up &amp; Monthly Rewards
-                </div>
-                <p>
-                  Level-up rewards can be claimed once per tier. Monthly rewards
-                  are settled at 2:00 AM on the 1st of every month and claimed
-                  once per month.
-                </p>
-              </div>
 
-              <div className="overflow-x-auto rounded-[8px] border border-[#EFEFF6]">
-                <table className="w-full text-[11px] text-center border-collapse tabular-nums">
-                  <thead>
-                    <tr className="bg-[#FFF2F2] text-[#F95959] font-semibold">
-                      <th className="py-2 px-1.5">VIP</th>
-                      <th className="py-2 px-1.5">EXP</th>
-                      <th className="py-2 px-1.5">Level Up</th>
-                      <th className="py-2 px-1.5">Monthly</th>
-                      <th className="py-2 px-1.5">Rebate</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F2F3F8]">
-                    {VIP_TIERS.map((t) => (
-                      <tr
-                        key={t.level}
-                        onClick={() => {
-                          scrollToTier(t.level - 1);
-                          onToast(`VIP${t.level}`);
-                        }}
-                        className={`cursor-pointer ${
-                          vipLevel === t.level ? 'bg-[#FFF8EC] font-semibold' : 'bg-white'
-                        }`}
-                      >
-                        <td className="py-1.5 px-1.5 text-[#1E2637] font-semibold">
-                          VIP{t.level}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-[#6C7589]">
-                          {t.expRequired.toLocaleString('en-US')}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-[#E08A22]">
-                          {t.levelUpBonus.toLocaleString('en-US')} + {t.levelUpCoin}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-[#F26060]">
-                          {t.monthlyBonus.toLocaleString('en-US')} + {t.monthlyCoin}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-[#18B660]">
-                          {t.rebateRatePct}%
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                {/* Benefits Card */}
+                <div className="rounded-[12px] bg-[#1F1F1F] p-4 space-y-3.5">
+                  <div className="text-center text-[16.5px] font-medium text-white">
+                    {isBn
+                      ? `VIP${selectedTier.level} সুবিধাসমূহ`
+                      : `VIP${selectedTier.level} Benefits`}
+                  </div>
+
+                  {selectedTier.weeklyBonus > 0 && (
+                    <div className="flex items-center justify-between text-[13.5px]">
+                      <span className="text-[#E0E0E6]">
+                        {isBn ? 'সাপ্তাহিক পুরস্কার' : 'Weekly Reward'}
+                      </span>
+                      <span className="text-[#EAB308] font-semibold tabular-nums">
+                        {fmtMoney(selectedTier.weeklyBonus)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="text-[14px] text-[#E0E0E6]">
+                    {isBn ? 'মাসিক পুরস্কারের শর্তাবলি' : 'Monthly Reward Terms'}
+                  </div>
+
+                  <div className="flex items-center justify-between text-[13.5px]">
+                    <div className="flex items-center gap-2 text-[#D8D8E0]">
+                      <span className="w-6 h-6 rounded-[6px] bg-[#7C6CE0]/25 text-[#9B8AFB] text-[10px] font-bold flex items-center justify-center">
+                        30
+                      </span>
+                      <span>{isBn ? 'মাসিক জমা' : 'Monthly Deposit'}</span>
+                    </div>
+                    <span className="text-[#EF5350] font-semibold tabular-nums">
+                      {selectedTier.maintenanceDeposit}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[13.5px]">
+                    <div className="flex items-center gap-2 text-[#D8D8E0]">
+                      <span className="w-6 h-6 rounded-[6px] bg-[#7C6CE0]/25 text-[#9B8AFB] text-[10px] font-bold flex items-center justify-center">
+                        30
+                      </span>
+                      <span>{isBn ? 'মাসিক বাজি' : 'Monthly Wager'}</span>
+                    </div>
+                    <span className="text-[#EF5350] font-semibold tabular-nums">
+                      {selectedTier.maintenanceExp}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[13.5px] pt-1">
+                    <span className="text-[#E0E0E6]">
+                      {isBn ? 'মাসিক পুরস্কার' : 'Monthly Reward'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!isSelectedUnlocked || isMonthlyClaimed}
+                      onClick={() => onClaimMonthly(selectedTier)}
+                      className={`font-semibold tabular-nums ${
+                        isSelectedUnlocked && !isMonthlyClaimed
+                          ? 'text-[#34D399] underline cursor-pointer'
+                          : 'text-[#EAB308]'
+                      }`}
+                    >
+                      {fmtMoney(selectedTier.monthlyBonus)}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Level-Up Reward Card */}
+                <div className="rounded-[12px] bg-[#1F1F1F] p-4 text-center space-y-3">
+                  <div className="text-[14.5px] text-[#E5E5EC]">
+                    {isBn ? 'লেভেল আপ পুরস্কার' : 'Level Up Reward'}
+                  </div>
+                  <div className="text-[20px] font-bold text-[#EAB308] tabular-nums">
+                    {fmtMoney(selectedTier.levelUpBonus)}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isSelectedUnlocked || isLevelUpClaimed}
+                    onClick={() => onClaimLevelUp(selectedTier)}
+                    className={`w-full h-[44px] rounded-full text-[15px] font-semibold transition-all ${
+                      isLevelUpClaimed
+                        ? 'bg-[#2C2C32] text-[#34D399] cursor-default'
+                        : isSelectedUnlocked
+                        ? 'text-white cursor-pointer active:scale-[0.985]'
+                        : 'bg-[#2D2D30] text-[#7D7D85] cursor-not-allowed'
+                    }`}
+                    style={
+                      isSelectedUnlocked && !isLevelUpClaimed
+                        ? {
+                            background:
+                              'linear-gradient(90deg, #E85DF2 0%, #B455FA 50%, #5F68F8 100%)',
+                          }
+                        : undefined
+                    }
+                  >
+                    {isLevelUpClaimed
+                      ? isBn
+                        ? 'গৃহীত হয়েছে'
+                        : 'Claimed'
+                      : isBn
+                      ? 'গ্রহণ করুন'
+                      : 'Claim'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Footer tip linking back to Deposit / Games */}
+        <div className="pt-1 flex items-center justify-center gap-1.5 text-[11.5px] text-[#8A8A94]">
+          <span>
+            {isBn
+              ? 'জমা ও বাজি বাড়ার সাথে সাথে আপনার VIP লেভেল আপগ্রেড হবে'
+              : 'Deposit and wager more to unlock higher VIP tiers'}
+          </span>
+          <ChevronRight size={13} />
         </div>
       </div>
     </div>

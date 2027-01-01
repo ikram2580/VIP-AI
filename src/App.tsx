@@ -1,12 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Eye,
-  EyeOff,
-} from 'lucide-react';
-import { SupportButton } from './components/SupportButton';
-import { WinGoView, type Lang } from './components/WinGoView';
+import { WinGoView, type GameMode, type Lang } from './components/WinGoView';
+import { SignalAppOverlay, type SignalBoxAlert } from './components/SignalAppOverlay';
+import { AviatorView } from './components/AviatorView';
 import { DepositView, type DepositRecord, type PayMethodId } from './components/DepositView';
-import { DepositCashierView } from './components/DepositCashierView';
 import {
   WithdrawView,
   maskAccountNumber,
@@ -14,7 +10,7 @@ import {
   type WithdrawRecord,
   type WithdrawSubView,
 } from './components/WithdrawView';
-import { SubmitReceiptView } from './components/SubmitReceiptView';
+import { DEFAULT_INVITE_CODE } from './lib/inviteGuard';
 import { LanguageView } from './components/LanguageView';
 import { GiftsView, type GiftRecord } from './components/GiftsView';
 import {
@@ -24,7 +20,7 @@ import {
 } from './components/FirstDepositBonusModal';
 import { SettingsView } from './components/SettingsView';
 import { GameStatsView } from './components/GameStatsView';
-import { WalletView } from './components/WalletView';
+import { SpinWheelView } from './components/SpinWheelView';
 import { PromotionView, type ReferralStats } from './components/PromotionView';
 import {
   NotificationView,
@@ -33,24 +29,30 @@ import {
 import { AnnouncementModal } from './components/AnnouncementModal';
 import { HgniceBottomNav, type NavTabId } from './components/HgniceBottomNav';
 import {
-  ExactEarningsChart,
-  ExactWinningInfo,
   RECENT_WINS_KEY,
   type UserWinItem,
 } from './components/ExactLiveHomeSections';
-import { VipBadge, VipView } from './components/VipView';
+import { VipView } from './components/VipView';
 import {
-  computeVipLevelFromExp,
   getCurrentMonthKey,
   getVipTier,
   type VipHistoryItem,
   type VipTierConfig,
 } from './lib/vipConfig';
 import { RegisterView, type RegisterPayload } from './components/RegisterView';
+import {
+  NeoXAccountView,
+  NeoXHomeView,
+  NeoXLoginView,
+  NEOX_BANNER_COUNT,
+} from './components/NeoXScreens';
+import { NeoXDownloadModal } from './components/NeoXDownloadModal';
+import {
+  NeoXPermissionPopup,
+} from './components/NeoXWidgets';
 import { ActivityView } from './components/ActivityView';
 import { SelfServiceView } from './components/SelfServiceView';
 import { ForgotPasswordView } from './components/ForgotPasswordView';
-import { FloatingHomeDock } from './components/FloatingHomeDock';
 import { DownloadPageView, type DownloadButtonKind } from './components/DownloadPageView';
 import {
   TransactionHistoryView,
@@ -69,9 +71,11 @@ import {
   type MissionDef,
   type RebateRecord,
 } from './components/ActivityBonusViews';
-import { SignalAppOverlay } from './components/SignalAppOverlay';
-
-const DESKTOP_APP_ICON = `${import.meta.env.BASE_URL}assets/home-float/desktop-app-icon.png`;
+import {
+  isTrxIdGloballyUsed,
+  markTrxIdGloballyUsed,
+  normalizeTrxId,
+} from './lib/trxGuard';
 
 type Screen =
   | 'login'
@@ -79,10 +83,9 @@ type Screen =
   | 'home'
   | 'account'
   | 'wingo'
+  | 'aviator'
   | 'deposit'
-  | 'cashier'
   | 'withdraw'
-  | 'receipt'
   | 'language'
   | 'gifts'
   | 'gamestats'
@@ -101,15 +104,6 @@ type Screen =
   | 'support'
   | 'forgot'
   | 'download';
-type HomeSection =
-  | 'lottery'
-  | 'popular'
-  | 'slots'
-  | 'sports'
-  | 'casino'
-  | 'rummy'
-  | 'fishing'
-  | 'original';
 
 interface StoredUser {
   countryCode: string;
@@ -129,6 +123,7 @@ interface StoredUser {
   avatar?: string;
   email?: string;
   deviceId?: string;
+  freshNeoXReg?: boolean;
 }
 
 interface ActiveProfile {
@@ -159,9 +154,10 @@ const GIFTS_KEY = 'hgnice_gifts_v1';
 const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
 const DEVICE_ID_KEY = 'hgnice_device_id_v1';
-const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_final_v12';
+const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_final_v35';
+const FRESH_REG_KEY = 'neox_fresh_reg_v35';
 const TRANSACTIONS_KEY = 'hgnice_transactions_v2';
-const USED_TRX_IDS_KEY = 'hgnice_used_trx_ids_v1';
+const DAILY_DEPOSIT_LIMIT = 100000;
 const BONUS_STATE_KEY = 'hgnice_bonus_state_v1';
 const ATTENDANCE_KEY = 'hgnice_attendance_v1';
 
@@ -314,41 +310,8 @@ function getOrCreateDeviceId(): string {
 }
 
 const BASE = import.meta.env.BASE_URL;
-const LOGIN_IMG = `${BASE}assets/login-screen.jpg`;
-const HOME_HEADER_IMG = `${BASE}assets/hgnice-home-header.jpg`;
-const HOME_LOTTERY_IMG = `${BASE}assets/hgnice-home-lottery-scroll.jpg`;
-const HOME_POPULAR_IMG = `${BASE}assets/hgnice-home-popular-scroll.jpg`;
-const HOME_SLOTS_GRID_IMG = `${BASE}assets/home-slots-grid.jpg`;
-const HOME_SPORTS_GRID_IMG = `${BASE}assets/home-sports-grid.jpg`;
-const HOME_CASINO_GRID_IMG = `${BASE}assets/home-casino-grid.jpg`;
-const HOME_RUMMY_GRID_IMG = `${BASE}assets/home-rummy-grid.jpg`;
-const HOME_FISHING_GRID_IMG = `${BASE}assets/home-fishing-grid.jpg`;
-const HOME_ORIGINAL_GRID_IMG = `${BASE}assets/home-original-grid.jpg`;
-const HOME_BANNERS = [
-  {
-    src: `${BASE}assets/banner-platform.jpg`,
-    alt: 'HGNICE Largest Online Entertainment Platform',
-  },
-  {
-    src: `${BASE}assets/banner-welcome-bn.jpg`,
-    alt: 'HGNICE প্লেয়াটাইফর্মে স্বাগতম',
-  },
-  {
-    src: `${BASE}assets/banner-aviator.jpg`,
-    alt: 'HGNICE Aviator Multiplier Rewards',
-  },
-  {
-    src: `${BASE}assets/banner-youtube.jpg`,
-    alt: 'HGNICE YouTube Content',
-  },
-  {
-    src: `${BASE}assets/banner-checkin.jpg`,
-    alt: 'HGNICE Daily Check-In Rewards',
-  },
-];
-const ACCOUNT_SCROLL_IMG = `${BASE}assets/hgnice-account-scroll-clean.jpg`;
-const ACCOUNT_REFRESH_IMG = `${BASE}assets/hgnice-account-refresh.png`;
-const DEFAULT_AVATAR = `${BASE}assets/avatars/av-01.jpg`;
+const DEFAULT_AVATAR = `${BASE}assets/neox/neox-avatar.jpg`;
+const NEOX_SLIDE_COUNT = NEOX_BANNER_COUNT;
 const NOTIFICATIONS_KEY = 'hgnice_notifications_v1';
 const CLAIMED_TIERS_KEY = 'hgnice_claimed_bonus_tiers_v1';
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -490,10 +453,8 @@ function ensureProfileForSession(): ActiveProfile {
         const uid = u.uid || generateUniqueUid(users);
         const nickname = u.nickname || generateRandomMemberName();
         const vipExp = typeof u.vipExp === 'number' && u.vipExp >= 0 ? Math.floor(u.vipExp) : 0;
-        const vipLevel = Math.max(
-          typeof u.vipLevel === 'number' ? u.vipLevel : 0,
-          computeVipLevelFromExp(vipExp)
-        );
+        // VIP level on Profile stays locked at 0 (badge display never changes)
+        const vipLevel = 0;
         const vipClaimedLevelUps = Array.isArray(u.vipClaimedLevelUps)
           ? u.vipClaimedLevelUps
           : [];
@@ -507,15 +468,21 @@ function ensureProfileForSession(): ActiveProfile {
         const firstDepositBonusClaimed = !!u.firstDepositBonusClaimed;
         const firstDepositAmount =
           typeof u.firstDepositAmount === 'number' ? u.firstDepositAmount : 0;
-        const avatar = u.avatar || DEFAULT_AVATAR;
+        const rawAvatar = typeof u.avatar === 'string' ? u.avatar : '';
+        const avatar =
+          rawAvatar && (rawAvatar.includes('assets/neox/') || rawAvatar.startsWith('data:image/'))
+            ? rawAvatar
+            : DEFAULT_AVATAR;
         const email = u.email || '';
         if (
           !u.uid ||
           !u.nickname ||
           typeof u.vipLevel !== 'number' ||
+          u.vipLevel !== 0 ||
           typeof u.vipExp !== 'number' ||
           typeof u.turnoverRequired !== 'number' ||
-          !u.avatar
+          !u.avatar ||
+          u.avatar !== avatar
         ) {
           users[idx] = {
             ...u,
@@ -620,6 +587,37 @@ function saveUsers(users: StoredUser[]) {
   }
 }
 
+function hasFreshRegMarker(): boolean {
+  try {
+    return localStorage.getItem(FRESH_REG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function hasAnyFreshRegisteredAccount(): boolean {
+  try {
+    if (!hasFreshRegMarker()) return false;
+    return loadUsers().some((u) => u.freshNeoXReg === true);
+  } catch {
+    return false;
+  }
+}
+
+function hasVerifiedDepositForUid(
+  depositsList: DepositRecord[],
+  uid: string
+): boolean {
+  if (!uid) return false;
+  return depositsList.some(
+    (d) =>
+      d.status === 'complete' &&
+      Number.isFinite(d.amount) &&
+      d.amount > 0 &&
+      d.userUid === uid
+  );
+}
+
 function hasValidRegisteredSession(): boolean {
   try {
     const sessionRaw = localStorage.getItem(SESSION_KEY);
@@ -633,10 +631,10 @@ function hasValidRegisteredSession(): boolean {
       return false;
     }
     const users = loadUsers();
-    const exists = users.some(
+    const matched = users.find(
       (u) => u.countryCode === session.countryCode && u.phone === session.phone
     );
-    if (!exists) {
+    if (!matched || matched.freshNeoXReg !== true || !hasFreshRegMarker()) {
       localStorage.removeItem(SESSION_KEY);
       return false;
     }
@@ -738,7 +736,6 @@ function normalizePhone(raw: string): string {
 
 export function App() {
   const frameRef = useRef<HTMLDivElement>(null);
-  const [dockEl, setDockEl] = useState<HTMLDivElement | null>(null);
   const homeScrollRef = useRef<HTMLDivElement>(null);
   const accountScrollRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -747,13 +744,16 @@ export function App() {
     hasValidRegisteredSession() ? 'home' : 'register'
   );
   const [returnScreen, setReturnScreen] = useState<Screen>('account');
-  const [homeSection, setHomeSection] = useState<HomeSection>('lottery');
-  const [receiptTarget, setReceiptTarget] = useState<DepositRecord | null>(null);
-  const [cashierTarget, setCashierTarget] = useState<DepositRecord | null>(null);
+  const [languageReturnScreen, setLanguageReturnScreen] = useState<Screen>('account');
   const [withdrawInitialView, setWithdrawInitialView] =
     useState<WithdrawSubView>('main');
   const [wingoInitialTab, setWingoInitialTab] = useState<'game' | 'my'>('game');
-  const [activeWinGoMode, setActiveWinGoMode] = useState<'30s' | '1m' | '3m' | '5m'>('30s');
+  const [activeWinGoMode, setActiveWinGoMode] = useState<GameMode>('30s');
+  const [dockEl, setDockEl] = useState<HTMLDivElement | null>(null);
+  const [signalBoxAlert, setSignalBoxAlert] = useState<SignalBoxAlert | null>(null);
+  const triggerSignalBoxAlert = (text: string) => {
+    setSignalBoxAlert({ id: Date.now() + Math.random(), text });
+  };
 
   // Shared persisted user preferences, wallet, gifts, and live win feed
   const [lang, setLang] = useState<Lang>(loadLang);
@@ -872,94 +872,82 @@ export function App() {
     });
   };
 
-  // Register invite code (URL prefill or default code) & live user registry trigger
+  // Register invite code (defaults to YJBB5BN, editable to any code)
   const [regInvite, setRegInvite] = useState(() => {
     try {
       const p = new URLSearchParams(window.location.search).get('invite') || '';
-      const clean = p.replace(/\D/g, '').slice(0, 16);
-      return clean || '56485663496';
+      const clean = p.replace(/[^A-Za-z0-9]/g, '').slice(0, 18);
+      return clean || DEFAULT_INVITE_CODE;
     } catch {
-      return '56485663496';
+      return DEFAULT_INVITE_CODE;
     }
   });
   const [usersVersion, setUsersVersion] = useState(0);
 
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  const [signalBoxAlert, setSignalBoxAlert] = useState<{
-    id: number;
-    text: string;
-  } | null>(null);
-  const triggerSignalBoxAlert = (text: string) => {
-    setSignalBoxAlert({ id: Date.now(), text });
-  };
-  const [registerRefreshKey, setRegisterRefreshKey] = useState(0);
-  // Do NOT show the register banner on initial page load — only after an unregistered login attempt
-  const [registerNotice, setRegisterNotice] = useState<string | null>(null);
   const [accountRefreshing, setAccountRefreshing] = useState(false);
   const [bannerIndex, setBannerIndex] = useState(0);
-  const [announcementOpen, setAnnouncementOpen] = useState<boolean>(() =>
-    hasValidRegisteredSession()
-  );
+  const [announcementOpen, setAnnouncementOpen] = useState<boolean>(false);
+  const [downloadModalOpen, setDownloadModalOpen] = useState<boolean>(false);
+  const [permPopupOpen, setPermPopupOpen] = useState<boolean>(true);
 
-  // Hard runtime guard:
-  // 1) Never allow Login page when zero registered accounts exist.
-  // 2) Never allow any app page without a valid registered session.
-  // 3) Never allow Win Go game page without a verified deposit for this account.
+  // Mandatory fresh-registration + mandatory WinGo deposit guard
   useEffect(() => {
-    const isAuthScreen =
-      screen === 'register' || screen === 'login' || screen === 'forgot';
-    if (screen === 'login' && loadUsers().length === 0) {
-      const msg = 'আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।';
-      setRegisterNotice(msg);
-      setRegisterRefreshKey((k) => k + 1);
-      triggerSignalBoxAlert('Register a New Account');
-      showToast(msg);
+    const bn = lang === 'bn';
+    if (screen === 'login' && !hasAnyFreshRegisteredAccount()) {
+      setAnnouncementOpen(false);
+      showToast(
+        bn
+          ? 'আগে নতুন অ্যাকাউন্ট রেজিস্ট্রেশন করুন, তারপর লগইন করুন।'
+          : 'Please register a new account first before logging in.'
+      );
       setScreen('register');
       return;
     }
+    const isAuthScreen =
+      screen === 'register' ||
+      screen === 'login' ||
+      screen === 'forgot' ||
+      screen === 'language';
     if (!isAuthScreen && !hasValidRegisteredSession()) {
       setAnnouncementOpen(false);
       setScreen('register');
       return;
     }
-    if (screen === 'wingo') {
-      const hasVerifiedDep = deposits.some(
-        (d) =>
-          d.status === 'complete' &&
-          d.amount > 0 &&
-          d.userUid === activeProfile.uid
+    if (
+      screen === 'wingo' &&
+      hasValidRegisteredSession() &&
+      (!hasVerifiedDepositForUid(deposits, activeProfile.uid) || balance <= 0)
+    ) {
+      showToast(
+        bn
+          ? 'উইনগোতে ঢুকতে আগে ডিপোজিট করুন।'
+          : 'Please deposit first to enter WinGo.'
       );
-      if (!hasVerifiedDep) {
-        const msg = 'আগে ডিপোজিট করুন, তারপর সিগন্যাল নিবেন।';
-        triggerSignalBoxAlert('Deposit Required');
-        showToast(msg);
-        openDepositFrom('home');
-      }
+      setReturnScreen('home');
+      setScreen('deposit');
     }
-  }, [screen, deposits, activeProfile.uid]);
+  }, [screen, deposits, activeProfile.uid, balance, lang]);
 
   const openWinGoGuarded = (tab: 'game' | 'my', from: Screen) => {
     if (!hasValidRegisteredSession()) {
-      const msg = 'আগে রেজিস্ট্রেশন করুন, তারপর একাউন্ট করুন।';
       setAnnouncementOpen(false);
-      setRegisterNotice(msg);
-      setRegisterRefreshKey((k) => k + 1);
-      triggerSignalBoxAlert('Register a New Account');
-      showToast(msg);
+      showToast(
+        isBn
+          ? 'খেলার আগে নতুন অ্যাকাউন্ট তৈরি করা বাধ্যতামূলক'
+          : 'New account registration is mandatory before playing'
+      );
       setScreen('register');
       return;
     }
-    const hasVerifiedDep = deposits.some(
-      (d) =>
-        d.status === 'complete' &&
-        d.amount > 0 &&
-        d.userUid === activeProfile.uid
-    );
-    if (!hasVerifiedDep) {
-      const msg = 'আগে ডিপোজিট করুন, তারপর সিগন্যাল নিবেন।';
-      triggerSignalBoxAlert('Deposit Required');
-      showToast(msg);
-      openDepositFrom(from);
+    if (!hasVerifiedDepositForUid(deposits, activeProfile.uid) || balance <= 0) {
+      showToast(
+        isBn
+          ? 'উইনগোতে ঢুকতে আগে ডিপোজিট করুন।'
+          : 'Please deposit first to enter WinGo.'
+      );
+      setReturnScreen(from === 'wingo' ? 'home' : from);
+      setScreen('deposit');
       return;
     }
     setWingoInitialTab(tab);
@@ -977,70 +965,75 @@ export function App() {
   useEffect(() => {
     if (screen !== 'home') return;
     const id = window.setInterval(() => {
-      setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length);
-    }, 3500);
+      setBannerIndex((prev) => (prev + 1) % NEOX_SLIDE_COUNT);
+    }, 3800);
     return () => window.clearInterval(id);
   }, [screen]);
 
-  // Staggered idle preloading across all screens so images never break or flicker on slow networks
+  // Lightweight staggered idle preload of NeoXclub assets for instant previews
   useEffect(() => {
     const priorityBatch = [
-      HOME_HEADER_IMG,
-      HOME_LOTTERY_IMG,
-      HOME_POPULAR_IMG,
-      HOME_SLOTS_GRID_IMG,
-      HOME_SPORTS_GRID_IMG,
-      HOME_CASINO_GRID_IMG,
-      HOME_RUMMY_GRID_IMG,
-      HOME_FISHING_GRID_IMG,
-      HOME_ORIGINAL_GRID_IMG,
-      ...HOME_BANNERS.map((b) => b.src),
-      `${BASE}assets/download/download-banner.jpg`,
-      `${BASE}assets/hgnice-support-icon.png`,
-      `${BASE}assets/home-float/desktop-app-icon.png`,
-      `${BASE}assets/home-float/gift-promo-btn.png`,
+      `${BASE}assets/neox/neox-screen-register.jpg`,
+      `${BASE}assets/neox/neox-screen-login.jpg`,
+      `${BASE}assets/neox/neox-home-header.jpg`,
+      `${BASE}assets/neox/neox-home-scroll.jpg`,
+      `${BASE}assets/neox/neox-download-pill.png`,
+      `${BASE}assets/neox/neox-account-scroll.jpg`,
+      `${BASE}assets/neox/neox-nav-home.jpg`,
+      `${BASE}assets/neox/neox-nav-activity.jpg`,
+      `${BASE}assets/neox/neox-nav-earn.jpg`,
+      `${BASE}assets/neox/neox-nav-account.jpg`,
+      `${BASE}assets/neox/neox-avatar.jpg`,
+      `${BASE}assets/neox/neox-perm-popup.jpg`,
+      `${BASE}assets/neox/neox-spin-slices.png`,
+      `${BASE}assets/neox/neox-spin-rim.png`,
+      `${BASE}assets/neox/neox-logo-header.png`,
+      `${BASE}assets/neox/neox-dragon-btn.png`,
+      `${BASE}assets/neox/deposit/ico-nagad.png`,
+      `${BASE}assets/neox/deposit/ico-bkash.png`,
+      `${BASE}assets/neox/deposit/ico-trc20.png`,
+      `${BASE}assets/neox/neox-empty-records.png`,
+      `${BASE}assets/neox/neox-app-icon.png`,
+      `${BASE}assets/neox/banners/banner-1-welcome.webp`,
+      `${BASE}assets/neox/banners/banner-2-jackpot.webp`,
+      `${BASE}assets/neox/banners/banner-3-tasks.webp`,
+      `${BASE}assets/neox/banners/banner-4-comeback.webp`,
+      `${BASE}assets/neox/banners/banner-5-nextdep.webp`,
+      `${BASE}assets/neox/banners/banner-6-wheel.webp`,
+      `${BASE}assets/neox/banners/banner-7-vip.webp`,
+      `${BASE}assets/neox/banners/banner-8-7day.webp`,
+      `${BASE}assets/neox/avatars/av-1.png`,
+      `${BASE}assets/neox/avatars/av-2.jpg`,
+      `${BASE}assets/neox/avatars/av-3.png`,
+      `${BASE}assets/neox/avatars/av-4.png`,
+      `${BASE}assets/neox/avatars/av-5.png`,
+      `${BASE}assets/neox/avatars/av-6.png`,
+      `${BASE}assets/neox/avatars/av-7.png`,
+      `${BASE}assets/neox/avatars/av-8.png`,
     ];
     const secondaryBatches: string[][] = [
       [
-        `${BASE}assets/hgnice-account-scroll-clean.jpg`,
-        `${BASE}assets/real-balance-card-bg.jpg`,
-        `${BASE}assets/real-balance-card-deposit-bg.jpg`,
-        `${BASE}assets/pay-nagad-clean.png`,
-        `${BASE}assets/pay-bkash-clean.png`,
-        `${BASE}assets/pay-usdt-clean.png`,
+        `${BASE}assets/neox/activity/mem-1-rebate.jpg`,
+        `${BASE}assets/neox/activity/mem-2-nextdep.jpg`,
+        `${BASE}assets/neox/activity/mem-3-spin.jpg`,
+        `${BASE}assets/neox/activity/mem-4-tasks.jpg`,
+        `${BASE}assets/neox/activity/mem-5-jackpot.jpg`,
+        `${BASE}assets/neox/activity/mem-6-aviator.jpg`,
       ],
       [
-        `${BASE}assets/real-ewallet-tile.jpg`,
-        `${BASE}assets/real-usdt-tile.jpg`,
-        `${BASE}assets/wallet-act-deposit.jpg`,
-        `${BASE}assets/wallet-act-withdraw.jpg`,
-        `${BASE}assets/wallet-act-dephist.jpg`,
-        `${BASE}assets/wallet-act-withhist.jpg`,
-        `${BASE}assets/withdraw-empty.jpg`,
-      ],
-      [
-        `${BASE}assets/activity/act-award.jpg`,
-        `${BASE}assets/activity/act-rebate.jpg`,
-        `${BASE}assets/activity/act-jackpot.jpg`,
-        `${BASE}assets/activity/act-firstgift.jpg`,
-        `${BASE}assets/activity/card-gifts.jpg`,
-        `${BASE}assets/activity/card-attendance.jpg`,
-      ],
-      [
-        `${BASE}assets/bonus/activity-award-banner.jpg`,
-        `${BASE}assets/bonus/super-jackpot-banner.jpg`,
-        `${BASE}assets/bonus/super-jackpot-empty.jpg`,
-        `${BASE}assets/bonus/first-gift-banner.jpg`,
-        `${BASE}assets/bonus/attendance-coin.jpg`,
-        `${BASE}assets/bonus/attendance-gift.jpg`,
-      ],
-      [
-        `${BASE}assets/activity/banner-aviator-act.jpg`,
-        `${BASE}assets/activity/banner-checkin-act.jpg`,
-        `${BASE}assets/activity/banner-lucky10.jpg`,
-        `${BASE}assets/activity/banner-mysterious.jpg`,
-        `${BASE}assets/activity/banner-streak.jpg`,
-        `${BASE}assets/activity/banner-youtube-act.jpg`,
+        `${BASE}assets/neox/support/neox-cs-banner.jpg`,
+        `${BASE}assets/neox/neox-notif-empty.jpg`,
+        `${BASE}assets/neox/neox-empty-records.png`,
+        `${BASE}assets/neox/neox-flag-en.png`,
+        `${BASE}assets/neox/neox-flag-bn.png`,
+        `${BASE}assets/neox/earn/ico-1.png`,
+        `${BASE}assets/neox/earn/ico-2.png`,
+        `${BASE}assets/neox/earn/ico-3.png`,
+        `${BASE}assets/neox/earn/ico-4.png`,
+        `${BASE}assets/neox/earn/ico-5.png`,
+        `${BASE}assets/neox/earn/ico-6.png`,
+        `${BASE}assets/neox/earn/ico-7.png`,
+        `${BASE}assets/neox/earn/ico-8.png`,
       ],
       [
         `${BASE}assets/wingo-ball-0.png`,
@@ -1057,18 +1050,8 @@ export function App() {
         `${BASE}assets/wingo-ball-9.png`,
         `${BASE}assets/popup-win-clean.png`,
         `${BASE}assets/popup-loss-clean.png`,
-      ],
-      [
         `${BASE}assets/wingo-clock-active-hd.png`,
         `${BASE}assets/wingo-clock-inactive-hd.png`,
-        `${BASE}assets/wingo-detail-flame-hd.png`,
-        `${BASE}assets/wingo-wallet-hd.png`,
-        `${BASE}assets/wingo-refresh-hd.png`,
-        `${BASE}assets/wingo-speaker-hd.png`,
-        `${BASE}assets/support/cs-banner.jpg`,
-        `${BASE}assets/support/cs-home.png`,
-        `${BASE}assets/popup-recharge-bonus.jpg`,
-        `${BASE}assets/popup-usdt-bonus.jpg`,
       ],
     ];
 
@@ -1154,226 +1137,193 @@ export function App() {
     }
   };
 
+  const todayDeposited = useMemo(() => {
+    const now = new Date();
+    const todayPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(now.getDate()).padStart(2, '0')}`;
+    return deposits
+      .filter(
+        (d) =>
+          d.status === 'complete' &&
+          (!d.userUid || d.userUid === activeProfile.uid) &&
+          d.createdAt.startsWith(todayPrefix)
+      )
+      .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+  }, [deposits, activeProfile.uid]);
+
   const handleCreateDeposit = (
     method: PayMethodId,
     channel: string,
-    amount: number
-  ) => {
+    amount: number,
+    bonus = 0
+  ): DepositRecord | null => {
+    if (!Number.isFinite(amount) || amount <= 0) return null;
+
+    const remainingToday = Math.max(0, DAILY_DEPOSIT_LIMIT - todayDeposited);
+    if (remainingToday <= 0) {
+      showToast(
+        isBn
+          ? `আজকের সর্বোচ্চ ডিপোজিট লিমিট (৳${DAILY_DEPOSIT_LIMIT.toLocaleString('en-US')}) শেষ হয়ে গেছে।`
+          : `Daily deposit limit (৳${DAILY_DEPOSIT_LIMIT.toLocaleString('en-US')}) reached.`
+      );
+      return null;
+    }
+    if (amount > remainingToday) {
+      showToast(
+        isBn
+          ? `একদিনে সর্বোচ্চ ৳${DAILY_DEPOSIT_LIMIT.toLocaleString('en-US')} ডিপোজিট করতে পারবেন। আজকে বাকি আছে: ৳${remainingToday.toLocaleString('en-US')}`
+          : `Daily deposit limit is ৳${DAILY_DEPOSIT_LIMIT.toLocaleString('en-US')}. Remaining today: ৳${remainingToday.toLocaleString('en-US')}`
+      );
+      return null;
+    }
+
     const now = new Date();
+    const createdAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(now.getDate()).padStart(2, '0')} ${String(
+      now.getHours()
+    ).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(
+      now.getSeconds()
+    ).padStart(2, '0')}`;
+
     const record: DepositRecord = {
       id: `${Date.now()}`,
       orderNumber: makeOrderNumber(),
       method,
       channel,
       amount,
+      bonus,
       status: 'pending',
-      createdAt: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
-        2,
-        '0'
-      )}-${String(now.getDate()).padStart(2, '0')} ${String(
-        now.getHours()
-      ).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(
-        now.getSeconds()
-      ).padStart(2, '0')}`,
+      createdAt,
       userUid: activeProfile.uid,
     };
-    const nextList = [record, ...deposits].slice(0, 30);
+    const nextList = [record, ...deposits].slice(0, 50);
     setDeposits(nextList);
     try {
       localStorage.setItem(DEPOSITS_KEY, JSON.stringify(nextList));
     } catch {
       // ignore storage error
     }
-    setCashierTarget(record);
-    setScreen('cashier');
+    return record;
   };
 
-  const completeVerifiedDeposit = (orderId: string, trxId: string) => {
-    const target =
-      deposits.find((item) => item.id === orderId) ?? cashierTarget ?? receiptTarget;
-    if (!target) {
-      setScreen('account');
-      return;
-    }
-    const cleanTrx = trxId.trim().toUpperCase();
-    const alreadyCompleted = target.status === 'complete';
-    if (!alreadyCompleted && cleanTrx) {
-      let storedUsed: string[] = [];
-      try {
-        const rawUsed = localStorage.getItem(USED_TRX_IDS_KEY);
-        if (rawUsed) storedUsed = JSON.parse(rawUsed) as string[];
-      } catch {
-        storedUsed = [];
-      }
-      const inHistory = deposits.some(
-        (d) =>
-          d.status === 'complete' &&
-          d.id !== orderId &&
-          (d.trxId || '').trim().toUpperCase() === cleanTrx
+  const handleCompleteDeposit = (depositId: string, trxId: string): boolean => {
+    const cleanTrx = normalizeTrxId(trxId);
+    const target = deposits.find((d) => d.id === depositId);
+    if (!target || target.status === 'complete') return false;
+
+    const alreadyUsed = isTrxIdGloballyUsed(cleanTrx, deposits);
+    if (!cleanTrx || alreadyUsed) {
+      showToast(
+        isBn
+          ? 'এই Transaction ID ইতিমধ্যেই ব্যবহার করা হয়েছে! একটি ব্যবহৃত TrxID আর কখনোই দ্বিতীয়বার ব্যবহার করা যাবে না।'
+          : 'This Transaction ID has already been used! A used TrxID can never be reused regardless of amount or account.'
       );
-      const inRegistry = storedUsed.some((t) => (t || '').trim().toUpperCase() === cleanTrx);
-      if (inHistory || inRegistry) {
-        showToast(
-          isBn
-            ? 'ট্রানজেকশন ইতিমধ্যে ব্যবহৃত হয়েছে।'
-            : 'This transaction ID has already been used.'
-        );
-        return;
-      }
-      try {
-        localStorage.setItem(
-          USED_TRX_IDS_KEY,
-          JSON.stringify(Array.from(new Set([...storedUsed, cleanTrx])))
-        );
-      } catch {
-        // ignore storage error
-      }
+      return false;
     }
-    const nextList = deposits.some((item) => item.id === orderId)
-      ? deposits.map((item) =>
-          item.id === orderId
-            ? { ...item, status: 'complete' as const, trxId: cleanTrx, userUid: item.userUid || activeProfile.uid }
-            : item
-        )
-      : [{ ...target, status: 'complete' as const, trxId: cleanTrx, userUid: target.userUid || activeProfile.uid }, ...deposits].slice(
-          0,
-          30
-        );
-    setDeposits(nextList);
-    try {
-      localStorage.setItem(DEPOSITS_KEY, JSON.stringify(nextList));
-    } catch {
-      // ignore storage error
-    }
-    let awardedBonus = 0;
-    let turnoverAdded = 0;
-    if (!alreadyCompleted) {
-      // Turnover waiver rule: if previous deposit was lost (balance < ৳1),
-      // old turnover is waived and never stacks onto the new deposit.
-      const carryTurnover = balance < 1 ? 0 : activeProfile.turnoverRequired;
-      const tier = !activeProfile.firstDepositBonusClaimed
-        ? getFirstDepositTierForAmount(target.amount)
-        : null;
-      if (tier) {
-        awardedBonus = tier.bonus;
-        turnoverAdded = Number((target.amount * tier.turnoverMult).toFixed(2));
-        const nextProfile: ActiveProfile = {
-          ...activeProfile,
-          turnoverRequired: Number((carryTurnover + turnoverAdded).toFixed(2)),
-          firstDepositBonusClaimed: true,
-          firstDepositAmount: target.amount,
-        };
-        setActiveProfile(nextProfile);
-        saveActiveProfileToUsers(nextProfile);
-      } else {
-        turnoverAdded = target.amount;
-        const vipDepositPct =
-          activeProfile.vipLevel >= 2
-            ? getVipTier(activeProfile.vipLevel).depositRewardPct
-            : 0;
-        const vipDepBonus =
-          vipDepositPct > 0
-            ? Number(((target.amount * vipDepositPct) / 100).toFixed(2))
-            : 0;
-        awardedBonus = vipDepBonus;
-        const nextHistory =
-          vipDepBonus > 0
-            ? [
-                {
-                  id: `vip-dep-${Date.now()}`,
-                  type: 'deposit' as const,
-                  title: isBn
-                    ? `VIP${activeProfile.vipLevel} ডিপোজিট বোনাস (${vipDepositPct}%)`
-                    : `VIP${activeProfile.vipLevel} Deposit Reward (${vipDepositPct}%)`,
-                  subtitle: isBn
-                    ? `৳${target.amount.toFixed(2)} ডিপোজিট`
-                    : `On ৳${target.amount.toFixed(2)} deposit`,
-                  amountText: `+৳${vipDepBonus.toFixed(2)}`,
-                  time: formatNowTimestamp(),
-                },
-                ...activeProfile.vipHistory,
-              ].slice(0, 80)
-            : activeProfile.vipHistory;
-        const nextProfile: ActiveProfile = {
-          ...activeProfile,
-          turnoverRequired: Number((carryTurnover + turnoverAdded).toFixed(2)),
-          vipHistory: nextHistory,
-        };
-        setActiveProfile(nextProfile);
-        saveActiveProfileToUsers(nextProfile);
-      }
-      const nextBalance = Number(
-        (balance + target.amount + awardedBonus).toFixed(2)
-      );
-      updateBalance(nextBalance);
-      appendTransaction({
-        category: 'deposit',
-        titleEn: `${target.channel} Deposit`,
-        titleBn: `${target.channel} ডিপোজিট`,
-        detailEn: awardedBonus > 0 ? `Deposit + bonus ৳${awardedBonus.toFixed(2)}` : `${target.channel} deposit`,
-        detailBn: awardedBonus > 0 ? `ডিপোজিট + বোনাস ৳${awardedBonus.toFixed(2)}` : `${target.channel} ডিপোজিট`,
-        amount: target.amount + awardedBonus,
-      });
-      setUsersVersion((v) => v + 1);
-    }
-    setCashierTarget(null);
-    setReceiptTarget(null);
-    setScreen('account');
-    const unlockedCredits = target.amount >= 500 ? Math.floor(target.amount / 500) : 1;
-    const signalNote =
-      target.amount >= 500
-        ? isBn
-          ? ` • ${unlockedCredits}টি Number Signal আনলক!`
-          : ` • ${unlockedCredits} Number Signal(s) unlocked!`
-        : isBn
-        ? ' • ১টি BIG/SMALL Signal আনলক!'
-        : ' • 1 BIG/SMALL Signal unlocked!';
-    showToast(
-      (awardedBonus > 0
-        ? isBn
-          ? `ডিপোজিট সফল! ৳${target.amount.toFixed(2)} + ৳${awardedBonus.toFixed(
-              2
-            )} বোনাস যুক্ত হয়েছে`
-          : `Deposit complete! ৳${target.amount.toFixed(2)} + ৳${awardedBonus.toFixed(
-              2
-            )} bonus credited`
-        : isBn
-        ? `${target.channel} ডিপোজিট সফল হয়েছে! ৳${target.amount.toFixed(2)} যুক্ত হয়েছে`
-        : `${target.channel} deposit complete! ৳${target.amount.toFixed(2)} credited`) +
-        (!alreadyCompleted ? signalNote : '')
+
+    // Permanently lock this TrxID globally across all accounts & amounts
+    markTrxIdGloballyUsed(cleanTrx);
+
+    const amount = target.amount;
+    const channel = target.channel;
+    const nextList = deposits.map((d) =>
+      d.id === depositId ? { ...d, status: 'complete' as const, trxId: cleanTrx } : d
     );
-  };
-
-  const handleConfirmCashierTrx = (orderId: string, trxId: string) => {
-    completeVerifiedDeposit(orderId, trxId);
-  };
-
-  const handleConfirmReceipt = (orderId: string, trxId: string) => {
-    completeVerifiedDeposit(orderId, trxId);
-  };
-
-  const handleFailedTrx = (orderId: string, trxId: string, reason: string) => {
-    const target =
-      deposits.find((item) => item.id === orderId) ?? cashierTarget ?? receiptTarget;
-    const nextList = deposits.some((item) => item.id === orderId)
-      ? deposits.map((item) =>
-          item.id === orderId
-            ? { ...item, status: 'failed' as const, trxId }
-            : item
-        )
-      : target
-      ? [{ ...target, status: 'failed' as const, trxId }, ...deposits].slice(0, 30)
-      : deposits;
     setDeposits(nextList);
     try {
       localStorage.setItem(DEPOSITS_KEY, JSON.stringify(nextList));
     } catch {
       // ignore storage error
     }
-    setCashierTarget(null);
-    setReceiptTarget(null);
-    setScreen('account');
-    showToast(reason);
+
+    // Turnover waiver rule: if previous balance < ৳1, old turnover does not stack.
+    let awardedBonus = Number(target.bonus) || 0;
+    const carryTurnover = balance < 1 ? 0 : activeProfile.turnoverRequired;
+    const tier = !activeProfile.firstDepositBonusClaimed
+      ? getFirstDepositTierForAmount(amount)
+      : null;
+
+    if (tier) {
+      awardedBonus = Math.max(awardedBonus, tier.bonus);
+      const turnoverAdded = Number((amount * tier.turnoverMult).toFixed(2));
+      const nextProfile: ActiveProfile = {
+        ...activeProfile,
+        turnoverRequired: Number((carryTurnover + turnoverAdded).toFixed(2)),
+        firstDepositBonusClaimed: true,
+        firstDepositAmount: amount,
+      };
+      setActiveProfile(nextProfile);
+      saveActiveProfileToUsers(nextProfile);
+    } else {
+      const turnoverAdded = amount;
+      const vipDepositPct =
+        activeProfile.vipLevel >= 2
+          ? getVipTier(activeProfile.vipLevel).depositRewardPct
+          : 0;
+      const vipDepBonus =
+        vipDepositPct > 0
+          ? Number(((amount * vipDepositPct) / 100).toFixed(2))
+          : 0;
+      awardedBonus = Math.max(awardedBonus, vipDepBonus);
+      const nextHistory =
+        vipDepBonus > 0
+          ? [
+              {
+                id: `vip-dep-${Date.now()}`,
+                type: 'deposit' as const,
+                title: isBn
+                  ? `VIP${activeProfile.vipLevel} ডিপোজিট বোনাস (${vipDepositPct}%)`
+                  : `VIP${activeProfile.vipLevel} Deposit Reward (${vipDepositPct}%)`,
+                subtitle: isBn
+                  ? `৳${amount.toFixed(2)} ডিপোজিট`
+                  : `On ৳${amount.toFixed(2)} deposit`,
+                amountText: `+৳${vipDepBonus.toFixed(2)}`,
+                time: formatNowTimestamp(),
+              },
+              ...activeProfile.vipHistory,
+            ].slice(0, 80)
+          : activeProfile.vipHistory;
+      const nextProfile: ActiveProfile = {
+        ...activeProfile,
+        turnoverRequired: Number((carryTurnover + turnoverAdded).toFixed(2)),
+        vipHistory: nextHistory,
+      };
+      setActiveProfile(nextProfile);
+      saveActiveProfileToUsers(nextProfile);
+    }
+
+    const nextBalance = Number((balance + amount + awardedBonus).toFixed(2));
+    updateBalance(nextBalance);
+    appendTransaction({
+      category: 'deposit',
+      titleEn: `${channel} Deposit`,
+      titleBn: `${channel} ডিপোজিট`,
+      detailEn:
+        awardedBonus > 0
+          ? `TrxID ${trxId} · + bonus ৳${awardedBonus.toFixed(2)}`
+          : `TrxID ${trxId}`,
+      detailBn:
+        awardedBonus > 0
+          ? `TrxID ${trxId} · বোনাস ৳${awardedBonus.toFixed(2)}`
+          : `TrxID ${trxId}`,
+      amount: amount + awardedBonus,
+    });
+    setUsersVersion((v) => v + 1);
+
+    showToast(
+      awardedBonus > 0
+        ? isBn
+          ? `রসিদ জমা সফল! ৳${amount.toFixed(2)} + ৳${awardedBonus.toFixed(2)} বোনাস যুক্ত হয়েছে`
+          : `Receipt submitted! ৳${amount.toFixed(2)} + ৳${awardedBonus.toFixed(2)} bonus credited`
+        : isBn
+        ? `${channel} ডিপোজিট সফল হয়েছে! ৳${amount.toFixed(2)} যুক্ত হয়েছে`
+        : `${channel} deposit complete! ৳${amount.toFixed(2)} credited`
+    );
+    return true;
   };
 
   const handleSelectLang = (next: Lang) => {
@@ -1410,7 +1360,7 @@ export function App() {
     setDownloadingKind(kind);
     setDownloadProgress(5);
     showToast(
-      isBn ? 'অফলাইন HTML প্রস্তুত হচ্ছে...' : 'Preparing offline HGNICE.html...'
+      isBn ? 'অফলাইন HTML প্রস্তুত হচ্ছে...' : 'Preparing offline NEOXCLUB.html...'
     );
 
     try {
@@ -1462,7 +1412,7 @@ export function App() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'HGNICE.html';
+      link.download = 'NEOXCLUB.html';
       link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
@@ -1480,8 +1430,8 @@ export function App() {
       }
       showToast(
         isBn
-          ? 'HGNICE.html সফলভাবে ডাউনলোড শুরু হয়েছে!'
-          : 'HGNICE.html download started!'
+          ? 'NEOXCLUB.html সফলভাবে ডাউনলোড শুরু হয়েছে!'
+          : 'NEOXCLUB.html download started!'
       );
     } catch {
       // Do NOT lock the user out on a failed/slow network attempt
@@ -1498,7 +1448,7 @@ export function App() {
   };
 
   const handleAddToDesktop = () => {
-    setScreen('download');
+    setDownloadModalOpen(true);
   };
 
   const handleRedeemGift = (code: string, amount: number) => {
@@ -1539,7 +1489,7 @@ export function App() {
     const winItem: UserWinItem = {
       uid: `uwin-${Date.now()}`,
       name: 'PA***A_X',
-      avatar: `${BASE}assets/exact-avatars/av-girl.jpg`,
+      avatar: `${BASE}assets/neox/avatars/av-1.png`,
       amount,
     };
     setLatestUserWin(winItem);
@@ -1641,23 +1591,6 @@ export function App() {
     };
   }, [activeProfile.uid, deposits.length, balance, usersVersion]);
 
-  const usedTrxIds = useMemo(() => {
-    let stored: string[] = [];
-    try {
-      const raw = localStorage.getItem(USED_TRX_IDS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) stored = parsed.filter((x): x is string => typeof x === 'string');
-      }
-    } catch {
-      stored = [];
-    }
-    const fromDeposits = deposits
-      .filter((d) => d.status === 'complete' && d.trxId)
-      .map((d) => (d.trxId as string).trim().toUpperCase());
-    return Array.from(new Set([...fromDeposits, ...stored.map((t) => t.trim().toUpperCase())]));
-  }, [deposits]);
-
   const { activityTodayBonus, activityTotalBonus } = useMemo(() => {
     const now = new Date();
     const todayPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
@@ -1710,10 +1643,8 @@ export function App() {
     };
   }, [giftHistory, activeProfile.vipHistory, bonusState.claimRecords, attendanceState.history, bonusState.totalRebate, bonusState.todayRebate, bonusState.todayRebateDate]);
 
-  const maybeShowBonusPopup = (uid: string) => {
-    if (!isFirstDepositPopupDismissedToday(uid)) {
-      setFirstDepModalOpen(true);
-    }
+  const maybeShowBonusPopup = (_uid: string) => {
+    // Auto popups intentionally disabled for clean NeoXclub flow
   };
 
   const handleClaimBonusTier = (tier: FirstDepositTier) => {
@@ -1839,14 +1770,20 @@ export function App() {
           : normalizePhone(u.phone || '');
       return u.countryCode === countryCode && uClean === normalizedForMatch;
     });
-    if (!matched) {
-      const topMsg = 'আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।';
-      setPhone('');
+    if (!matched || matched.freshNeoXReg !== true || !hasFreshRegMarker()) {
+      try {
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(REMEMBER_KEY);
+      } catch {
+        // ignore storage error
+      }
       setPassword('');
-      setRegisterNotice(topMsg);
-      setRegisterRefreshKey((k) => k + 1);
-      triggerSignalBoxAlert('Register a New Account');
-      showToast(topMsg);
+      setRemember(false);
+      showToast(
+        isBn
+          ? 'আগে নতুন অ্যাকাউন্ট রেজিস্ট্রেশন করুন। পুরোনো অ্যাকাউন্ট দিয়ে লগইন হবে না।'
+          : 'Please register a new account first. Old accounts cannot log in.'
+      );
       setScreen('register');
       return;
     }
@@ -1878,29 +1815,37 @@ export function App() {
     const matchedProfile = ensureProfileForSession();
     setActiveProfile(matchedProfile);
     setClaimedBonusTiers(loadClaimedBonusTiers(matchedProfile.uid));
-    setAnnouncementOpen(true);
+    setAnnouncementOpen(false);
     setFirstDepModalOpen(false);
     setScreen('home');
   };
 
   const checkPhoneExists = (code: string, rawPhone: string): boolean => {
     const cleaned = normalizePhone(rawPhone).replace(/^0+/, '');
-    if (!cleaned) return false;
+    if (!cleaned || !hasFreshRegMarker()) return false;
     return loadUsers().some((u) => {
       const uCleaned = normalizePhone(u.phone || '').replace(/^0+/, '');
-      return u.countryCode === code && uCleaned === cleaned;
+      return u.freshNeoXReg === true && u.countryCode === code && uCleaned === cleaned;
     });
   };
 
-  const handleRegisterSubmit = (payload: RegisterPayload): boolean => {
+  const handleRegisterSubmit = (
+    payload: RegisterPayload
+  ): 'ok' | 'exists' | 'invite' => {
     const cleaned = normalizePhone(payload.phone).replace(/^0+/, '');
     const users = loadUsers();
-    const exists = users.some((u) => {
-      const uCleaned = normalizePhone(u.phone || '').replace(/^0+/, '');
-      return u.countryCode === payload.countryCode && uCleaned === cleaned;
-    });
+    const exists =
+      hasFreshRegMarker() &&
+      users.some((u) => {
+        const uCleaned = normalizePhone(u.phone || '').replace(/^0+/, '');
+        return (
+          u.freshNeoXReg === true &&
+          u.countryCode === payload.countryCode &&
+          uCleaned === cleaned
+        );
+      });
     if (exists) {
-      return false;
+      return 'exists';
     }
 
     const newUid = generateUniqueUid(users);
@@ -1923,8 +1868,13 @@ export function App() {
       email: '',
     };
 
+    const filteredUsers = users.filter((u) => {
+      const uCleaned = normalizePhone(u.phone || '').replace(/^0+/, '');
+      return !(u.countryCode === payload.countryCode && uCleaned === cleaned);
+    });
+
     saveUsers([
-      ...users,
+      ...filteredUsers,
       {
         countryCode: payload.countryCode,
         phone: cleaned,
@@ -1943,11 +1893,13 @@ export function App() {
         avatar: DEFAULT_AVATAR,
         email: '',
         deviceId,
+        freshNeoXReg: true,
       },
     ]);
 
     const nowTs = formatNowTimestamp();
     try {
+      localStorage.setItem(FRESH_REG_KEY, '1');
       localStorage.setItem(
         SESSION_KEY,
         JSON.stringify({ countryCode: payload.countryCode, phone: cleaned })
@@ -1970,10 +1922,9 @@ export function App() {
     setPhone('');
     setPassword('');
     setRemember(false);
-    setRegInvite('');
-    setRegisterNotice(null);
+    setRegInvite(DEFAULT_INVITE_CODE);
     setScreen('home');
-    return true;
+    return 'ok';
   };
 
   const handleResetPassword = (
@@ -2040,7 +1991,7 @@ export function App() {
       setPassword('');
       setRemember(false);
     }
-    setScreen('login');
+    setScreen('register');
   };
 
   const handleCopyUid = async () => {
@@ -2167,11 +2118,7 @@ export function App() {
 
     setActiveProfile((prev) => {
       const nextExp = prev.vipExp + earnedExp;
-      const computedLevel = computeVipLevelFromExp(nextExp);
-      const nextVipLevel = Math.max(prev.vipLevel, computedLevel);
-      if (nextVipLevel > prev.vipLevel) {
-        leveledUpTo = nextVipLevel;
-      }
+      const nextVipLevel = 0;
       const nextHistory: VipHistoryItem[] =
         earnedExp > 0
           ? [
@@ -2201,13 +2148,7 @@ export function App() {
       return next;
     });
 
-    if (leveledUpTo !== null) {
-      showToast(
-        isBn
-          ? `অভিনন্দন! আপনি VIP${leveledUpTo} লেভেলে উন্নীত হয়েছেন!`
-          : `Congratulations! Upgraded to VIP${leveledUpTo}!`
-      );
-    }
+    void leveledUpTo;
   };
 
   const handleClaimMission = (mission: MissionDef) => {
@@ -2595,1007 +2536,155 @@ export function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#ECEEF7] flex items-stretch md:items-center justify-center md:py-3 md:px-4">
-      {/* Mobile viewport shell (club app on top + DRAGON X dock cleanly underneath) */}
-      <div className="relative flex flex-col w-full max-w-[430px] h-[100dvh] md:h-[min(100dvh-24px,920px)] md:rounded-[28px] md:border md:border-[#DDE2EF] bg-[#F7F8FF] overflow-hidden shadow-[0_14px_44px_rgba(24,29,56,0.14)]">
+    <div className="min-h-[100dvh] w-full bg-[#07050C] flex items-stretch md:items-center justify-center md:py-3 md:px-4">
+      {/* Mobile viewport shell */}
+      <div className="relative flex flex-col w-full max-w-[430px] h-[100dvh] md:h-[min(100dvh-24px,920px)] md:rounded-[28px] md:border md:border-[#2B2B2B] bg-[#131313] overflow-hidden shadow-[0_18px_54px_rgba(0,0,0,0.6)]">
         <div ref={frameRef} className="relative flex-1 min-h-0 w-full overflow-hidden">
-        {/* LOGIN PAGE — exact screenshot overlay */}
+        {/* LOGIN PAGE — NeoXclub dark theme */}
         {screen === 'login' && (
-          <div className="w-full h-full overflow-y-auto bg-[#F7F8FF] flex items-start justify-center">
-            <div className="relative w-full aspect-[1071/2159] bg-[#F7F8FF] select-none shrink-0">
-              <img
-                src={LOGIN_IMG}
-                alt="HGNICE Login"
-                draggable={false}
-                className="block w-full h-full object-fill pointer-events-none select-none"
-              />
-
-              {/* Cover left mobile edge bar artifact */}
-              <div
-                aria-hidden="true"
-                className="absolute left-0 top-[56%] w-[3.2%] h-[18%] bg-[#F7F8FF] pointer-events-none"
-              />
-
-              {/* Cover bottom Android gesture bar */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-[1.8%] bg-[#F7F8FF] pointer-events-none"
-              />
-
-              {/* Cover static baked-in support icon so dragging never leaves a duplicate */}
-              <div
-                aria-hidden="true"
-                className="absolute left-[82.0%] top-[82.5%] w-[16.2%] h-[8.5%] bg-[#F7F8FF] pointer-events-none"
-              />
-
-              <form onSubmit={handleLogin} className="contents">
-                {/* Country code selector over +880 box */}
-                <div className="absolute left-[5.32%] top-[36.45%] w-[25.12%] h-[5.88%]">
-                  {countryCode !== '+880' && (
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-white rounded-[10px] flex items-center pl-[16%] text-[15px] text-[#768096] pointer-events-none"
-                    >
-                      {countryCode}
-                    </div>
-                  )}
-                  <select
-                    aria-label="Country code"
-                    value={countryCode}
-                    onChange={(e) => setCountryCode(e.target.value)}
-                    className="w-full h-full opacity-0 cursor-pointer"
-                  >
-                    {COUNTRY_CODES.map((code) => (
-                      <option key={code} value={code}>
-                        {code}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Phone input allowing leading 0 */}
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  aria-label="Phone number"
-                  placeholder={
-                    isBn ? 'ফোন নাম্বার লিখুন' : 'Please enter the phone number'
-                  }
-                  value={phone}
-                  onChange={(e) => setPhone(normalizePhone(e.target.value))}
-                  className="absolute left-[32.21%] top-[36.45%] w-[62.65%] h-[5.88%] bg-white rounded-[10px] px-[4%] text-[clamp(14px,3.8vw,16px)] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border-0"
-                />
-
-                {/* Password input */}
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  aria-label="Password"
-                  placeholder={isBn ? 'পাসওয়ার্ড লিখুন' : 'Please enter password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="absolute left-[5.32%] top-[51.13%] w-[80.10%] h-[5.88%] bg-white rounded-l-[10px] px-[4%] text-[clamp(14px,3.8vw,16px)] text-[#1E2637] placeholder:text-[#A8B0C2] outline-none border-0"
-                />
-
-                {/* Password eye toggle */}
-                <button
-                  type="button"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute left-[85.42%] top-[51.13%] w-[8.51%] h-[5.88%] bg-white rounded-r-[10px] flex items-center justify-center text-[#B5BCCB] cursor-pointer"
-                >
-                  {showPassword ? (
-                    <Eye size={19} strokeWidth={1.7} />
-                  ) : (
-                    <EyeOff size={19} strokeWidth={1.7} />
-                  )}
-                </button>
-
-                {/* Remember password hitbox */}
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={remember}
-                  aria-label="Remember password"
-                  onClick={() => setRemember((prev) => !prev)}
-                  className="absolute left-[4.8%] top-[59.10%] w-[38%] h-[3.80%] bg-transparent cursor-pointer"
-                >
-                  {!remember && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-[0.89%] top-[18.30%] w-[13.52%] aspect-square rounded-full bg-[#F7F8FF] border border-[#C6CCD8]"
-                    />
-                  )}
-                </button>
-
-                {/* Forgot password? hitbox */}
-                <button
-                  type="button"
-                  aria-label="Forgot password"
-                  onClick={handleOpenForgotPassword}
-                  className="absolute left-[66.5%] top-[59.10%] w-[29.5%] h-[3.80%] bg-transparent cursor-pointer active:bg-black/5 rounded-md"
-                />
-
-                {/* Log in button hitbox */}
-                <button
-                  type="submit"
-                  aria-label="Log in"
-                  className="absolute left-[11.11%] top-[66.28%] w-[78.06%] h-[5.33%] rounded-full bg-transparent cursor-pointer active:bg-black/5"
-                />
-              </form>
-
-              {/* Register button hitbox */}
-              <button
-                type="button"
-                aria-label="Register"
-                onClick={() => setScreen('register')}
-                className="absolute left-[11.11%] top-[74.29%] w-[78.06%] h-[5.33%] rounded-full bg-transparent cursor-pointer active:bg-black/5"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* REGISTER PAGE */}
-        {screen === 'register' && (
-          <RegisterView
-            key={registerRefreshKey}
+          <NeoXLoginView
             lang={lang}
-            initialCountryCode={countryCode}
-            initialInviteCode={regInvite}
-            noticeMessage={registerNotice}
-            onSelectLang={handleSelectLang}
-            onCheckPhoneExists={checkPhoneExists}
-            onSubmit={handleRegisterSubmit}
-            onGoLogin={() => {
-              if (loadUsers().length === 0) {
-                const msg = 'আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।';
-                setRegisterNotice(msg);
-                setRegisterRefreshKey((k) => k + 1);
-                triggerSignalBoxAlert('Register a New Account');
-                showToast(msg);
-                setScreen('register');
-                return;
-              }
-              setRegisterNotice(null);
-              setScreen('login');
+            countryCode={countryCode}
+            phone={phone}
+            password={password}
+            remember={remember}
+            showPassword={showPassword}
+            onCountryCodeChange={setCountryCode}
+            onPhoneChange={(v) => setPhone(normalizePhone(v))}
+            onPasswordChange={setPassword}
+            onRememberToggle={() => setRemember((prev) => !prev)}
+            onShowPasswordToggle={() => setShowPassword((prev) => !prev)}
+            onOpenLanguage={() => {
+              setLanguageReturnScreen('login');
+              setScreen('language');
             }}
+            onSubmit={handleLogin}
+            onForgotPassword={handleOpenForgotPassword}
+            onGoRegister={() => setScreen('register')}
+            onSupport={handleSupportClick}
           />
         )}
 
-        {/* HOME PAGE — exact stitched screenshots with fixed header & curved nav */}
+        {/* REGISTER PAGE — NeoXclub dark theme */}
+        {screen === 'register' && (
+          <RegisterView
+            lang={lang}
+            initialCountryCode={countryCode}
+            initialInviteCode={regInvite}
+            onOpenLanguage={() => {
+              setLanguageReturnScreen('register');
+              setScreen('language');
+            }}
+            onCheckPhoneExists={checkPhoneExists}
+            onSubmit={handleRegisterSubmit}
+            onGoLogin={() => {
+              if (!hasAnyFreshRegisteredAccount()) {
+                showToast(
+                  isBn
+                    ? 'আগে নতুন অ্যাকাউন্ট রেজিস্ট্রেশন করুন, তারপর লগইন করুন।'
+                    : 'Please register a new account first before logging in.'
+                );
+                setScreen('register');
+                return;
+              }
+              setScreen('login');
+            }}
+            onSupport={handleSupportClick}
+          />
+        )}
+
+        {/* HOME PAGE — NeoXclub dark theme */}
         {screen === 'home' && (
-          <div className="relative w-full h-full flex flex-col bg-[#F7F7FF]">
-            {/* Fixed exact HGNICE top header with Notification + single-use Download */}
-            <div className="relative w-full aspect-[1080/143] shrink-0 bg-white z-20 select-none">
-              <img
-                src={HOME_HEADER_IMG}
-                alt="HGNICE"
-                draggable={false}
-                className="block w-full h-full object-fill pointer-events-none select-none"
-              />
-
-              {/* Pink Envelope -> opens Notification */}
-              <button
-                type="button"
-                aria-label="Notifications"
-                onClick={() => setScreen('notification')}
-                className="absolute left-[80.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-              />
-
-              {/* Always-visible Download icon next to Notifications — opens Download page */}
-              <button
-                type="button"
-                aria-label="Download App"
-                onClick={() => setScreen('download')}
-                className="absolute left-[89.8%] top-[8%] w-[8.6%] h-[84%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-              />
-            </div>
-
-            {/* Scrollable Home content */}
-            <div
-              ref={homeScrollRef}
-              className="flex-1 w-full overflow-y-auto bg-[#F7F7FF]"
-            >
-              {homeSection === 'lottery' ? (
-                <div className="relative w-full aspect-[1080/5594] bg-[#F7F7FF] select-none">
-                  <img
-                    src={HOME_LOTTERY_IMG}
-                    alt="HGNICE Home Lottery"
-                    draggable={false}
-                    className="block w-full h-full object-fill pointer-events-none select-none"
-                  />
-
-                  {/* Auto-rotating official HGNICE banner carousel (exact 1008x460 slot) */}
-                  <div
-                    className="absolute left-[3.33%] top-[0.32%] w-[93.33%] h-[8.22%] rounded-[12px] overflow-hidden shadow-[0_2px_10px_rgba(220,40,40,0.12)] cursor-pointer"
-                    onClick={() =>
-                      setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length)
-                    }
-                  >
-                    <div
-                      className="flex w-full h-full transition-transform duration-500 ease-out"
-                      style={{
-                        transform: `translateX(-${bannerIndex * 100}%)`,
-                      }}
-                    >
-                      {HOME_BANNERS.map((b) => (
-                        <img
-                          key={b.src}
-                          src={b.src}
-                          alt={b.alt}
-                          draggable={false}
-                          className="w-full h-full shrink-0 object-cover select-none"
-                        />
-                      ))}
-                    </div>
-                    <div className="absolute bottom-[6px] inset-x-0 flex items-center justify-center gap-1.5 pointer-events-none">
-                      {HOME_BANNERS.map((b, idx) => (
-                        <span
-                          key={b.src}
-                          className={`h-[4px] rounded-full transition-all duration-300 ${
-                            idx === bannerIndex
-                              ? 'w-[12px] bg-white/95'
-                              : 'w-[4px] bg-white/45'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* First corner card above Lottery: Popular */}
-                  <button
-                    type="button"
-                    aria-label="Popular"
-                    onClick={() => {
-                      setHomeSection('popular');
-                      showToast(
-                        isBn ? 'পপুলার গেমস লোড হয়েছে' : 'Popular games'
-                      );
-                    }}
-                    className="absolute left-[3.24%] top-[10.39%] w-[32.96%] h-[6.65%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Lottery card (already active) */}
-                  <button
-                    type="button"
-                    aria-label="Lottery"
-                    onClick={() => setHomeSection('lottery')}
-                    className="absolute left-[40.28%] top-[10.39%] w-[26.39%] h-[6.65%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Slots card -> shows all 9 real Slots provider cards */}
-                  <button
-                    type="button"
-                    aria-label="Slots"
-                    onClick={() => setHomeSection('slots')}
-                    className="absolute left-[69.4%] top-[10.39%] w-[27.3%] h-[6.65%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Sports (ball icon) -> CMD / Saba / ARBET Sports */}
-                  <button
-                    type="button"
-                    aria-label="Sports"
-                    onClick={() => setHomeSection('sports')}
-                    className="absolute left-[3.2%] top-[17.80%] w-[31.6%] h-[4.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Casino (girl icon) -> DG / EVO / Sexy Casino */}
-                  <button
-                    type="button"
-                    aria-label="Casino"
-                    onClick={() => setHomeSection('casino')}
-                    className="absolute left-[34.8%] top-[17.80%] w-[31.2%] h-[4.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Rummy / PVC (single card right after Casino) -> 365 Rummy */}
-                  <button
-                    type="button"
-                    aria-label="Rummy"
-                    onClick={() => setHomeSection('rummy')}
-                    className="absolute left-[66.0%] top-[17.80%] w-[30.8%] h-[4.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Fishing (shark banner) -> Fishing games grid */}
-                  <button
-                    type="button"
-                    aria-label="Fishing"
-                    onClick={() => setHomeSection('fishing')}
-                    className="absolute left-[3.24%] top-[23.02%] w-[45.0%] h-[3.52%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Original (plane banner) -> Mini games grid */}
-                  <button
-                    type="button"
-                    aria-label="Original"
-                    onClick={() => setHomeSection('original')}
-                    className="absolute left-[51.85%] top-[23.02%] w-[44.9%] h-[3.52%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Win Go card hitbox */}
-                  <button
-                    type="button"
-                    aria-label="Open Win Go"
-                    onClick={() => openWinGoGuarded('game', 'home')}
-                    className="absolute left-[3.43%] top-[28.80%] w-[93.15%] h-[5.18%] rounded-2xl bg-transparent cursor-pointer active:bg-white/20"
-                  />
-
-                  {/* Exact-size live rotating Winning information (syncs real user wins immediately!) */}
-                  <ExactWinningInfo
-                    topPercent="55.17%"
-                    heightPercent="13.83%"
-                    latestUserWin={latestUserWin}
-                  />
-
-                  {/* Exact-size daily-rotating Top 9 Earnings chart (keeps original crowns/podium) */}
-                  <ExactEarningsChart topOffsetPx={4044} parentHeightPx={5594} />
-                </div>
-              ) : homeSection === 'slots' ||
-                homeSection === 'sports' ||
-                homeSection === 'casino' ||
-                homeSection === 'rummy' ||
-                homeSection === 'fishing' ||
-                homeSection === 'original' ? (
-                <div className="w-full bg-[#F7F7FF] select-none">
-                  {/* Top shared banner + category selector slice from exact Lottery screenshot (cuts cleanly below Fishing | Original) */}
-                  <div className="relative w-full aspect-[1080/1512] overflow-hidden bg-[#F7F7FF]">
-                    <img
-                      src={HOME_LOTTERY_IMG}
-                      alt="HGNICE Home Header Categories"
-                      draggable={false}
-                      className="block w-full h-auto pointer-events-none select-none"
-                    />
-
-                    {/* Auto-rotating 5-banner carousel */}
-                    <div
-                      className="absolute left-[3.33%] top-[1.19%] w-[93.33%] h-[30.42%] rounded-[12px] overflow-hidden shadow-[0_2px_10px_rgba(220,40,40,0.12)] cursor-pointer"
-                      onClick={() =>
-                        setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length)
-                      }
-                    >
-                      <div
-                        className="flex w-full h-full transition-transform duration-500 ease-out"
-                        style={{
-                          transform: `translateX(-${bannerIndex * 100}%)`,
-                        }}
-                      >
-                        {HOME_BANNERS.map((b) => (
-                          <img
-                            key={b.src}
-                            src={b.src}
-                            alt={b.alt}
-                            draggable={false}
-                            className="w-full h-full shrink-0 object-cover select-none"
-                          />
-                        ))}
-                      </div>
-                      <div className="absolute bottom-[6px] inset-x-0 flex items-center justify-center gap-1.5 pointer-events-none">
-                        {HOME_BANNERS.map((b, idx) => (
-                          <span
-                            key={b.src}
-                            className={`h-[4px] rounded-full transition-all duration-300 ${
-                              idx === bannerIndex
-                                ? 'w-[12px] bg-white/95'
-                                : 'w-[4px] bg-white/45'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Popular hitbox */}
-                    <button
-                      type="button"
-                      aria-label="Popular"
-                      onClick={() => setHomeSection('popular')}
-                      className="absolute left-[3.24%] top-[38.43%] w-[32.96%] h-[24.60%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                    />
-
-                    {/* Lottery hitbox */}
-                    <button
-                      type="button"
-                      aria-label="Lottery"
-                      onClick={() => setHomeSection('lottery')}
-                      className="absolute left-[40.28%] top-[38.43%] w-[26.39%] h-[24.60%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                    />
-
-                    {/* Slots hitbox */}
-                    <button
-                      type="button"
-                      aria-label="Slots"
-                      onClick={() => setHomeSection('slots')}
-                      className="absolute left-[69.4%] top-[38.43%] w-[27.3%] h-[24.60%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                    />
-
-                    {/* Sports hitbox (ball icon) */}
-                    <button
-                      type="button"
-                      aria-label="Sports"
-                      onClick={() => setHomeSection('sports')}
-                      className="absolute left-[3.2%] top-[65.87%] w-[31.6%] h-[16.67%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                    />
-
-                    {/* Casino hitbox (girl icon) */}
-                    <button
-                      type="button"
-                      aria-label="Casino"
-                      onClick={() => setHomeSection('casino')}
-                      className="absolute left-[34.8%] top-[65.87%] w-[31.2%] h-[16.67%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                    />
-
-                    {/* Rummy / PVC hitbox (single card right after Casino) */}
-                    <button
-                      type="button"
-                      aria-label="Rummy"
-                      onClick={() => setHomeSection('rummy')}
-                      className="absolute left-[66.0%] top-[65.87%] w-[30.8%] h-[16.67%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                    />
-
-                    {/* Fishing hitbox (left banner) */}
-                    <button
-                      type="button"
-                      aria-label="Fishing"
-                      onClick={() => setHomeSection('fishing')}
-                      className="absolute left-[3.24%] top-[85.32%] w-[45.0%] h-[12.63%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                    />
-
-                    {/* Original hitbox (right banner) */}
-                    <button
-                      type="button"
-                      aria-label="Original"
-                      onClick={() => setHomeSection('original')}
-                      className="absolute left-[51.85%] top-[85.32%] w-[44.9%] h-[12.63%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                    />
-                  </div>
-
-                  {homeSection === 'slots' && (
-                    <>
-                      {/* | Slots heading */}
-                      <div className="px-3.5 pt-2 pb-2.5 flex items-center gap-2 bg-[#F7F7FF]">
-                        <span
-                          aria-hidden="true"
-                          className="w-[3.5px] h-[16px] rounded-full bg-[#FA6160]"
-                        />
-                        <span className="text-[16px] font-bold text-[#1E2637] leading-none">
-                          Slots
-                        </span>
-                      </div>
-
-                      {/* Exact cropped 9-card Slots grid */}
-                      <div
-                        className="w-full bg-[#F7F7FF] cursor-pointer"
-                        onClick={() =>
-                          showToast(
-                            isBn
-                              ? 'গেমটি শীঘ্রই চালু হবে, Win Go খেলুন!'
-                              : 'Coming soon — try Win Go!'
-                          )
-                        }
-                      >
-                        <img
-                          src={HOME_SLOTS_GRID_IMG}
-                          alt="Slots Games"
-                          draggable={false}
-                          decoding="async"
-                          className="block w-full h-auto pointer-events-none select-none"
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  {homeSection === 'sports' && (
-                    <div
-                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
-                      onClick={() =>
-                        showToast(
-                          isBn
-                            ? 'স্পোর্টস গেম শীঘ্রই চালু হবে!'
-                            : 'Sports games coming soon!'
-                        )
-                      }
-                    >
-                      <img
-                        src={HOME_SPORTS_GRID_IMG}
-                        alt="Sports Games"
-                        draggable={false}
-                        decoding="async"
-                        className="block w-full h-auto pointer-events-none select-none"
-                      />
-                    </div>
-                  )}
-
-                  {homeSection === 'casino' && (
-                    <div
-                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
-                      onClick={() =>
-                        showToast(
-                          isBn
-                            ? 'ক্যাসিনো গেম শীঘ্রই চালু হবে!'
-                            : 'Casino games coming soon!'
-                        )
-                      }
-                    >
-                      <img
-                        src={HOME_CASINO_GRID_IMG}
-                        alt="Casino Games"
-                        draggable={false}
-                        decoding="async"
-                        className="block w-full h-auto pointer-events-none select-none"
-                      />
-                    </div>
-                  )}
-
-                  {homeSection === 'rummy' && (
-                    <div
-                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
-                      onClick={() =>
-                        showToast(
-                          isBn
-                            ? 'রামি গেম শীঘ্রই চালু হবে!'
-                            : 'Rummy game coming soon!'
-                        )
-                      }
-                    >
-                      <img
-                        src={HOME_RUMMY_GRID_IMG}
-                        alt="PVC Rummy Game"
-                        draggable={false}
-                        decoding="async"
-                        className="block w-full h-auto pointer-events-none select-none"
-                      />
-                    </div>
-                  )}
-
-                  {homeSection === 'fishing' && (
-                    <div
-                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
-                      onClick={() =>
-                        showToast(
-                          isBn
-                            ? 'ফিশিং গেম শীঘ্রই চালু হবে!'
-                            : 'Fishing games coming soon!'
-                        )
-                      }
-                    >
-                      <img
-                        src={HOME_FISHING_GRID_IMG}
-                        alt="Fishing Games"
-                        draggable={false}
-                        decoding="async"
-                        className="block w-full h-auto pointer-events-none select-none"
-                      />
-                    </div>
-                  )}
-
-                  {homeSection === 'original' && (
-                    <div
-                      className="w-full bg-[#F7F7FF] cursor-pointer pt-1"
-                      onClick={() =>
-                        showToast(
-                          isBn
-                            ? 'মিনি গেম শীঘ্রই চালু হবে!'
-                            : 'Mini games coming soon!'
-                        )
-                      }
-                    >
-                      <img
-                        src={HOME_ORIGINAL_GRID_IMG}
-                        alt="Mini Games"
-                        draggable={false}
-                        decoding="async"
-                        className="block w-full h-auto pointer-events-none select-none"
-                      />
-                    </div>
-                  )}
-
-                  {/* Live Winning information section below ALL 6 category grids */}
-                  <ExactWinningInfo inline latestUserWin={latestUserWin} />
-                </div>
-              ) : (
-                <div className="relative w-full aspect-[1080/7085] bg-[#F7F7FF] select-none">
-                  <img
-                    src={HOME_POPULAR_IMG}
-                    alt="HGNICE Home Popular"
-                    draggable={false}
-                    className="block w-full h-full object-fill pointer-events-none select-none"
-                  />
-
-                  {/* Auto-rotating official HGNICE banner carousel (exact 1008x460 slot) */}
-                  <div
-                    className="absolute left-[3.33%] top-[0.25%] w-[93.33%] h-[6.49%] rounded-[12px] overflow-hidden shadow-[0_2px_10px_rgba(220,40,40,0.12)] cursor-pointer"
-                    onClick={() =>
-                      setBannerIndex((prev) => (prev + 1) % HOME_BANNERS.length)
-                    }
-                  >
-                    <div
-                      className="flex w-full h-full transition-transform duration-500 ease-out"
-                      style={{
-                        transform: `translateX(-${bannerIndex * 100}%)`,
-                      }}
-                    >
-                      {HOME_BANNERS.map((b) => (
-                        <img
-                          key={b.src}
-                          src={b.src}
-                          alt={b.alt}
-                          draggable={false}
-                          className="w-full h-full shrink-0 object-cover select-none"
-                        />
-                      ))}
-                    </div>
-                    <div className="absolute bottom-[6px] inset-x-0 flex items-center justify-center gap-1.5 pointer-events-none">
-                      {HOME_BANNERS.map((b, idx) => (
-                        <span
-                          key={b.src}
-                          className={`h-[4px] rounded-full transition-all duration-300 ${
-                            idx === bannerIndex
-                              ? 'w-[12px] bg-white/95'
-                              : 'w-[4px] bg-white/45'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Popular card (already active) */}
-                  <button
-                    type="button"
-                    aria-label="Popular"
-                    onClick={() => setHomeSection('popular')}
-                    className="absolute left-[3.24%] top-[8.20%] w-[32.96%] h-[5.25%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Lottery card -> switches back to Lottery view */}
-                  <button
-                    type="button"
-                    aria-label="Lottery"
-                    onClick={() => {
-                      setHomeSection('lottery');
-                      showToast(
-                        isBn ? 'লটারি সেকশনে ফিরে গেছেন' : 'Lottery games'
-                      );
-                    }}
-                    className="absolute left-[40.28%] top-[8.20%] w-[26.39%] h-[5.25%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Slots card -> shows all 9 real Slots provider cards */}
-                  <button
-                    type="button"
-                    aria-label="Slots"
-                    onClick={() => setHomeSection('slots')}
-                    className="absolute left-[69.4%] top-[8.20%] w-[27.3%] h-[5.25%] rounded-2xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Sports (ball icon) -> CMD / Saba / ARBET Sports */}
-                  <button
-                    type="button"
-                    aria-label="Sports"
-                    onClick={() => setHomeSection('sports')}
-                    className="absolute left-[3.2%] top-[14.06%] w-[31.6%] h-[3.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Casino (girl icon) -> DG / EVO / Sexy Casino */}
-                  <button
-                    type="button"
-                    aria-label="Casino"
-                    onClick={() => setHomeSection('casino')}
-                    className="absolute left-[34.8%] top-[14.06%] w-[31.2%] h-[3.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Rummy / PVC (single card right after Casino) -> 365 Rummy */}
-                  <button
-                    type="button"
-                    aria-label="Rummy"
-                    onClick={() => setHomeSection('rummy')}
-                    className="absolute left-[66.0%] top-[14.06%] w-[30.8%] h-[3.65%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Fishing (shark banner) -> Fishing games grid */}
-                  <button
-                    type="button"
-                    aria-label="Fishing"
-                    onClick={() => setHomeSection('fishing')}
-                    className="absolute left-[3.24%] top-[18.18%] w-[45.0%] h-[2.78%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Original (plane banner) -> Mini games grid */}
-                  <button
-                    type="button"
-                    aria-label="Original"
-                    onClick={() => setHomeSection('original')}
-                    className="absolute left-[51.85%] top-[18.18%] w-[44.9%] h-[2.78%] rounded-xl bg-transparent cursor-pointer active:bg-white/15"
-                  />
-
-                  {/* Exact-size live rotating Winning information (syncs real user wins immediately!) */}
-                  <ExactWinningInfo
-                    topPercent="64.59%"
-                    heightPercent="10.92%"
-                    latestUserWin={latestUserWin}
-                  />
-
-                  {/* Exact-size daily-rotating Top 9 Earnings chart (keeps original crowns/podium) */}
-                  <ExactEarningsChart topOffsetPx={5534} parentHeightPx={7085} />
-                </div>
-              )}
-
-              {/* Bottom spacer so rank 9 sits cleanly above the fixed nav bar */}
-              <div aria-hidden="true" className="w-full aspect-[1080/220] bg-[#F7F7FF]" />
-            </div>
-
-            {/* Exact richer coral-salmon "Add to Desktop" pill matching 553add82.jpg */}
-            <button
-              type="button"
-              onClick={handleAddToDesktop}
-              className="absolute left-1/2 -translate-x-1/2 bottom-[102px] z-30 h-[44px] px-[22px] rounded-full flex items-center gap-[9px] text-white font-semibold text-[15px] whitespace-nowrap cursor-pointer active:scale-[0.98] transition-transform"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(250, 92, 88, 0.92) 0%, rgba(250, 128, 120, 0.87) 55%, rgba(252, 162, 152, 0.80) 100%)',
-                boxShadow: '0 2px 10px rgba(249, 89, 89, 0.18)',
+          <div className="relative w-full h-full bg-[#131313]">
+            <NeoXHomeView
+              lang={lang}
+              nickname={activeProfile.nickname}
+              avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
+              vipLevel={0}
+              balance={balance}
+              unreadNotifications={notifications.length}
+              appDownloaded={hasDownloadedApp}
+              bannerIndex={bannerIndex}
+              scrollRef={homeScrollRef}
+              onBannerIndexChange={setBannerIndex}
+              onSelectLang={handleSelectLang}
+              onOpenNotifications={() => setScreen('notification')}
+              onOpenDeposit={() => openDepositFrom('home')}
+              onOpenWithdraw={() => openWithdrawFrom('home', 'main')}
+              onOpenWinGo={() => openWinGoGuarded('game', 'home')}
+              onOpenAviator={() => {
+                if (!hasValidRegisteredSession()) {
+                  setAnnouncementOpen(false);
+                  showToast(
+                    isBn
+                      ? 'খেলার আগে নতুন অ্যাকাউন্ট তৈরি করা বাধ্যতামূলক'
+                      : 'New account registration is mandatory before playing'
+                  );
+                  setScreen('register');
+                  return;
+                }
+                setScreen('aviator');
               }}
-            >
-              <img
-                src={DESKTOP_APP_ICON}
-                alt="HGNICE"
-                draggable={false}
-                className="w-[27px] h-[27px] rounded-[6px] object-cover shrink-0 pointer-events-none select-none shadow-[0_1px_3px_rgba(0,0,0,0.16)]"
-              />
-              <span className="tracking-[0.01em] drop-shadow-[0_1px_1px_rgba(120,20,20,0.18)]">
-                Add to Desktop
-              </span>
-            </button>
-
-            {/* Exact screenshot-extracted HGNICE bottom navigation bar */}
+              onOpenAnnouncement={() => setAnnouncementOpen(true)}
+              onOpenActivity={() => setScreen('activity')}
+              onOpenPromotion={() => {
+                setReturnScreen('home');
+                setScreen('promotion');
+              }}
+              onOpenDownload={handleAddToDesktop}
+              onOpenProfile={() => setScreen('account')}
+              onOpenVip={() => setScreen('vip')}
+            />
             <HgniceBottomNav
               active="home"
               lang={lang}
+              avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
               positionClass="absolute inset-x-0 bottom-0"
               onSelect={(t) => handleBottomNav(t, 'home')}
             />
           </div>
         )}
 
-        {/* ACCOUNT PAGE — exact stitched screenshots + live overlays + fixed curved bottom nav */}
+        {/* ACCOUNT PAGE — NeoXclub dark theme */}
         {screen === 'account' && (
-          <div className="relative w-full h-full bg-[#F7F7FF]">
-            <div
-              ref={accountScrollRef}
-              className="w-full h-full overflow-y-auto bg-[#F7F7FF]"
-            >
-              <div className="relative w-full aspect-[1080/3379] bg-[#F7F7FF] select-none">
-                <img
-                  src={ACCOUNT_SCROLL_IMG}
-                  alt="HGNICE Account"
-                  draggable={false}
-                  className="block w-full h-full object-fill pointer-events-none select-none"
-                />
-
-                {/* Live circular avatar overlay on Account header */}
-                <button
-                  type="button"
-                  aria-label="Change avatar"
-                  onClick={() => setScreen('settings')}
-                  className="absolute left-[4.44%] top-[2.52%] w-[18.70%] h-[5.95%] rounded-full overflow-hidden bg-white cursor-pointer"
-                >
-                  <img
-                    src={activeProfile.avatar || DEFAULT_AVATAR}
-                    alt="Profile avatar"
-                    draggable={false}
-                    className="w-full h-full object-cover select-none pointer-events-none"
-                  />
-                </button>
-
-                {/* Seamless live Account header: unique nickname, VIP0 silver badge, unique UID pill */}
-                <div
-                  className="absolute left-[24.2%] top-[2.30%] w-[75.8%] h-[4.70%] flex flex-col justify-center gap-[7px] pl-[1.26%] pr-3"
-                  style={{
-                    background:
-                      'linear-gradient(90deg, #FB6A67 0%, #FD7E77 48%, #FE988C 100%)',
-                  }}
-                >
-                  <div className="flex items-center gap-[6px] min-w-0">
-                    <span className="text-white font-normal text-[clamp(14.5px,4.2vw,16.5px)] leading-none tracking-[0.005em] truncate">
-                      {activeProfile.nickname}
-                    </span>
-                    <VipBadge level={activeProfile.vipLevel} />
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Copy UID"
-                    onClick={handleCopyUid}
-                    className="w-fit h-[clamp(19px,5.4vw,22px)] px-[10px] rounded-full bg-[#FFAA57] text-white flex items-center gap-[6px] text-[clamp(11px,3.05vw,12.5px)] font-normal leading-none cursor-pointer active:opacity-85"
-                  >
-                    <span>UID</span>
-                    <span className="opacity-90">|</span>
-                    <span className="tabular-nums">{activeProfile.uid}</span>
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="w-[12px] h-[12px] shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    >
-                      <rect x="5" y="5" width="8.5" height="8.5" rx="1.5" />
-                      <path d="M10.5 5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5H5" />
-                    </svg>
-                  </button>
-                </div>
-
-                {/* Live Last login timestamp seamlessly placed over cleaned screenshot coral gradient */}
-                <div
-                  aria-hidden="true"
-                  className="absolute left-[25.46%] top-[7.16%] w-[70%] h-[1.48%] flex items-center text-[clamp(10.5px,3.0vw,12.5px)] text-white/95 font-normal pointer-events-none"
-                >
-                  {isBn ? `সর্বশেষ লগইন: ${lastLogin}` : `Last login: ${lastLogin}`}
-                </div>
-
-                {/* Live balance + real screenshot-cropped Refresh arrows icon */}
-                <div className="absolute left-[6.0%] top-[14.08%] h-[1.95%] flex items-center gap-[10px]">
-                  <span className="text-[clamp(19px,5.2vw,22px)] font-bold text-[#1E2637] tracking-[-0.015em] leading-none whitespace-nowrap tabular-nums">
-                    ৳{balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Refresh balance"
-                    onClick={handleAccountRefresh}
-                    className="w-[clamp(16px,4.8vw,21px)] h-[clamp(12px,3.6vw,16px)] flex items-center justify-center cursor-pointer shrink-0 active:opacity-70"
-                  >
-                    <img
-                      src={ACCOUNT_REFRESH_IMG}
-                      alt=""
-                      draggable={false}
-                      className={`w-full h-full object-contain pointer-events-none select-none ${
-                        accountRefreshing ? 'animate-spin' : ''
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                {/* Wallet quick-action button hitbox */}
-                <button
-                  type="button"
-                  aria-label="Wallet"
-                  onClick={() => {
-                    setReturnScreen('account');
-                    setScreen('wallet');
-                  }}
-                  className="absolute left-[4.00%] top-[17.08%] w-[21.00%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Deposit quick-action button hitbox */}
-                <button
-                  type="button"
-                  aria-label="Deposit"
-                  onClick={() => openDepositFrom('account')}
-                  className="absolute left-[25.00%] top-[17.08%] w-[24.54%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Withdraw quick-action button hitbox */}
-                <button
-                  type="button"
-                  aria-label="Withdraw"
-                  onClick={() => openWithdrawFrom('account', 'main')}
-                  className="absolute left-[50.00%] top-[17.08%] w-[24.54%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* VIP quick-action button hitbox */}
-                <button
-                  type="button"
-                  aria-label="VIP"
-                  onClick={() => setScreen('vip')}
-                  className="absolute left-[74.54%] top-[17.08%] w-[21.46%] h-[6.95%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Game History card -> opens Win Go My history tab directly */}
-                <button
-                  type="button"
-                  aria-label="Game History"
-                  onClick={() => openWinGoGuarded('my', 'account')}
-                  className="absolute left-[3.24%] top-[34.20%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Transaction card -> opens Transaction history screen directly */}
-                <button
-                  type="button"
-                  aria-label="Transaction history"
-                  onClick={() => {
-                    setTxFilter('all');
-                    setTxReturnScreen('account');
-                    setScreen('transactions');
-                  }}
-                  className="absolute left-[51.25%] top-[34.20%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Deposit History card -> opens Deposit page */}
-                <button
-                  type="button"
-                  aria-label="Deposit History"
-                  onClick={() => openDepositFrom('account')}
-                  className="absolute left-[3.24%] top-[41.80%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Withdraw History card -> opens Withdraw History directly */}
-                <button
-                  type="button"
-                  aria-label="Withdraw History"
-                  onClick={() => openWithdrawFrom('account', 'history')}
-                  className="absolute left-[51.25%] top-[41.80%] w-[45.5%] h-[6.60%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Notification row hitbox -> opens exact Notification / Information view */}
-                <button
-                  type="button"
-                  aria-label="Notification"
-                  onClick={() => setScreen('notification')}
-                  className="absolute left-[3.24%] top-[49.20%] w-[93.43%] h-[4.44%] bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Gifts row hitbox -> opens real interactive Gifts redemption page (71f40e72.jpg) */}
-                <button
-                  type="button"
-                  aria-label="Gifts"
-                  onClick={() => setScreen('gifts')}
-                  className="absolute left-[3.24%] top-[53.70%] w-[93.43%] h-[4.55%] bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Game statistics row hitbox (directly above Language) */}
-                <button
-                  type="button"
-                  aria-label="Game statistics"
-                  onClick={() => setScreen('gamestats')}
-                  className="absolute left-[3.24%] top-[63.04%] w-[93.43%] h-[4.44%] bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Language value overlay (only swaps "English" -> "বাংলা" when Bengali active) */}
-                {lang === 'bn' && (
-                  <div
-                    aria-hidden="true"
-                    className="absolute left-[73.52%] top-[68.87%] w-[13.61%] h-[1.81%] bg-white flex items-center justify-end text-[clamp(13px,3.6vw,15px)] text-[#4B5565] font-medium pointer-events-none"
-                  >
-                    বাংলা
-                  </div>
-                )}
-
-                {/* Language row hitbox */}
-                <button
-                  type="button"
-                  aria-label="Language"
-                  onClick={() => setScreen('language')}
-                  className="absolute left-[3.24%] top-[67.48%] w-[93.43%] h-[4.44%] bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Settings inside Service center */}
-                <button
-                  type="button"
-                  aria-label="Settings"
-                  onClick={() => setScreen('settings')}
-                  className="absolute left-[3.24%] top-[77.20%] w-[30.0%] h-[7.0%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Customer Service inside Service center */}
-                <button
-                  type="button"
-                  aria-label="Customer Service"
-                  onClick={handleSupportClick}
-                  className="absolute left-[3.24%] top-[84.50%] w-[30.0%] h-[7.0%] rounded-xl bg-transparent cursor-pointer active:bg-black/5"
-                />
-
-                {/* Log out button hitbox -> opens confirmation modal matching 972b80e9.jpg */}
-                <button
-                  type="button"
-                  aria-label="Log out"
-                  onClick={() => setLogoutConfirmOpen(true)}
-                  className="absolute left-[3.24%] top-[95.50%] w-[93.43%] h-[2.93%] rounded-full bg-transparent cursor-pointer active:bg-[#F95959]/10"
-                />
-              </div>
-
-              {/* Bottom spacer so Log out sits cleanly above the fixed nav bar */}
-              <div aria-hidden="true" className="w-full aspect-[1080/190] bg-[#F7F7FF]" />
-            </div>
-
-            {/* Exact HGNICE curved-arch solid white bottom navigation bar */}
+          <div className="relative w-full h-full bg-[#131313]">
+            <NeoXAccountView
+              lang={lang}
+              nickname={activeProfile.nickname}
+              uid={activeProfile.uid}
+              avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
+              vipLevel={0}
+              balance={balance}
+              refreshing={accountRefreshing}
+              unreadNotifications={notifications.length}
+              onCopyUid={handleCopyUid}
+              onRefreshBalance={handleAccountRefresh}
+              onOpenDeposit={() => openDepositFrom('account')}
+              onOpenWithdraw={() => openWithdrawFrom('account', 'main')}
+              onOpenVip={() => setScreen('vip')}
+              onOpenNotifications={() => setScreen('notification')}
+              onOpenGifts={() => setScreen('gifts')}
+              onOpenTransactions={() => {
+                setTxFilter('all');
+                setTxReturnScreen('account');
+                setScreen('transactions');
+              }}
+              onOpenGameHistory={() => openWinGoGuarded('my', 'account')}
+              onOpenGameStats={() => setScreen('gamestats')}
+              onOpenSettings={() => setScreen('settings')}
+              onOpenSupport={handleSupportClick}
+              onOpenLanguage={() => {
+                setLanguageReturnScreen('account');
+                setScreen('language');
+              }}
+              onSaveNickname={handleSaveNickname}
+              onSaveAvatar={handleSaveAvatar}
+              onLogout={() => setLogoutConfirmOpen(true)}
+            />
             <HgniceBottomNav
               active="account"
               lang={lang}
+              avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
               positionClass="absolute inset-x-0 bottom-0"
               onSelect={(t) => handleBottomNav(t, 'account')}
             />
@@ -3608,50 +2697,51 @@ export function App() {
             lang={lang}
             balance={balance}
             initialTab={wingoInitialTab}
+            deposits={deposits}
+            userUid={activeProfile.uid}
+            isRegistered={hasValidRegisteredSession()}
+            onGoRegister={() => setScreen('register')}
             onBalanceChange={updateBalance}
             onWinRecorded={handleWinRecorded}
             onBetPlaced={handleBetPlaced}
             onBalanceSettled={handleBalanceSettled}
             onBack={() => setScreen('home')}
             onOpenDeposit={() => openDepositFrom('wingo')}
+            onOpenWithdraw={() => openWithdrawFrom('wingo', 'main')}
             onSupport={handleSupportClick}
-            onToast={showToast}
             onModeChange={setActiveWinGoMode}
+            onToast={showToast}
           />
         )}
 
-        {/* DEPOSIT PAGE */}
+        {/* AVIATOR PAGE */}
+        {screen === 'aviator' && (
+          <AviatorView
+            balance={balance}
+            userUid={activeProfile.uid}
+            onBalanceChange={updateBalance}
+            onBetPlaced={handleBetPlaced}
+            onWinRecorded={handleWinRecorded}
+            onBack={() => setScreen('home')}
+            onOpenDeposit={() => openDepositFrom('aviator')}
+            onToast={showToast}
+          />
+        )}
+
+        {/* DEPOSIT PAGE (Direct instant deposit, daily 100,000 limit) */}
         {screen === 'deposit' && (
           <DepositView
             lang={lang}
             balance={balance}
+            withdrawableBalance={activeProfile.turnoverRequired <= 0 ? balance : 0}
             deposits={deposits}
+            todayDeposited={todayDeposited}
+            dailyLimit={DAILY_DEPOSIT_LIMIT}
             onCreateDeposit={handleCreateDeposit}
-            onOpenCashier={(rec) => {
-              setCashierTarget(rec);
-              setScreen('cashier');
-            }}
-            onOpenSubmitReceipt={(rec) => {
-              setReceiptTarget(rec);
-              setScreen('receipt');
-            }}
+            onCompleteDeposit={handleCompleteDeposit}
             onBack={() => setScreen(returnScreen)}
-            onToast={showToast}
-          />
-        )}
-
-        {/* DEDICATED NAGAD / BKASH TRANSACTION CASHIER PAGE */}
-        {screen === 'cashier' && cashierTarget && (
-          <DepositCashierView
-            lang={lang}
-            record={cashierTarget}
-            usedTrxIds={usedTrxIds}
-            onConfirmTrx={handleConfirmCashierTrx}
-            onFailedTrx={handleFailedTrx}
-            onBack={() => {
-              setCashierTarget(null);
-              setScreen('deposit');
-            }}
+            onSupport={handleSupportClick}
+            onOpenWithdraw={() => openWithdrawFrom('deposit', 'main')}
             onToast={showToast}
           />
         )}
@@ -3667,6 +2757,7 @@ export function App() {
             initialView={withdrawInitialView}
             onAddMethod={handleAddWithdrawMethod}
             onSubmitWithdraw={handleSubmitWithdraw}
+            onSupport={handleSupportClick}
             onVerifyPassword={(inputPwd) => {
               try {
                 const sessionRaw = localStorage.getItem(SESSION_KEY);
@@ -3693,19 +2784,6 @@ export function App() {
           />
         )}
 
-        {/* DEPOSIT NOT RECEIVED / SUBMIT RECEIPT PAGE */}
-        {screen === 'receipt' && receiptTarget && (
-          <SubmitReceiptView
-            lang={lang}
-            record={receiptTarget}
-            usedTrxIds={usedTrxIds}
-            onConfirm={handleConfirmReceipt}
-            onFailedTrx={handleFailedTrx}
-            onBack={() => setScreen('deposit')}
-            onToast={showToast}
-          />
-        )}
-
         {/* GIFTS REDEMPTION PAGE (71f40e72.jpg) */}
         {screen === 'gifts' && (
           <GiftsView
@@ -3723,7 +2801,7 @@ export function App() {
           <LanguageView
             lang={lang}
             onSelect={handleSelectLang}
-            onBack={() => setScreen('account')}
+            onBack={() => setScreen(languageReturnScreen)}
           />
         )}
 
@@ -3755,28 +2833,45 @@ export function App() {
           />
         )}
 
-        {/* WALLET PAGE */}
+        {/* EARN / আয় করুন PAGE (Bottom nav tab #4 — NeoXclub exact design) */}
         {screen === 'wallet' && (
-          <WalletView
+          <PromotionView
             lang={lang}
-            balance={balance}
-            deposits={deposits}
-            withdrawals={withdrawals}
-            onOpenDeposit={() => openDepositFrom('wallet')}
-            onOpenWithdraw={(view) => openWithdrawFrom('wallet', view)}
-            onOpenLottery={() => openWinGoGuarded('game', 'wallet')}
+            stats={referralStats}
+            avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
             onBack={() => setScreen(returnScreen === 'wallet' ? 'home' : returnScreen)}
+            onOpenGifts={() => setScreen('gifts')}
+            onSupport={handleSupportClick}
             onBottomNav={(t) => handleBottomNav(t, 'wallet')}
             onToast={showToast}
           />
         )}
 
-        {/* AGENCY / PROMOTION PAGE (85aaa965.jpg / 59996033.jpg / e6f8a079.jpg) */}
+        {/* SPIN WHEEL / আমন্ত্রণ চাকা PAGE (Center glowing wheel button) */}
         {screen === 'promotion' && (
-          <PromotionView
+          <SpinWheelView
             lang={lang}
-            stats={referralStats}
-            onSupport={handleSupportClick}
+            uid={activeProfile.uid}
+            nickname={activeProfile.nickname}
+            avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
+            inviteCode={referralStats.inviteCode}
+            onCreditBalance={(amount, label) => {
+              const nextBalance = Number((balanceRef.current + amount).toFixed(2));
+              updateBalance(nextBalance);
+              appendTransaction({
+                category: 'bonus',
+                titleEn: 'Invitation Wheel Cash Out',
+                titleBn: label,
+                detailEn: 'Transferred from Invitation Wheel pool',
+                detailBn: 'আমন্ত্রণ চাকা থেকে ব্যালেন্সে যুক্ত হয়েছে',
+                amount,
+              });
+            }}
+            onOpenEarn={() => {
+              setReturnScreen('promotion');
+              setScreen('wallet');
+            }}
+            onBack={() => setScreen(returnScreen === 'promotion' ? 'home' : returnScreen)}
             onBottomNav={(t) => handleBottomNav(t, 'promotion')}
             onToast={showToast}
           />
@@ -3800,6 +2895,9 @@ export function App() {
             avatarSrc={activeProfile.avatar || DEFAULT_AVATAR}
             vipLevel={activeProfile.vipLevel}
             exp={activeProfile.vipExp}
+            totalDeposited={deposits
+              .filter((d) => d.status === 'complete')
+              .reduce((sum, d) => sum + d.amount, 0)}
             claimedLevelUps={activeProfile.vipClaimedLevelUps}
             claimedMonthly={activeProfile.vipClaimedMonthly}
             history={activeProfile.vipHistory}
@@ -3816,6 +2914,8 @@ export function App() {
             lang={lang}
             todayBonus={activityTodayBonus}
             totalBonus={activityTotalBonus}
+            claimableRebate={bonusState.unclaimedRebate}
+            onClaimRebate={handleClaimRebate}
             onOpenAward={() => setScreen('activity-award')}
             onOpenRebate={() => setScreen('rebate')}
             onOpenJackpot={() => setScreen('super-jackpot')}
@@ -3954,57 +3054,79 @@ export function App() {
         )}
 
 
-        {/* LOGOUT CONFIRMATION MODAL (exact match to 972b80e9.jpg) */}
+        {/* LOGOUT WARNING MODAL — exact NeoXclub dark style */}
         {logoutConfirmOpen && (
           <div
-            className="fixed md:absolute inset-0 z-50 bg-black/50 flex items-center justify-center px-6"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isBn ? 'সতর্কতা' : 'Warning'}
+            className="fixed md:absolute inset-0 z-50 bg-black/65 flex items-center justify-center px-6"
             onClick={() => setLogoutConfirmOpen(false)}
           >
             <div
-              className="w-full max-w-[330px] bg-white rounded-[16px] px-6 pt-7 pb-6 text-center shadow-2xl"
+              className="w-full max-w-[330px] bg-[#1F1F1F] border border-[#2B2B2E] rounded-[16px] px-6 pt-7 pb-6 text-center shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div
-                className="mx-auto w-[72px] h-[72px] rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(249,89,89,0.28)]"
-                style={{
-                  background:
-                    'linear-gradient(180deg, #FF5E5E 0%, #FB7D70 100%)',
-                }}
-              >
-                <span className="text-white text-[42px] font-bold leading-none select-none">
-                  !
-                </span>
-              </div>
-
-              <h2 className="mt-5 text-[19px] font-bold text-[#1E2637]">
-                {isBn ? 'আপনি কি লগ আউট করতে চান?' : 'Do you want to log out?'}
+              <h2 className="text-[20px] font-bold text-white leading-tight">
+                {isBn ? 'সতর্কতা' : 'Warning'}
               </h2>
 
-              <div className="mt-7 space-y-3">
+              <p className="mt-3 text-[15px] text-[#C8C8CE] leading-relaxed">
+                {isBn
+                  ? 'আপনি কি নিশ্চিত যে আপনি লগ আউট করতে চান?'
+                  : 'Are you sure you want to logout'}
+              </p>
+
+              <div className="mt-7 flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
                     setLogoutConfirmOpen(false);
                     handleLogout();
                   }}
-                  className="w-full h-[44px] rounded-full text-white text-[15.5px] font-medium shadow-[0_4px_12px_rgba(249,89,89,0.25)] cursor-pointer active:scale-[0.98] transition-transform"
-                  style={{
-                    background:
-                      'linear-gradient(90deg, #F95959 0%, #FB7D70 55%, #FF9688 100%)',
-                  }}
+                  className="flex-1 h-[44px] rounded-full bg-[#EE7B43] text-white text-[15px] font-medium cursor-pointer active:scale-[0.98] transition-transform"
                 >
-                  {isBn ? 'নিশ্চিত করুন' : 'Confirm'}
+                  {isBn ? 'লগ আউট' : 'Logout'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setLogoutConfirmOpen(false)}
-                  className="w-full h-[44px] rounded-full border border-[#F95959]/65 bg-white text-[#F95959] text-[15.5px] font-medium cursor-pointer active:bg-[#FFF5F5]"
+                  className="flex-1 h-[44px] rounded-full text-white text-[15px] font-medium cursor-pointer active:scale-[0.98] transition-transform"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)',
+                  }}
                 >
-                  {isBn ? 'বাতিল করুন' : 'Cancel'}
+                  {isBn ? 'বাতিল' : 'Cancel'}
                 </button>
               </div>
             </div>
           </div>
+        )}
+
+        {/* Exact NeoXclub App Download bottom-sheet modal (7dc52b24.jpg) */}
+        {downloadModalOpen && (
+          <NeoXDownloadModal
+            lang={lang}
+            hasDownloadedApp={hasDownloadedApp}
+            isDownloading={isDownloadingApp}
+            downloadProgress={downloadProgress}
+            onDownloadOnce={handleDownloadAppOnce}
+            onSupport={handleSupportClick}
+            onClose={() => setDownloadModalOpen(false)}
+          />
+        )}
+
+        {/* Notification permission prompt shown immediately ONLY on login/register screens; silently dismisses on Allow or X */}
+        {permPopupOpen && (screen === 'login' || screen === 'register') && (
+          <NeoXPermissionPopup
+            onAllow={() => {
+              setPermPopupOpen(false);
+            }}
+            onDismiss={() => {
+              setPermPopupOpen(false);
+            }}
+          />
         )}
 
         {/* PLATFORM NAME CHANGE ANNOUNCEMENT POPUP (3533bc9d.jpg) */}
@@ -4013,7 +3135,6 @@ export function App() {
             lang={lang}
             onConfirm={() => {
               setAnnouncementOpen(false);
-              maybeShowBonusPopup(activeProfile.uid);
             }}
           />
         )}
@@ -4042,34 +3163,19 @@ export function App() {
             />
           )}
 
-        {/* Paired right-edge Gift Promo + Support dock on Home (auto-tucks halfway while scrolling) */}
-        {screen === 'home' && (
-          <FloatingHomeDock
-            containerRef={frameRef}
-            scrollRef={homeScrollRef}
-            onGiftClick={() => {
-              setFirstDepModalOpen(true);
-            }}
-            onSupportClick={handleSupportClick}
-          />
-        )}
+        {/* Floating old-club circular support button intentionally removed for NeoXclub */}
 
-        {/* Draggable original HGNICE support icon on other screens (hidden on Home, Self Service & Forgot Password) */}
-        {screen !== 'home' && screen !== 'support' && screen !== 'forgot' && (
-          <SupportButton
-            key={screen === 'login' ? 'support-login' : 'support-app'}
-            containerRef={frameRef}
-            initialClassName={
-              screen === 'login'
-                ? 'left-[82.54%] bottom-[12%]'
-                : 'right-2 bottom-[13%]'
-            }
-            sizeClassName="w-[14.5%] aspect-square max-w-[62px] max-h-[62px]"
-            onClick={handleSupportClick}
-          />
+        {/* Animated center-screen feedback message */}
+        {toast && (
+          <div
+            key={toast.id}
+            role="status"
+            className="pointer-events-none animate-popup-bounce absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] w-[82%] max-w-[320px] rounded-xl bg-[#1A1626]/95 border border-[#A855F7]/45 text-white text-[14px] font-semibold leading-relaxed px-5 py-3.5 text-center shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
+          >
+            {toast.text}
+          </div>
         )}
-
-        {/* Floating DRAGON X Signal App Panel Overlay (live WINGO API synced, pure box + bottom dock) */}
+        {/* Exact NeoXclub Dragon X Signal Box + Floating Orb + Bottom Dock */}
         <SignalAppOverlay
           containerRef={frameRef}
           dockElement={dockEl}
@@ -4084,32 +3190,24 @@ export function App() {
             screen === 'promotion' ||
             screen === 'activity'
           }
-          isAuthenticated={screen !== 'login' && screen !== 'register' && screen !== 'forgot'}
+          isAuthenticated={
+            hasValidRegisteredSession() &&
+            screen !== 'login' &&
+            screen !== 'register' &&
+            screen !== 'forgot'
+          }
           uid={activeProfile.uid}
           deposits={deposits}
           signalBoxAlert={signalBoxAlert}
           onGoRegister={(notice) => {
-            setRegisterNotice(notice);
             triggerSignalBoxAlert(notice);
             setScreen('register');
           }}
           onGoDeposit={() => openDepositFrom(screen)}
           onToast={showToast}
         />
-
-        {/* Animated center-screen feedback message (outside Signal Box) */}
-        {toast && (
-          <div
-            key={toast.id}
-            role="status"
-            className="pointer-events-none animate-popup-bounce absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] w-[82%] max-w-[320px] rounded-2xl bg-[#14070a]/95 border border-[#f0b44c]/65 text-[#ffe19c] text-[14px] font-bold leading-relaxed px-5 py-3.5 text-center shadow-[0_18px_46px_rgba(0,0,0,0.55),0_0_24px_rgba(240,180,76,0.2)]"
-          >
-            {toast.text}
-          </div>
-        )}
         </div>
-        {/* Dedicated bottom slot for DRAGON X dock — sits strictly below the club container */}
-        <div ref={setDockEl} className="shrink-0 w-full z-[47]" />
+        <div ref={setDockEl} className="shrink-0 w-full z-40" />
       </div>
     </div>
   );

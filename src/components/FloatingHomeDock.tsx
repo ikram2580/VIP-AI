@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const BASE = import.meta.env.BASE_URL;
-const GIFT_PROMO_IMG = `${BASE}assets/home-float/gift-promo-btn.png`;
-const SUPPORT_IMG = `${BASE}assets/hgnice-support-icon.png`;
+const GIFT_PROMO_IMG = `${BASE}assets/neox/neox-dragon-btn.png`;
+const SUPPORT_IMG = `${BASE}assets/neox/support/ico-7-online.png`;
 
 interface FloatingHomeDockProps {
   containerRef: React.RefObject<HTMLDivElement | null>;

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, ChevronLeft, History, ReceiptText } from 'lucide-react';
 import type { Lang } from './WinGoView';
 import type { DepositRecord } from './DepositView';
 import type { WithdrawRecord, WithdrawSubView } from './WithdrawView';
@@ -18,11 +18,7 @@ interface WalletViewProps {
   onToast: (msg: string) => void;
 }
 
-const BASE = import.meta.env.BASE_URL;
-const ACT_DEPOSIT = `${BASE}assets/wallet-act-deposit.jpg`;
-const ACT_WITHDRAW = `${BASE}assets/wallet-act-withdraw.jpg`;
-const ACT_DEP_HIST = `${BASE}assets/wallet-act-dephist.jpg`;
-const ACT_WITH_HIST = `${BASE}assets/wallet-act-withhist.jpg`;
+
 
 function formatMoney(v: number): string {
   return v.toLocaleString('en-US', {
@@ -267,12 +263,9 @@ export const WalletView: React.FC<WalletViewProps> = ({
               onClick={onOpenDeposit}
               className="flex flex-col items-center cursor-pointer active:opacity-75"
             >
-              <img
-                src={ACT_DEPOSIT}
-                alt=""
-                draggable={false}
-                className="w-[52px] h-[52px] object-contain pointer-events-none select-none"
-              />
+              <span className="w-[52px] h-[52px] rounded-[14px] bg-gradient-to-br from-[#F17AEF] via-[#9F67FA] to-[#4A7CFF] flex items-center justify-center shadow-[0_4px_12px_rgba(159,103,250,0.28)]">
+                <ArrowDownToLine size={24} className="text-white" strokeWidth={2.2} />
+              </span>
               <span className="mt-2 text-[12px] text-[#6E778B] leading-[1.25] text-center">
                 {isBn ? 'ডিপোজিট' : 'Deposit'}
               </span>
@@ -283,12 +276,9 @@ export const WalletView: React.FC<WalletViewProps> = ({
               onClick={() => onOpenWithdraw('main')}
               className="flex flex-col items-center cursor-pointer active:opacity-75"
             >
-              <img
-                src={ACT_WITHDRAW}
-                alt=""
-                draggable={false}
-                className="w-[52px] h-[52px] object-contain pointer-events-none select-none"
-              />
+              <span className="w-[52px] h-[52px] rounded-[14px] bg-gradient-to-br from-[#38BDF8] to-[#3B82F6] flex items-center justify-center shadow-[0_4px_12px_rgba(59,130,246,0.28)]">
+                <ArrowUpFromLine size={24} className="text-white" strokeWidth={2.2} />
+              </span>
               <span className="mt-2 text-[12px] text-[#6E778B] leading-[1.25] text-center">
                 {isBn ? 'উইথড্র' : 'Withdraw'}
               </span>
@@ -299,12 +289,9 @@ export const WalletView: React.FC<WalletViewProps> = ({
               onClick={onOpenDeposit}
               className="flex flex-col items-center cursor-pointer active:opacity-75"
             >
-              <img
-                src={ACT_DEP_HIST}
-                alt=""
-                draggable={false}
-                className="w-[52px] h-[52px] object-contain pointer-events-none select-none"
-              />
+              <span className="w-[52px] h-[52px] rounded-[14px] bg-gradient-to-br from-[#FBBF24] to-[#F59E0B] flex items-center justify-center shadow-[0_4px_12px_rgba(245,158,11,0.28)]">
+                <ReceiptText size={24} className="text-white" strokeWidth={2.2} />
+              </span>
               <span className="mt-2 text-[12px] text-[#6E778B] leading-[1.25] text-center">
                 {isBn ? (
                   <>
@@ -327,12 +314,9 @@ export const WalletView: React.FC<WalletViewProps> = ({
               onClick={() => onOpenWithdraw('history')}
               className="flex flex-col items-center cursor-pointer active:opacity-75"
             >
-              <img
-                src={ACT_WITH_HIST}
-                alt=""
-                draggable={false}
-                className="w-[52px] h-[52px] object-contain pointer-events-none select-none"
-              />
+              <span className="w-[52px] h-[52px] rounded-[14px] bg-gradient-to-br from-[#34D399] to-[#10B981] flex items-center justify-center shadow-[0_4px_12px_rgba(16,185,129,0.28)]">
+                <History size={24} className="text-white" strokeWidth={2.2} />
+              </span>
               <span className="mt-2 text-[12px] text-[#6E778B] leading-[1.25] text-center">
                 {isBn ? (
                   <>

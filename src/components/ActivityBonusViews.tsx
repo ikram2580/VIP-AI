@@ -10,14 +10,16 @@ import {
   X,
   Tv,
   Spade,
+  Coins,
+  Gift,
 } from 'lucide-react';
 import type { Lang } from './WinGoView';
 
 const BASE = import.meta.env.BASE_URL;
-const AWARD_BANNER = `${BASE}assets/bonus/activity-award-banner.jpg`;
-const JACKPOT_BANNER = `${BASE}assets/bonus/super-jackpot-banner.jpg`;
-const JACKPOT_EMPTY = `${BASE}assets/bonus/super-jackpot-empty.jpg`;
-const FIRST_GIFT_BANNER = `${BASE}assets/bonus/first-gift-banner.jpg`;
+const AWARD_BANNER = `${BASE}assets/neox/activity/mem-4-tasks.jpg`;
+const JACKPOT_BANNER = `${BASE}assets/neox/activity/mem-5-jackpot.jpg`;
+const JACKPOT_EMPTY = `${BASE}assets/neox/neox-empty-records.png`;
+const FIRST_GIFT_BANNER = `${BASE}assets/neox/activity/mem-2-nextdep.jpg`;
 
 export interface MissionDef {
   id: string;
@@ -920,9 +922,7 @@ export const ATTENDANCE_TIERS = [
   { day: 7, reward: 6000 },
 ];
 
-const ATTENDANCE_COIN = `${BASE}assets/bonus/attendance-coin.jpg`;
-const ATTENDANCE_GIFT = `${BASE}assets/bonus/attendance-gift.jpg`;
-const ATTENDANCE_ART = `${BASE}assets/activity/card-attendance.jpg`;
+const ATTENDANCE_ART = `${BASE}assets/neox/activity/mem-8-pass7.jpg`;
 
 interface AttendanceViewProps {
   lang: Lang;
@@ -1061,12 +1061,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 <span className="text-[15px] font-semibold text-[#1E2637] tabular-nums">
                   ৳{tier.reward.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
-                <img
-                  src={ATTENDANCE_COIN}
-                  alt={`Day ${tier.day}`}
-                  draggable={false}
-                  className="my-2.5 w-[44px] h-[44px] rounded-full object-contain"
-                />
+                <span className="my-2.5 w-[44px] h-[44px] rounded-full bg-gradient-to-br from-[#FCD34D] to-[#F59E0B] flex items-center justify-center shadow-[0_3px_10px_rgba(245,158,11,0.35)]">
+                  <Coins size={22} className="text-white" strokeWidth={2} />
+                </span>
                 <span
                   className={`text-[12.5px] font-medium ${
                     done ? 'text-[#18B660]' : 'text-[#6C7589]'
@@ -1096,12 +1093,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 : 'bg-white border-transparent'
             }`}
           >
-            <img
-              src={ATTENDANCE_GIFT}
-              alt="Day 7 gift"
-              draggable={false}
-              className="w-[116px] h-auto object-contain shrink-0"
-            />
+            <span className="w-[74px] h-[74px] rounded-[16px] bg-gradient-to-br from-[#F17AEF] via-[#9F67FA] to-[#4A7CFF] flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(159,103,250,0.3)]">
+              <Gift size={36} className="text-white" strokeWidth={1.8} />
+            </span>
             <div className="flex-1 flex flex-col items-center justify-center pr-2">
               <div className="flex items-center gap-3 w-full justify-center">
                 <span className="h-[1px] flex-1 max-w-[24px] bg-[#E5E7EB]" />

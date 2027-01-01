@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Crown, Fish, Gamepad2, Ticket, Trophy, Video } from 'lucide-react';
 import type { Lang } from './WinGoView';
 
 interface GameStatsViewProps {
@@ -18,15 +18,13 @@ interface StoredBet {
 }
 
 const BETS_KEY = 'hgnice_wingo_bets_v3';
-const BASE = import.meta.env.BASE_URL;
-
 const CATEGORIES = [
-  { key: 'lottery', label: 'lottery', labelBn: 'লটারি', icon: `${BASE}assets/stat-lottery.jpg` },
-  { key: 'video', label: 'video', labelBn: 'ভিডিও', icon: `${BASE}assets/stat-video.jpg` },
-  { key: 'slot', label: 'Slot', labelBn: 'স্লট', icon: `${BASE}assets/stat-slot.jpg` },
-  { key: 'fish', label: 'Fish', labelBn: 'ফিশ', icon: `${BASE}assets/stat-fish.jpg` },
-  { key: 'sport', label: 'sport', labelBn: 'স্পোর্ট', icon: `${BASE}assets/stat-sport.jpg` },
-  { key: 'chess', label: 'ChessCard', labelBn: 'চেসকার্ড', icon: `${BASE}assets/stat-chess.jpg` },
+  { key: 'lottery', label: 'lottery', labelBn: 'লটারি', Icon: Ticket },
+  { key: 'video', label: 'video', labelBn: 'ভিডিও', Icon: Video },
+  { key: 'slot', label: 'Slot', labelBn: 'স্লট', Icon: Gamepad2 },
+  { key: 'fish', label: 'Fish', labelBn: 'ফিশ', Icon: Fish },
+  { key: 'sport', label: 'sport', labelBn: 'স্পোর্ট', Icon: Trophy },
+  { key: 'chess', label: 'ChessCard', labelBn: 'চেসকার্ড', Icon: Crown },
 ] as const;
 
 const TABS: { id: StatsRange; en: string; bn: string }[] = [
@@ -121,25 +119,25 @@ export const GameStatsView: React.FC<GameStatsViewProps> = ({ lang, onBack }) =>
   }, [range]);
 
   return (
-    <div className="relative w-full h-full flex flex-col bg-[#F7F8FF]">
-      {/* Mathematically centered header */}
-      <div className="relative h-[48px] shrink-0 bg-white flex items-center justify-between px-3">
+    <div className="relative w-full h-full flex flex-col bg-[#131313] select-none">
+      {/* Dark NeoXclub Header */}
+      <header className="relative h-[54px] shrink-0 bg-[#1F1F1F] flex items-center justify-between px-3">
         <button
           type="button"
           aria-label="Back"
           onClick={onBack}
-          className="w-8 h-8 flex items-center justify-center text-[#1E2637] cursor-pointer z-10"
+          className="w-9 h-9 -ml-1 flex items-center justify-center text-white rounded-full active:bg-white/10 cursor-pointer z-10"
         >
-          <ChevronLeft size={22} strokeWidth={1.9} />
+          <ChevronLeft size={26} strokeWidth={2.2} />
         </button>
-        <span className="absolute left-1/2 -translate-x-1/2 text-[17px] font-medium text-[#1E2637] whitespace-nowrap">
-          {isBn ? 'গেম স্ট্যাটিসটিক্স' : 'Game statistics'}
+        <span className="absolute left-1/2 -translate-x-1/2 text-[18px] font-bold text-white whitespace-nowrap">
+          {isBn ? 'গেম পরিসংখ্যান' : 'Game Statistics'}
         </span>
-        <span className="w-8" />
-      </div>
+        <span className="w-9" />
+      </header>
 
       {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto px-3.5 pt-3 pb-6">
+      <div className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-6">
         {/* 4 pill tabs */}
         <div className="grid grid-cols-4 gap-2 mb-3.5">
           {TABS.map((t) => {
@@ -151,12 +149,15 @@ export const GameStatsView: React.FC<GameStatsViewProps> = ({ lang, onBack }) =>
                 onClick={() => setRange(t.id)}
                 className={`h-[34px] rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap px-1 ${
                   active
-                    ? 'text-white shadow-[0_2px_8px_rgba(250,97,96,0.28)]'
-                    : 'bg-white text-[#6C7589]'
+                    ? 'text-white shadow-[0_2px_10px_rgba(159,103,250,0.35)]'
+                    : 'bg-[#1F1F1F] border border-[#2B2B2E] text-[#A0A0AA]'
                 }`}
                 style={
                   active
-                    ? { background: 'linear-gradient(90deg, #FA6160 0%, #FF8F7F 100%)' }
+                    ? {
+                        background:
+                          'linear-gradient(90deg, #E879F9 0%, #9F67FA 52%, #6366F1 100%)',
+                      }
                     : undefined
                 }
               >
@@ -167,17 +168,17 @@ export const GameStatsView: React.FC<GameStatsViewProps> = ({ lang, onBack }) =>
         </div>
 
         {/* Summary total bet card */}
-        <div className="bg-white rounded-[10px] py-[28px] px-4 text-center mb-3.5 shadow-[0_2px_10px_rgba(30,38,55,0.03)]">
-          <div className="text-[24px] font-semibold text-[#F5A84E] tabular-nums leading-tight">
+        <div className="bg-[#1F1F1F] border border-[#2B2B2E] rounded-[12px] py-[26px] px-4 text-center mb-3.5">
+          <div className="text-[24px] font-bold text-[#EAC017] tabular-nums leading-tight">
             {formatMoney(lotteryStats.totalBet)}
           </div>
-          <div className="text-[14px] text-[#6C7589] mt-1.5">
+          <div className="text-[13.5px] text-[#A0A0AA] mt-1.5">
             {isBn ? 'মোট বেট' : 'Total bet'}
           </div>
         </div>
 
         {/* Category breakdown card */}
-        <div className="bg-white rounded-[10px] px-4 py-4 space-y-[22px] shadow-[0_2px_10px_rgba(30,38,55,0.03)]">
+        <div className="bg-[#1F1F1F] border border-[#2B2B2E] rounded-[12px] px-4 py-4 space-y-[22px]">
           {CATEGORIES.map((cat) => {
             const isLottery = cat.key === 'lottery';
             const total = isLottery ? lotteryStats.totalBet : 0;
@@ -188,70 +189,63 @@ export const GameStatsView: React.FC<GameStatsViewProps> = ({ lang, onBack }) =>
               <div key={cat.key}>
                 {/* Category header */}
                 <div className="flex items-center gap-2.5 mb-2.5">
-                  <img
-                    src={cat.icon}
-                    alt={cat.label}
-                    draggable={false}
-                    className="w-[26px] h-[26px] object-contain shrink-0 mix-blend-multiply select-none pointer-events-none"
-                  />
-                  <span className="text-[15.5px] font-semibold text-[#1E2637] leading-none">
+                  <span className="w-[26px] h-[26px] rounded-[7px] bg-gradient-to-br from-[#E879F9] via-[#9F67FA] to-[#6366F1] flex items-center justify-center shrink-0">
+                    <cat.Icon size={14} className="text-white" strokeWidth={2.2} />
+                  </span>
+                  <span className="text-[15.5px] font-semibold text-white leading-none">
                     {isBn ? cat.labelBn : cat.label}
                   </span>
                 </div>
 
-                {/* Vertical dotted timeline with 3 concentric coral dots */}
+                {/* Vertical dotted timeline with purple dots */}
                 <div className="relative pl-1 space-y-2.5">
-                  {/* Dashed connector line between center of dot 1 and dot 3 */}
                   <span
                     aria-hidden="true"
-                    className="absolute left-[13px] top-[11px] bottom-[11px] border-l border-dashed border-[#FCA8A6]"
+                    className="absolute left-[13px] top-[11px] bottom-[11px] border-l border-dashed border-[#9F67FA]/55"
                   />
 
-                  {/* Row 1: Total bet */}
                   <div className="relative flex items-center justify-between text-[14px] leading-[22px]">
                     <div className="flex items-center gap-3.5">
                       <span className="relative z-10 w-[18px] flex items-center justify-center shrink-0">
-                        <span className="w-[11px] h-[11px] rounded-full border-[1.5px] border-[#FA6160] bg-white flex items-center justify-center">
-                          <span className="w-[5px] h-[5px] rounded-full bg-[#FA6160]" />
+                        <span className="w-[11px] h-[11px] rounded-full border-[1.5px] border-[#A78BFA] bg-[#1F1F1F] flex items-center justify-center">
+                          <span className="w-[5px] h-[5px] rounded-full bg-[#A78BFA]" />
                         </span>
                       </span>
-                      <span className="text-[#6C7589]">{isBn ? 'মোট বেট' : 'Total bet'}</span>
+                      <span className="text-[#A0A0AA]">{isBn ? 'মোট বেট' : 'Total bet'}</span>
                     </div>
-                    <span className="text-[#1E2637] font-medium tabular-nums">
+                    <span className="text-white font-medium tabular-nums">
                       {formatMoney(total)}
                     </span>
                   </div>
 
-                  {/* Row 2: Number of bets */}
                   <div className="relative flex items-center justify-between text-[14px] leading-[22px]">
                     <div className="flex items-center gap-3.5">
                       <span className="relative z-10 w-[18px] flex items-center justify-center shrink-0">
-                        <span className="w-[11px] h-[11px] rounded-full border-[1.5px] border-[#FA6160]/60 bg-white flex items-center justify-center">
-                          <span className="w-[5px] h-[5px] rounded-full bg-[#FA6160]/55" />
+                        <span className="w-[11px] h-[11px] rounded-full border-[1.5px] border-[#A78BFA]/70 bg-[#1F1F1F] flex items-center justify-center">
+                          <span className="w-[5px] h-[5px] rounded-full bg-[#A78BFA]/65" />
                         </span>
                       </span>
-                      <span className="text-[#6C7589]">
+                      <span className="text-[#A0A0AA]">
                         {isBn ? 'বেটের সংখ্যা' : 'Number of bets'}
                       </span>
                     </div>
-                    <span className="text-[#1E2637] font-medium tabular-nums">
+                    <span className="text-white font-medium tabular-nums">
                       {betsCount}
                     </span>
                   </div>
 
-                  {/* Row 3: Winning amount */}
                   <div className="relative flex items-center justify-between text-[14px] leading-[22px]">
                     <div className="flex items-center gap-3.5">
                       <span className="relative z-10 w-[18px] flex items-center justify-center shrink-0">
-                        <span className="w-[11px] h-[11px] rounded-full border-[1.5px] border-[#FA6160]/40 bg-white flex items-center justify-center">
-                          <span className="w-[5px] h-[5px] rounded-full bg-[#FA6160]/35" />
+                        <span className="w-[11px] h-[11px] rounded-full border-[1.5px] border-[#A78BFA]/45 bg-[#1F1F1F] flex items-center justify-center">
+                          <span className="w-[5px] h-[5px] rounded-full bg-[#A78BFA]/40" />
                         </span>
                       </span>
-                      <span className="text-[#6C7589]">
+                      <span className="text-[#A0A0AA]">
                         {isBn ? 'জেতার পরিমাণ' : 'Winning amount'}
                       </span>
                     </div>
-                    <span className="text-[#FA5D5D] font-medium tabular-nums">
+                    <span className="text-[#22C55E] font-medium tabular-nums">
                       {formatMoney(winAmt)}
                     </span>
                   </div>
