@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Check } from 'lucide-react';
 
 const BASE = import.meta.env.BASE_URL;
@@ -18,27 +18,21 @@ interface CloudflareTurnstileProps {
   delayMs?: number;
 }
 
-const DOT_ANGLES = [0, 36, 72, 108, 144, 180, 216, 252, 288, 324];
+const DOT_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 
 export const CloudflareTurnstileOverlay: React.FC<CloudflareTurnstileProps> = ({
   status,
   onStatusChange,
   topPercent,
   heightPercent,
-  delayMs = 3600,
+  delayMs = 3200,
 }) => {
-  const [activeDot, setActiveDot] = useState(0);
-
   useEffect(() => {
     if (status !== 'verifying') return;
-    const stepTimer = window.setInterval(() => {
-      setActiveDot((prev) => (prev + 1) % DOT_ANGLES.length);
-    }, 140);
     const doneTimer = window.setTimeout(() => {
       onStatusChange('verified');
     }, delayMs);
     return () => {
-      window.clearInterval(stepTimer);
       window.clearTimeout(doneTimer);
     };
   }, [status, delayMs, onStatusChange]);
@@ -49,7 +43,6 @@ export const CloudflareTurnstileOverlay: React.FC<CloudflareTurnstileProps> = ({
       aria-label={status === 'verified' ? 'Verified' : 'Verifying security check'}
       onClick={() => {
         if (status === 'verified') {
-          setActiveDot(0);
           onStatusChange('verifying');
         }
       }}
@@ -63,21 +56,30 @@ export const CloudflareTurnstileOverlay: React.FC<CloudflareTurnstileProps> = ({
     >
       {status === 'verifying' ? (
         <>
+          <style>{`
+            @keyframes cfTurnstileDot {
+              0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+              50% { opacity: 0.25; transform: translate(-50%, -50%) scale(0.72); }
+            }
+          `}</style>
           <span
             aria-hidden="true"
             className="relative w-[clamp(26px,7vw,31px)] h-[clamp(26px,7vw,31px)] shrink-0"
           >
             {DOT_ANGLES.map((deg, idx) => {
-              // All 10 dots stay the exact same size; only a gentle opacity wave rotates slowly clockwise
-              const dist = (activeDot - idx + DOT_ANGLES.length) % DOT_ANGLES.length;
-              const opacity = Math.max(0.38, 1 - dist * 0.068);
+              const rad = ((deg - 90) * Math.PI) / 180;
+              const radiusPct = 36;
+              const x = 50 + Math.cos(rad) * radiusPct;
+              const y = 50 + Math.sin(rad) * radiusPct;
+              const delay = (idx * 0.115).toFixed(3);
               return (
                 <span
                   key={deg}
-                  className="absolute left-1/2 top-1/2 w-[clamp(4px,1.1vw,4.8px)] h-[clamp(4px,1.1vw,4.8px)] rounded-full bg-[#22A745] transition-opacity duration-150 ease-linear"
+                  className="absolute w-[clamp(4.4px,1.25vw,5.4px)] h-[clamp(4.4px,1.25vw,5.4px)] rounded-full bg-[#1EA446]"
                   style={{
-                    opacity,
-                    transform: `translate(-50%, -50%) rotate(${deg}deg) translateY(calc(-1 * clamp(9.5px, 2.55vw, 11.5px)))`,
+                    left: `${x.toFixed(2)}%`,
+                    top: `${y.toFixed(2)}%`,
+                    animation: `cfTurnstileDot 0.92s ease-in-out ${delay}s infinite`,
                   }}
                 />
               );
@@ -89,7 +91,7 @@ export const CloudflareTurnstileOverlay: React.FC<CloudflareTurnstileProps> = ({
         </>
       ) : (
         <>
-          <span className="w-[clamp(26px,7.2vw,32px)] h-[clamp(26px,7.2vw,32px)] rounded-full bg-[#22A745] text-white flex items-center justify-center shrink-0">
+          <span className="w-[clamp(26px,7.2vw,32px)] h-[clamp(26px,7.2vw,32px)] rounded-full bg-[#22A745] text-white flex items-center justify-center shrink-0 shadow-[0_0_0_2px_rgba(34,167,69,0.22)]">
             <Check className="w-[64%] h-[64%]" strokeWidth={3.3} />
           </span>
           <span className="text-white text-[clamp(13.5px,3.9vw,16.5px)] font-normal tracking-[0.005em]">

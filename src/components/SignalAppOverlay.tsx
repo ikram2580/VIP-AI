@@ -90,7 +90,7 @@ interface SignalAppOverlayProps {
   deposits: DepositRecord[];
   signalBoxAlert?: SignalBoxAlert | null;
   onGoRegister: (notice: string) => void;
-  onGoDeposit: () => void;
+  onGoDeposit: (presetAmount?: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -142,7 +142,250 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
       return false;
     }
   });
+  const [aviatorUsedRoundIds, setAviatorUsedRoundIds] = useState<string[]>(() => {
+    try {
+      if (!uid) return [];
+      const raw = localStorage.getItem(`neox_aviator_signal_usage_v1_${uid}`);
+      const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const prevAviatorRoundRef = useRef(aviatorSnap.forecast.roundId);
+
+  // Per-user game lock: with ৳500–৳699 deposit, user can claim signals in ONE game only (WinGo OR Aviator).
+  // Total verified deposit >= ৳700 unlocks BOTH games simultaneously!
+  const [signalGameLock, setSignalGameLock] = useState<'wingo' | 'aviator' | null>(() => {
+    try {
+      if (!uid) return null;
+      const raw = localStorage.getItem(`neox_signal_game_lock_v1_${uid}`);
+      return raw === 'wingo' || raw === 'aviator' ? raw : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Sync Aviator signal credit history & game lock whenever active uid changes
+  useEffect(() => {
+    if (!uid) {
+      setAviatorUsedRoundIds([]);
+      setSignalGameLock(null);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`neox_aviator_signal_usage_v1_${uid}`);
+      const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+      setAviatorUsedRoundIds(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setAviatorUsedRoundIds([]);
+    }
+    try {
+      const rawLock = localStorage.getItem(`neox_signal_game_lock_v1_${uid}`);
+      setSignalGameLock(rawLock === 'wingo' || rawLock === 'aviator' ? rawLock : null);
+    } catch {
+      setSignalGameLock(null);
+    }
+  }, [uid]);
+
+  const persistGameLock = useCallback(
+    (game: 'wingo' | 'aviator') => {
+      setSignalGameLock((prev) => {
+        if (prev) return prev;
+        try {
+          if (uid) localStorage.setItem(`neox_signal_game_lock_v1_${uid}`, game);
+        } catch {
+          // ignore
+        }
+        return game;
+      });
+    },
+    [uid]
+  );
+
+  // Total verified deposit sum for this user (determines ৳700 dual-game unlock!)
+  const totalVerifiedDepositAmount = useMemo(
+    () =>
+      deposits
+        .filter(
+          (d) =>
+            d.status === 'complete' &&
+            Number.isFinite(d.amount) &&
+            d.amount > 0 &&
+            Boolean(uid && d.userUid === uid)
+        )
+        .reduce((sum, d) => sum + Number(d.amount), 0),
+    [deposits, uid]
+  );
+
+  const dualGameUnlocked = totalVerifiedDepositAmount >= 700;
+  const wingoBlockedByAviatorLock =
+    !dualGameUnlocked && signalGameLock === 'aviator';
+  const aviatorBlockedByWingoLock =
+    !dualGameUnlocked && signalGameLock === 'wingo';
+
+  // ৳500+ verified deposit unlocks Aviator Signal: 1 credit per ৳500 deposited
+  // (< ৳500 deposits allow playing Aviator & seeing live preview, but Signal stays LOCKED)
+  // Balance below ৳10 (Aviator min bet) automatically disables Aviator signal!
+  const aviatorEntitlement = useMemo(() => {
+    const verified = deposits.filter(
+      (d) =>
+        d.status === 'complete' &&
+        Number.isFinite(d.amount) &&
+        d.amount >= 500 &&
+        Boolean(uid && d.userUid === uid)
+    );
+    const totalCredits = verified.reduce(
+      (sum, d) => sum + Math.floor(Number(d.amount) / 500),
+      0
+    );
+    const usedCredits = aviatorUsedRoundIds.length;
+    const remainingCredits = Math.max(0, totalCredits - usedCredits);
+    const unlockedBy500 = totalCredits > 0;
+    const lowBalance = !Number.isFinite(balance) || balance < 10;
+    const currentRoundAlreadyGranted = aviatorUsedRoundIds.includes(
+      aviatorSnap.forecast.roundId
+    );
+    return {
+      unlockedBy500,
+      dualGameUnlocked,
+      blockedByWingoLock: aviatorBlockedByWingoLock,
+      lowBalance,
+      totalCredits,
+      usedCredits,
+      remainingCredits,
+      currentRoundAlreadyGranted,
+      canRevealNow:
+        unlockedBy500 &&
+        !aviatorBlockedByWingoLock &&
+        !lowBalance &&
+        (remainingCredits > 0 || currentRoundAlreadyGranted),
+    };
+  }, [
+    deposits,
+    uid,
+    aviatorUsedRoundIds,
+    aviatorSnap.forecast.roundId,
+    dualGameUnlocked,
+    aviatorBlockedByWingoLock,
+    balance,
+  ]);
+
+  // Auto-stop Aviator signal immediately whenever balance falls below minimum bet (৳10)
+  useEffect(() => {
+    if (isAviatorMode && aviatorEntitlement.lowBalance) {
+      if (aviatorAutoSignal) setAviatorAutoSignal(false);
+      if (aviatorSignalRevealed) setAviatorSignalRevealed(false);
+    }
+  }, [isAviatorMode, aviatorEntitlement.lowBalance, aviatorAutoSignal, aviatorSignalRevealed]);
+
+  const tryRevealAviatorSignal = useCallback(
+    (roundId: string, tier: string, silentIfExhausted = false): boolean => {
+      if (aviatorEntitlement.lowBalance) {
+        setAviatorAutoSignal(false);
+        setAviatorSignalRevealed(false);
+        if (!silentIfExhausted) {
+          onToast(
+            isBn
+              ? 'ব্যালেন্স ৳১০-এর নিচে থাকায় এভিয়েটর সিগন্যাল বন্ধ হয়েছে। আগে ডিপোজিট করুন!'
+              : 'Balance below ৳10 — Aviator signal auto-stopped. Please deposit!'
+          );
+          setPanelTab('signal');
+          setPanelOpen(true);
+        }
+        return false;
+      }
+
+      if (!aviatorEntitlement.unlockedBy500) {
+        if (!silentIfExhausted) {
+          onToast(
+            isBn
+              ? 'এভিয়েটর সিগন্যাল আনলক করতে সর্বনিম্ন ৳৫০০ ডিপোজিট করুন!'
+              : 'Minimum ৳500 deposit is required to unlock Aviator Signal!'
+          );
+          setPanelTab('signal');
+          setPanelOpen(true);
+        }
+        return false;
+      }
+
+      if (aviatorEntitlement.blockedByWingoLock) {
+        setAviatorAutoSignal(false);
+        setAviatorSignalRevealed(false);
+        if (!silentIfExhausted) {
+          onToast(
+            isBn
+              ? '৳৫০০ ডিপোজিটে আপনি উইনগোতে সিগন্যাল নিয়েছেন! দুটি একসাথে নিতে ৳৭০০ ডিপোজিট করুন।'
+              : 'Signal locked to WinGo on ৳500 deposit! Deposit ৳700 to unlock both games.'
+          );
+          setPanelTab('signal');
+          setPanelOpen(true);
+        }
+        return false;
+      }
+
+      const alreadyGranted = aviatorUsedRoundIds.includes(roundId);
+      if (alreadyGranted) {
+        setAviatorSignalRevealed(true);
+        setMinimized(false);
+        return true;
+      }
+
+      if (aviatorEntitlement.remainingCredits <= 0) {
+        if (!silentIfExhausted) {
+          onToast(
+            isBn
+              ? 'আপনার এভিয়েটর সিগন্যাল শেষ! নতুন সিগন্যাল পেতে ৳৫০০ ডিপোজিট করুন।'
+              : 'Aviator signal limit reached! Deposit ৳500 for another signal.'
+          );
+          setPanelTab('signal');
+          setPanelOpen(true);
+        }
+        return false;
+      }
+
+      // Lock to Aviator if user has < ৳700 total verified deposit
+      if (!dualGameUnlocked) {
+        persistGameLock('aviator');
+      }
+
+      // Skip trap rounds warn the user WITHOUT consuming their paid win credit!
+      if (tier === 'skip') {
+        setAviatorSignalRevealed(true);
+        setMinimized(false);
+        return true;
+      }
+
+      // Consume 1 Aviator signal credit for this round
+      setAviatorUsedRoundIds((prev) => {
+        if (prev.includes(roundId)) return prev;
+        const next = [...prev, roundId];
+        try {
+          if (uid) {
+            localStorage.setItem(
+              `neox_aviator_signal_usage_v1_${uid}`,
+              JSON.stringify(next)
+            );
+          }
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      setAviatorSignalRevealed(true);
+      setMinimized(false);
+      return true;
+    },
+    [
+      aviatorEntitlement,
+      aviatorUsedRoundIds,
+      dualGameUnlocked,
+      isBn,
+      onToast,
+      persistGameLock,
+      uid,
+    ]
+  );
 
   const [apiState, setApiState] = useState<LiveWinGoState>(() =>
     buildLiveWinGoStateSync(activeMarketMode)
@@ -273,11 +516,22 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     if (activeScreen === 'aviator' && prev !== 'aviator' && isAuthenticated) {
       setMinimized(false);
       setLocalBoxNotice(null);
-      setAviatorSignalRevealed(aviatorAutoSignal);
+      if (aviatorAutoSignal && aviatorEntitlement.canRevealNow) {
+        setAviatorSignalRevealed(true);
+      } else {
+        setAviatorSignalRevealed(false);
+      }
     } else if (prev === 'aviator' && activeScreen !== 'aviator') {
       setAviatorSignalRevealed(false);
     }
-  }, [activeScreen, isAuthenticated, entitlement.remainingTotal, entitlement.dailyLimitReached, aviatorAutoSignal]);
+  }, [
+    activeScreen,
+    isAuthenticated,
+    entitlement.remainingTotal,
+    entitlement.dailyLimitReached,
+    aviatorAutoSignal,
+    aviatorEntitlement.canRevealNow,
+  ]);
 
   useEffect(() => {
     if (!isAviatorMode) return;
@@ -287,7 +541,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     return () => unsub();
   }, [isAviatorMode]);
 
-  // Persist Auto-Active mode & automatically reveal/hide target on round change (crash -> next round)
+  // Persist Auto-Active mode & disable automatically if locked / credits exhausted
   useEffect(() => {
     try {
       localStorage.setItem('neox_aviator_auto_signal_v1', aviatorAutoSignal ? '1' : '0');
@@ -301,14 +555,25 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
     const nextRound = aviatorSnap.forecast.roundId;
     if (prevAviatorRoundRef.current !== nextRound) {
       prevAviatorRoundRef.current = nextRound;
-      if (aviatorAutoSignal) {
-        setAviatorSignalRevealed(true);
+      if (aviatorAutoSignal && aviatorEntitlement.unlockedBy500) {
+        const revealed = tryRevealAviatorSignal(nextRound, aviatorSnap.forecast.tier, true);
+        if (!revealed) {
+          setAviatorSignalRevealed(false);
+          setAviatorAutoSignal(false);
+        }
       } else {
-        // Manual mode: hide target on next round until user clicks Signal again
+        // Manual mode or locked: hide target on next round until unlocked & clicked
         setAviatorSignalRevealed(false);
       }
     }
-  }, [isAviatorMode, aviatorSnap.forecast.roundId, aviatorAutoSignal]);
+  }, [
+    isAviatorMode,
+    aviatorSnap.forecast.roundId,
+    aviatorSnap.forecast.tier,
+    aviatorAutoSignal,
+    aviatorEntitlement.unlockedBy500,
+    tryRevealAviatorSignal,
+  ]);
 
   const clampBox = useCallback(
     (x: number, y: number, isOrb: boolean) => {
@@ -1517,24 +1782,41 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
 
   const handleUnlockSignal = () => {
     if (!isAuthenticated) {
-      setPanelOpen(false);
       setLocalBoxNotice('Register a New Account');
       setMinimized(false);
-      onToast('আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।');
-      onGoRegister('আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।');
+      setPanelTab('signal');
+      setPanelOpen(true);
+      onToast(
+        isBn
+          ? 'সিগন্যাল রুলস দেখে আগে রেজিস্ট্রেশন করুন।'
+          : 'Check signal rules & register a new account first.'
+      );
       return;
     }
 
-    if (!Number.isFinite(balance) || balance <= 0) {
+    if (!Number.isFinite(balance) || balance < 1) {
       setPanelOpen(false);
-      setLocalBoxNotice('Deposit Required');
+      setLocalBoxNotice(isBn ? 'ব্যালেন্স নেই — সিগন্যাল বন্ধ' : 'Low Balance — Stopped');
       setMinimized(false);
       onToast(
         isBn
-          ? 'অ্যাকাউন্টে ব্যালেন্স নেই! আগে ডিপোজিট করুন।'
-          : 'Insufficient balance! Please deposit first.'
+          ? 'অ্যাকাউন্টে ন্যূনতম ব্যালেন্স নেই! সিগন্যাল বন্ধ হয়েছে, আগে ডিপোজিট করুন।'
+          : 'Balance below ৳1! Signal auto-stopped. Please deposit first.'
       );
-      onGoDeposit();
+      onGoDeposit('100');
+      return;
+    }
+
+    if (wingoBlockedByAviatorLock) {
+      setLocalBoxNotice(isBn ? '৳৭০০ ডিপোজিটে উভয় গেম আনলক' : '৳700 for Both Games');
+      setMinimized(false);
+      setPanelTab('signal');
+      setPanelOpen(true);
+      onToast(
+        isBn
+          ? '৳৫০০ ডিপোজিটে আপনি এভিয়েটরে সিগন্যাল নিয়েছেন! দুটি একসাথে নিতে ৳৭০০ ডিপোজিট করুন।'
+          : 'Locked to Aviator on ৳500 deposit! Deposit ৳700 to unlock both games.'
+      );
       return;
     }
 
@@ -1548,7 +1830,7 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           ? 'সিগন্যালের লিমিট শেষ হয়ে গেছে! নতুন সিগন্যাল নিতে ডিপোজিট করুন।'
           : 'Signal limit reached! Please deposit again to get more signals.'
       );
-      onGoDeposit();
+      onGoDeposit('100');
       return;
     }
 
@@ -1615,6 +1897,9 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           source: apiState.source,
         };
 
+    if (!dualGameUnlocked) {
+      persistGameLock('wingo');
+    }
     const nextUsage = recordSignalUsage(uid, quota.depositId, quota.mode, entry.dateKey);
     setUsageMap(nextUsage);
     setSignalLog((prev) => [entry, ...prev].slice(0, 20));
@@ -1725,9 +2010,46 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           type="button"
           onClick={() => {
             if (isAviatorMode) {
-              if (!aviatorSignalRevealed) {
-                setAviatorSignalRevealed(true);
+              if (aviatorEntitlement.lowBalance) {
+                setAviatorAutoSignal(false);
+                setAviatorSignalRevealed(false);
+                onToast(
+                  isBn
+                    ? 'ব্যালেন্স ৳১০-এর নিচে! সিগন্যাল বন্ধ হয়েছে, আগে ডিপোজিট করুন।'
+                    : 'Balance below ৳10! Signal auto-stopped. Please deposit.'
+                );
                 setMinimized(false);
+                setPanelTab('signal');
+                setPanelOpen(true);
+                return;
+              }
+              if (!aviatorEntitlement.unlockedBy500) {
+                onToast(
+                  isBn
+                    ? 'এভিয়েটর সিগন্যাল আনলক করতে সর্বনিম্ন ৳৫০০ ডিপোজিট করুন!'
+                    : 'Minimum ৳500 deposit is required to unlock Aviator Signal!'
+                );
+                setMinimized(false);
+                setPanelTab('signal');
+                setPanelOpen(true);
+                return;
+              }
+              if (aviatorEntitlement.blockedByWingoLock) {
+                onToast(
+                  isBn
+                    ? '৳৫০০ ডিপোজিটে উইনগোতে সিগন্যাল নেওয়া হয়েছে! দুটি একসাথে নিতে ৳৭০০ ডিপোজিট করুন।'
+                    : 'Locked to WinGo on ৳500 deposit! Deposit ৳700 for both.'
+                );
+                setMinimized(false);
+                setPanelTab('signal');
+                setPanelOpen(true);
+                return;
+              }
+              if (!aviatorSignalRevealed) {
+                tryRevealAviatorSignal(
+                  aviatorSnap.forecast.roundId,
+                  aviatorSnap.forecast.tier
+                );
                 return;
               }
               setMinimized(false);
@@ -1744,16 +2066,39 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
               : 'linear-gradient(180deg, #b80b16, #7d050c)',
           }}
         >
-          <Sparkles className="w-2.5 h-2.5 shrink-0" />
+          {isAviatorMode &&
+          (!aviatorEntitlement.unlockedBy500 ||
+            aviatorEntitlement.blockedByWingoLock ||
+            aviatorEntitlement.lowBalance) ? (
+            <Lock className="w-2.5 h-2.5 shrink-0" />
+          ) : (
+            <Sparkles className="w-2.5 h-2.5 shrink-0" />
+          )}
           <span>
             {isAviatorMode
-              ? !aviatorSignalRevealed
+              ? aviatorEntitlement.lowBalance
                 ? isBn
-                  ? 'সিগন্যাল'
-                  : 'Signal'
+                  ? 'ব্যালেন্স কম'
+                  : 'Low Bal'
+                : !aviatorEntitlement.unlockedBy500
+                ? isBn
+                  ? 'লক (৳৫০০)'
+                  : 'Lock (৳500)'
+                : aviatorEntitlement.blockedByWingoLock
+                ? isBn
+                  ? 'লক (৳৭০০)'
+                  : 'Lock (৳700)'
+                : !aviatorSignalRevealed
+                ? isBn
+                  ? `সিগন্যাল (${aviatorEntitlement.remainingCredits})`
+                  : `Signal (${aviatorEntitlement.remainingCredits})`
                 : isBn
                 ? `এভিয়েটর ${aviatorSnap.forecast.tier === 'skip' ? 'স্কিপ' : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}`
                 : `Aviator ${aviatorSnap.forecast.tier === 'skip' ? 'SKIP' : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}`
+              : wingoBlockedByAviatorLock
+              ? isBn
+                ? 'লক (৳৭০০)'
+                : 'Lock (৳700)'
               : entitlement.remainingTotal > 0
               ? isBn
                 ? `সিগন্যাল (${entitlement.remainingTotal})`
@@ -1768,24 +2113,52 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           <button
             type="button"
             onClick={() => {
+              if (
+                aviatorEntitlement.lowBalance ||
+                !aviatorEntitlement.unlockedBy500 ||
+                aviatorEntitlement.blockedByWingoLock
+              ) {
+                setAviatorAutoSignal(false);
+                onToast(
+                  aviatorEntitlement.lowBalance
+                    ? isBn
+                      ? 'ব্যালেন্স ৳১০-এর নিচে থাকায় অটো সিগন্যাল বন্ধ হয়েছে!'
+                      : 'Balance below ৳10 — Auto Signal disabled.'
+                    : aviatorEntitlement.blockedByWingoLock
+                    ? isBn
+                      ? 'দুটি গেমে একসাথে সিগন্যাল নিতে ৳৭০০ ডিপোজিট করুন!'
+                      : 'Deposit ৳700 to unlock both WinGo & Aviator!'
+                    : isBn
+                    ? 'অটো সিগন্যাল চালু করতে সর্বনিম্ন ৳৫০০ ডিপোজিট করুন!'
+                    : 'Deposit ৳500 to unlock Auto Signal!'
+                );
+                setPanelTab('signal');
+                setPanelOpen(true);
+                return;
+              }
               setAviatorAutoSignal((prev) => {
                 const next = !prev;
                 if (next) {
-                  setAviatorSignalRevealed(true);
-                  setMinimized(false);
+                  const ok = tryRevealAviatorSignal(
+                    aviatorSnap.forecast.roundId,
+                    aviatorSnap.forecast.tier
+                  );
+                  if (!ok) return false;
                 }
                 return next;
               });
             }}
             className={`min-h-[30px] px-2 rounded-[4px] text-[9.5px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border active:scale-95 touch-manipulation transition-colors ${
-              aviatorAutoSignal
+              aviatorAutoSignal && aviatorEntitlement.canRevealNow
                 ? 'bg-[#174A12] border-[#52E028] text-[#B7FFA3] shadow-[0_0_10px_rgba(82,224,40,0.35)]'
                 : 'bg-[#1A0D0E] border-[#f0b44c]/35 text-white/80'
             }`}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                aviatorAutoSignal ? 'bg-[#52E028] animate-pulse' : 'bg-white/40'
+                aviatorAutoSignal && aviatorEntitlement.unlockedBy500
+                  ? 'bg-[#52E028] animate-pulse'
+                  : 'bg-white/40'
               }`}
             />
             <span>{isBn ? 'অটো' : 'AUTO'}</span>
@@ -1809,11 +2182,15 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
           type="button"
           onClick={() => {
             if (!isAuthenticated) {
-              setPanelOpen(false);
               setLocalBoxNotice('Register a New Account');
               setMinimized(false);
-              onToast('আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।');
-              onGoRegister('আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।');
+              setPanelTab('signal');
+              setPanelOpen(true);
+              onToast(
+                isBn
+                  ? 'সিগন্যাল নিয়মাবলি দেখে আগে রেজিস্ট্রেশন করুন।'
+                  : 'Check signal rules & register a new account first.'
+              );
               return;
             }
             setPanelTab('log');
@@ -1963,8 +2340,36 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                   <AviatorMiniRadar
                     snap={aviatorSnap}
                     isBn={isBn}
-                    showTarget={aviatorSignalRevealed}
-                    autoActive={aviatorAutoSignal}
+                    showTarget={
+                      aviatorSignalRevealed &&
+                      aviatorEntitlement.unlockedBy500 &&
+                      !aviatorEntitlement.blockedByWingoLock &&
+                      !aviatorEntitlement.lowBalance
+                    }
+                    autoActive={aviatorAutoSignal && aviatorEntitlement.canRevealNow}
+                    locked={
+                      aviatorEntitlement.lowBalance ||
+                      !aviatorEntitlement.unlockedBy500 ||
+                      aviatorEntitlement.blockedByWingoLock ||
+                      (!aviatorSignalRevealed && aviatorEntitlement.remainingCredits <= 0)
+                    }
+                    lockedHint={
+                      aviatorEntitlement.lowBalance
+                        ? isBn
+                          ? 'ব্যালেন্স কম — সিগন্যাল বন্ধ'
+                          : 'Low Balance — Stopped'
+                        : !aviatorEntitlement.unlockedBy500
+                        ? isBn
+                          ? '৳৫০০ ডিপোজিটে আনলক'
+                          : '৳500 Deposit to Unlock'
+                        : aviatorEntitlement.blockedByWingoLock
+                        ? isBn
+                          ? '৳৭০০ ডিপোজিটে উভয় গেম আনলক'
+                          : '৳700 for WinGo + Aviator'
+                        : isBn
+                        ? 'নতুন সিগন্যালে ৳৫০০ ডিপোজিট'
+                        : 'Deposit ৳500 for Signal'
+                    }
                   />
                 ) : (
                   <>
@@ -2272,6 +2677,103 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
             <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
               {panelTab === 'signal' && isAviatorMode && (
                 <div className="space-y-3">
+                  {aviatorEntitlement.lowBalance ? (
+                    <div className="rounded-xl border border-[#F59E0B]/65 bg-gradient-to-b from-[#2A1B06] via-[#120B04] to-[#0A0603] p-4 text-center space-y-2.5">
+                      <div className="mx-auto w-11 h-11 rounded-full bg-[#3A2408] border border-[#FBBF24]/60 grid place-items-center text-[#FCD34D]">
+                        <Wallet className="w-5 h-5" />
+                      </div>
+                      <div className="text-[14px] font-extrabold text-[#FFE19C]">
+                        {isBn
+                          ? 'ব্যালেন্স কম থাকায় সিগন্যাল বন্ধ'
+                          : 'Signal Auto-Stopped (Low Balance)'}
+                      </div>
+                      <p className="text-[11.5px] text-white/75 leading-relaxed">
+                        {isBn
+                          ? 'ব্যালেন্স ন্যূনতম বেটের (৳১০) নিচে থাকায় অ্যাভিয়েটর সিগন্যাল অটোমেটিক বন্ধ হয়ে গেছে। আবার চালু করতে ডিপোজিট করুন।'
+                          : 'Aviator signal stops automatically when your balance is below ৳10. Deposit to resume signals.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPanelOpen(false);
+                          onGoDeposit('500');
+                        }}
+                        className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#28A909] to-[#1D7D07] border border-[#52E028]/70 text-white font-bold text-[13px] inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      >
+                        <Wallet className="w-4 h-4" />
+                        <span>{isBn ? 'এখনই ডিপোজিট করুন' : 'Deposit Now'}</span>
+                      </button>
+                    </div>
+                  ) : aviatorEntitlement.blockedByWingoLock ? (
+                    <div className="rounded-xl border border-[#F0B44C]/65 bg-gradient-to-b from-[#2A1A06] via-[#140B04] to-[#0A0503] p-4 text-center space-y-2.5">
+                      <div className="mx-auto w-11 h-11 rounded-full bg-[#3A2409] border border-[#F0B44C]/60 grid place-items-center text-[#FFE19C]">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                      <div className="text-[14px] font-extrabold text-[#FFE19C]">
+                        {isBn
+                          ? 'উইনগোতে সিগন্যাল লক করা আছে'
+                          : 'Locked to WinGo (৳500 Tier)'}
+                      </div>
+                      <p className="text-[11.5px] text-white/75 leading-relaxed">
+                        {isBn
+                          ? '৳৫০০ ডিপোজিট করে আপনি আগে উইনগোতে সিগন্যাল নিয়েছেন। অ্যাভিয়েটর ও উইনগো দুইটিতে একসাথে সিগন্যাল নিতে কমপক্ষে ৳৭০০ ডিপোজিট করুন।'
+                          : 'On a ৳500 deposit, signals lock to your first chosen game (WinGo). Deposit at least ৳700 total to unlock BOTH games together.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPanelOpen(false);
+                          onGoDeposit('700');
+                        }}
+                        className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#28A909] to-[#1D7D07] border border-[#52E028]/70 text-white font-bold text-[13px] inline-flex items-center justify-center gap-1.5 shadow-[0_6px_18px_rgba(40,169,9,0.4)] cursor-pointer active:scale-95"
+                      >
+                        <Wallet className="w-4 h-4" />
+                        <span>
+                          {isBn ? '৳৭০০ ডিপোজিট করে উভয় আনলক' : 'Deposit ৳700 for Both Games'}
+                        </span>
+                      </button>
+                    </div>
+                  ) : !aviatorEntitlement.unlockedBy500 ? (
+                    <div className="rounded-xl border border-[#E50539]/65 bg-gradient-to-b from-[#2A0612] via-[#120408] to-[#0A0306] p-4 text-center space-y-2.5">
+                      <div className="mx-auto w-11 h-11 rounded-full bg-[#3A0918] border border-[#FF2E5B]/60 grid place-items-center text-[#FF547D]">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                      <div className="text-[14px] font-extrabold text-[#FFE19C]">
+                        {isBn
+                          ? 'এভিয়েটর সিগন্যাল লক করা আছে'
+                          : 'Aviator Signal Locked'}
+                      </div>
+                      <p className="text-[11.5px] text-white/75 leading-relaxed">
+                        {isBn
+                          ? '৫০০ টাকার নিচে ডিপোজিট করলে অ্যাভিয়েটর সিগন্যাল পাওয়া যাবে না। অ্যাভিয়েটর আনলক করতে ৳৫০০, আর উইনগো+অ্যাভিয়েটর দুইটি একসাথে নিতে ৳৭০০ ডিপোজিট করুন।'
+                          : 'Aviator signal is locked below ৳500. Deposit ৳500 for Aviator only, or ৳700 to unlock WinGo + Aviator together.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPanelOpen(false);
+                          onGoDeposit('500');
+                        }}
+                        className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#28A909] to-[#1D7D07] border border-[#52E028]/70 text-white font-bold text-[13px] inline-flex items-center justify-center gap-1.5 shadow-[0_6px_18px_rgba(40,169,9,0.4)] cursor-pointer active:scale-95"
+                      >
+                        <Wallet className="w-4 h-4" />
+                        <span>
+                          {isBn ? '৳৫০০ ডিপোজিট করে আনলক করুন' : 'Deposit ৳500 to Unlock'}
+                        </span>
+                      </button>
+                    </div>
+                  ) : (
+                  <>
+                  {/* Credits summary pill */}
+                  <div className="rounded-xl border border-[#34D399]/35 bg-[#062119]/60 px-3.5 py-2 flex items-center justify-between gap-2 text-[11.5px]">
+                    <span className="text-[#86EFAC] font-semibold">
+                      {isBn ? 'এভিয়েটর উইন সিগন্যাল বাকি' : 'Aviator Win Signals Left'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#103824] border border-[#34D399]/50 text-white font-black tabular-nums">
+                      {aviatorEntitlement.remainingCredits} / {aviatorEntitlement.totalCredits}
+                    </span>
+                  </div>
+
                   {/* Auto-Active Toggle Card */}
                   <div className="rounded-xl border border-[#f0b44c]/35 bg-[#16070a] px-3.5 py-2.5 flex items-center justify-between gap-2">
                     <div>
@@ -2293,7 +2795,13 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                       onClick={() => {
                         setAviatorAutoSignal((prev) => {
                           const next = !prev;
-                          if (next) setAviatorSignalRevealed(true);
+                          if (next) {
+                            const ok = tryRevealAviatorSignal(
+                              aviatorSnap.forecast.roundId,
+                              aviatorSnap.forecast.tier
+                            );
+                            if (!ok) return false;
+                          }
                           return next;
                         });
                       }}
@@ -2327,14 +2835,39 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                       <span className="text-[#FFE19C] font-bold">#{aviatorSnap.forecast.roundId}</span>
                     </div>
                     {!aviatorSignalRevealed ? (
-                      <div className="py-4">
-                        <button
-                          type="button"
-                          onClick={() => setAviatorSignalRevealed(true)}
-                          className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#E50539] to-[#B80539] border border-[#FF85A1]/60 text-white font-bold text-[13px] shadow-[0_6px_18px_rgba(229,5,57,0.45)] cursor-pointer active:scale-95"
-                        >
-                          {isBn ? 'এই রাউন্ডের সিগন্যাল দেখুন' : 'Reveal Round Signal'}
-                        </button>
+                      <div className="py-4 space-y-2.5">
+                        {aviatorEntitlement.remainingCredits > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              tryRevealAviatorSignal(
+                                aviatorSnap.forecast.roundId,
+                                aviatorSnap.forecast.tier
+                              )
+                            }
+                            className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#E50539] to-[#B80539] border border-[#FF85A1]/60 text-white font-bold text-[13px] shadow-[0_6px_18px_rgba(229,5,57,0.45)] cursor-pointer active:scale-95"
+                          >
+                            {isBn ? 'এই রাউন্ডের সিগন্যাল দেখুন' : 'Reveal Round Signal'}
+                          </button>
+                        ) : (
+                          <>
+                            <p className="text-[11.5px] text-white/75">
+                              {isBn
+                                ? 'আপনার সিগন্যাল লিমিট শেষ! আরেকটি এভিয়েটর উইন সিগন্যাল পেতে ৳৫০০ ডিপোজিট করুন।'
+                                : 'No Aviator signals remaining. Deposit ৳500 to unlock another win signal.'}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPanelOpen(false);
+                                onGoDeposit();
+                              }}
+                              className="px-5 py-2 rounded-full bg-[#28A909] border border-[#52E028]/70 text-white font-bold text-[12.5px] cursor-pointer active:scale-95"
+                            >
+                              {isBn ? '৳৫০০ ডিপোজিট করুন' : 'Deposit ৳500'}
+                            </button>
+                          </>
+                        )}
                       </div>
                     ) : (
                     <>
@@ -2408,6 +2941,8 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                       ))}
                     </div>
                   </div>
+                  </>
+                  )}
                 </div>
               )}
 
@@ -2451,11 +2986,52 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                   </div>
 
                   {!isAuthenticated ? (
-                    <div className="rounded-xl border border-[#f0b44c]/45 bg-[#18070a] p-4 text-center space-y-2.5">
-                      <Lock className="w-7 h-7 mx-auto text-[#f0b44c]" />
-                      <p className="text-[13.5px] font-bold text-[#ffe19c]">
-                        আগে রেজিস্ট্রেশন করুন, তারপর লগইন করুন।
-                      </p>
+                    <div className="rounded-xl border border-[#f0b44c]/45 bg-[#18070a] p-4 space-y-3">
+                      <div className="text-center space-y-1">
+                        <Lock className="w-6 h-6 mx-auto text-[#f0b44c]" />
+                        <p className="text-[13.5px] font-extrabold text-[#ffe19c]">
+                          {isBn
+                            ? 'ডিপোজিট অনুযায়ী সিগন্যাল নিয়মাবলি'
+                            : 'Signal Rules & Deposit Notice'}
+                        </p>
+                        <p className="text-[11px] text-white/70">
+                          {isBn
+                            ? 'সিগন্যাল চালু করতে আগে নতুন অ্যাকাউন্ট রেজিস্ট্রেশন করুন।'
+                            : 'Register a new account first to activate live signals.'}
+                        </p>
+                      </div>
+                      <ul className="space-y-1.5 text-left text-[11px] text-white/85 leading-relaxed rounded-lg bg-black/45 border border-white/10 p-3">
+                        <li>
+                          •{' '}
+                          <span className="font-bold text-[#7DD3FC]">৳১০০–৳৪৯৯:</span>{' '}
+                          {isBn
+                            ? 'প্রতি ৳১০০-এ ১টি WinGo Big/Small উইনিং (অ্যাভিয়েটর লক)।'
+                            : '1 WinGo Big/Small win per ৳100 (Aviator locked).'}
+                        </li>
+                        <li>
+                          •{' '}
+                          <span className="font-bold text-[#FFE19C]">৳৫০০:</span>{' '}
+                          {isBn
+                            ? 'প্রতি ৳৫০০-এ ১টি WinGo নাম্বার অথবা ১টি Aviator সিগন্যাল (যেকোনো ১টি গেম)।'
+                            : '1 WinGo Number OR 1 Aviator signal per ৳500 (first game chosen only).'}
+                        </li>
+                        <li>
+                          •{' '}
+                          <span className="font-bold text-[#86EFAC]">৳৭০০+:</span>{' '}
+                          {isBn
+                            ? 'WinGo ও Aviator উভয় গেমে একসাথে সিগন্যাল আনলক!'
+                            : 'Both WinGo & Aviator signals unlocked together!'}
+                        </li>
+                        <li>
+                          •{' '}
+                          <span className="font-bold text-[#FCA5A5]">
+                            {isBn ? 'ব্যালেন্স শর্ত:' : 'Balance Rule:'}
+                          </span>{' '}
+                          {isBn
+                            ? 'ব্যালেন্স ন্যূনতম বেটের নিচে নেমে গেলে সিগন্যাল অটোমেটিক বন্ধ হয়ে যাবে।'
+                            : 'Signals auto-stop whenever balance drops below minimum bet.'}
+                        </li>
+                      </ul>
                       <button
                         type="button"
                         onClick={() => {
@@ -2467,6 +3043,30 @@ export const SignalAppOverlay: React.FC<SignalAppOverlayProps> = ({
                         className="w-full h-10 rounded-lg bg-gradient-to-b from-[#d9121e] to-[#8a060e] border border-[#ffd985]/70 text-white text-[13px] font-bold cursor-pointer active:scale-[0.98]"
                       >
                         {isBn ? 'এখন রেজিস্টার করুন' : 'Go to Registration'}
+                      </button>
+                    </div>
+                  ) : wingoBlockedByAviatorLock ? (
+                    <div className="rounded-xl border border-[#f0b44c]/60 bg-[#180a04] p-4 text-center space-y-2.5">
+                      <Lock className="w-7 h-7 mx-auto text-[#f0b44c]" />
+                      <p className="text-[13.5px] font-extrabold text-[#ffe19c]">
+                        {isBn
+                          ? 'অ্যাভিয়েটরে সিগন্যাল লক করা আছে'
+                          : 'Locked to Aviator (৳500 Tier)'}
+                      </p>
+                      <p className="text-[11.5px] text-white/75 leading-relaxed">
+                        {isBn
+                          ? '৳৫০০ ডিপোজিট করে আপনি আগে অ্যাভিয়েটরে সিগন্যাল নিয়েছেন। উইনগো ও অ্যাভিয়েটর দুইটিতে একসাথে সিগন্যাল নিতে কমপক্ষে ৳৭০০ ডিপোজিট করুন।'
+                          : 'On a ৳500 deposit, signals lock to your first game (Aviator). Deposit at least ৳700 total to unlock both games.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPanelOpen(false);
+                          onGoDeposit('700');
+                        }}
+                        className="w-full h-10 rounded-lg bg-gradient-to-r from-[#28A909] to-[#1D7D07] border border-[#52E028]/70 text-white text-[13px] font-bold cursor-pointer active:scale-[0.98]"
+                      >
+                        {isBn ? '৳৭০০ ডিপোজিট করে উভয় আনলক' : 'Deposit ৳700 for Both Games'}
                       </button>
                     </div>
                   ) : (

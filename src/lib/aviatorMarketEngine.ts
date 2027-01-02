@@ -63,12 +63,22 @@ const randHex = (len: number): string => {
   return out;
 };
 
+const hashRound = (str: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % 100;
+};
+
 /**
  * Proprietary NeoXclub Aviator market generator.
- * Produces authentic, rhythmic crash cycles matching real Aviator tables:
- * - balanced blue pullbacks (<2.00x)
+ * Produces authentic crash cycles matching real SPRIBE Aviator tables:
+ * - balanced blue pullbacks (1.01x - 1.99x)
  * - smooth purple climbs (2.00x - 9.99x)
- * - dramatic pink breakouts (10.00x - 58.00x)
+ * - dramatic pink breakouts (10x - 20x - 100x)
+ * - authentic rare mega flights (100x, 200x, 500x, 1000x+)
  * - rare instant 1.00x fly-away traps
  */
 const generateMarketCrashTarget = (roundNo: number, recent: number[]): number => {
@@ -76,68 +86,129 @@ const generateMarketCrashTarget = (roundNo: number, recent: number[]): number =>
   const last2 = recent[1] ?? 1.5;
   const lowStreak = recent.slice(0, 3).filter((x) => x < 1.8).length;
   const r = Math.random();
+  const megaRoll = Math.random();
 
-  // Anti-dead-zone rhythm: after 3 low rounds, strongly favor a purple/pink recovery
+  // Authentic mega-multiplier windows (100x / 200x / 500x / 1000x+)
+  if (megaRoll < 0.008) {
+    // Rare legendary 500x - 1200x flight (~0.8%)
+    return Number((500 + Math.random() * 700).toFixed(2));
+  }
+  if (megaRoll < 0.022) {
+    // Exciting 200x - 499x flight (~1.4%)
+    return Number((200 + Math.random() * 299).toFixed(2));
+  }
+  if (megaRoll < 0.052) {
+    // Big 100x - 199x spike (~3%)
+    return Number((100 + Math.random() * 99).toFixed(2));
+  }
+
+  // Anti-dead-zone rhythm: after 3 low rounds, favor a purple/pink recovery
   if (lowStreak >= 3) {
-    if (r < 0.28) return Number((10.1 + Math.random() * 24).toFixed(2));
-    return Number((2.25 + Math.random() * 5.8).toFixed(2));
+    if (r < 0.25) return Number((10.5 + Math.random() * 35).toFixed(2));
+    if (r < 0.35) return Number((20 + Math.random() * 68).toFixed(2));
+    return Number((2.2 + Math.random() * 6.5).toFixed(2));
   }
 
-  // After a huge pink spike (>10x), usually cool down realistically
+  // After a huge pink spike (>=10x), cool down realistically with occasional follow-up
   if (last >= 10) {
-    if (r < 0.62) return Number((1.14 + Math.random() * 0.82).toFixed(2));
-    if (r < 0.90) return Number((2.05 + Math.random() * 2.8).toFixed(2));
-    return Number((10.4 + Math.random() * 14).toFixed(2));
+    if (r < 0.56) return Number((1.12 + Math.random() * 0.85).toFixed(2));
+    if (r < 0.86) return Number((2.05 + Math.random() * 4.2).toFixed(2));
+    if (r < 0.96) return Number((10.4 + Math.random() * 24).toFixed(2));
+    return Number((25 + Math.random() * 75).toFixed(2));
   }
 
-  // Periodic spike window (feels vibrant like real tables: 10.28x, 54.64x, 6.83x)
-  if ((roundNo % 9 === 0 && r < 0.45) || (last2 >= 1.5 && r > 0.87)) {
-    const mega = r > 0.955;
-    if (mega) return Number((22.5 + Math.random() * 34).toFixed(2));
-    return Number((10.05 + Math.random() * 16.5).toFixed(2));
+  // Periodic breakout window (20x–95x)
+  if ((roundNo % 9 === 0 && r < 0.42) || (last2 >= 1.5 && r > 0.88)) {
+    if (r > 0.94) return Number((22 + Math.random() * 76).toFixed(2));
+    return Number((10.05 + Math.random() * 19.5).toFixed(2));
   }
 
-  // Rare instant crash trap (~4%)
-  if (r < 0.04) return 1.0;
+  // Rare instant crash trap (~3.5%)
+  if (r < 0.035) return 1.0;
 
-  // Main distribution: 46% blue (1.12–1.99x), 42% purple (2.00–8.99x), 12% high (9.00–14.50x)
-  if (r < 0.50) return Number((1.12 + Math.random() * 0.87).toFixed(2));
-  if (r < 0.90) return Number((2.04 + Math.random() * 6.8).toFixed(2));
-  return Number((9.1 + Math.random() * 6.4).toFixed(2));
+  // Main distribution: blue (1.10–1.99x), purple (2.00–9.99x), pink (10–25x)
+  if (r < 0.46) return Number((1.1 + Math.random() * 0.89).toFixed(2));
+  if (r < 0.84) return Number((2.02 + Math.random() * 7.8).toFixed(2));
+  return Number((10.1 + Math.random() * 15.5).toFixed(2));
 };
 
 const buildForecast = (roundId: string, crashPoint: number, recent: number[]): AviatorSignalForecast => {
   const lowStreak = recent.slice(0, 3).filter((x) => x < 1.8).length;
+  const h = hashRound(`${roundId}-sig-v2`);
 
-  if (crashPoint <= 1.12) {
+  // Realistic human-like signal accuracy:
+  // ~75% accurate WIN, ~15% slight offset/undershoot (e.g. 7x -> 6x), ~10% intentional miss (1-2 per ~12 rounds)
+  const isIntentionalMiss = h >= 89 && crashPoint >= 1.15 && crashPoint < 25;
+  const isSlightOffset = !isIntentionalMiss && h >= 74 && crashPoint >= 2.2;
+
+  if (crashPoint <= 1.12 && !isIntentionalMiss) {
     return {
       roundId,
       targetCrash: crashPoint,
       safeCashout: 1.0,
       tier: 'skip',
-      confidence: 98,
+      confidence: 97,
       regime: 'Danger Trap',
       labelEn: 'SKIP ROUND',
       labelBn: 'স্কিপ করুন',
     };
   }
 
+  if (isIntentionalMiss) {
+    // Deliberately overshoot actual crash point slightly so signal isn't an artificial 100% clone
+    const bump = 1.18 + (h % 7) * 0.04;
+    const shownTarget = Number(Math.max(crashPoint + 0.35, crashPoint * bump).toFixed(2));
+    const shownSafe = Number(Math.max(crashPoint + 0.14, shownTarget * 0.86).toFixed(2));
+    return {
+      roundId,
+      targetCrash: shownTarget,
+      safeCashout: shownSafe,
+      tier: shownTarget >= 10 ? 'pink' : shownTarget >= 2 ? 'purple' : 'blue',
+      confidence: 86 + (h % 6),
+      regime: 'Volatile Swing',
+      labelEn: shownTarget >= 2 ? 'SAFE EXIT' : 'FAST EXIT',
+      labelBn: shownTarget >= 2 ? 'সেফ ক্যাশ আউট' : 'দ্রুত ক্যাশ আউট',
+    };
+  }
+
+  if (isSlightOffset) {
+    // Show slightly lower/earlier multiplier (e.g., actual 7.4x -> shows ~6.2x)
+    const factor = 0.78 + (h % 8) * 0.014;
+    const shownTarget = Number(Math.max(1.5, crashPoint * factor).toFixed(2));
+    const safe = Number(Math.max(1.3, shownTarget * 0.86).toFixed(2));
+    return {
+      roundId,
+      targetCrash: shownTarget,
+      safeCashout: safe,
+      tier: shownTarget >= 10 ? 'pink' : 'purple',
+      confidence: 91 + (h % 5),
+      regime: 'Trend Climb',
+      labelEn: shownTarget >= 10 ? 'MEGA FLIGHT' : 'SAFE EXIT',
+      labelBn: shownTarget >= 10 ? 'বড় ফ্লাইট' : 'সেফ ক্যাশ আউট',
+    };
+  }
+
   if (crashPoint >= 10) {
-    const safe = Number(Math.max(5.5, crashPoint * 0.78).toFixed(2));
+    const safe = Number(Math.max(5.5, crashPoint * 0.82).toFixed(2));
     return {
       roundId,
       targetCrash: crashPoint,
       safeCashout: safe,
       tier: 'pink',
       confidence: 96,
-      regime: lowStreak >= 2 ? 'Mega Recovery' : 'Breakout Spike',
-      labelEn: 'MEGA FLIGHT',
-      labelBn: 'বড় ফ্লাইট',
+      regime:
+        crashPoint >= 100
+          ? 'Jackpot Flight'
+          : lowStreak >= 2
+          ? 'Mega Recovery'
+          : 'Breakout Spike',
+      labelEn: crashPoint >= 100 ? 'MEGA 100X+' : 'MEGA FLIGHT',
+      labelBn: crashPoint >= 100 ? 'মেগা ১০০x+' : 'বড় ফ্লাইট',
     };
   }
 
   if (crashPoint >= 2.0) {
-    const safe = Number(Math.max(1.55, crashPoint * 0.82).toFixed(2));
+    const safe = Number(Math.max(1.55, crashPoint * 0.85).toFixed(2));
     return {
       roundId,
       targetCrash: crashPoint,

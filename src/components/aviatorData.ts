@@ -135,26 +135,26 @@ export const formatMult = (value: number): string =>
 
 export const generateCrashPoint = (): number => {
   const r = Math.random();
-  // ~4% instant crash at 1.00x (matches authentic crash curve)
-  if (r < 0.04) return 1.0;
-  // Standard provably-fair heavy-tailed distribution with 3% house edge
+  // ~3.5% instant crash at 1.00x (matches authentic crash curve)
+  if (r < 0.035) return 1.0;
+  // Standard provably-fair heavy-tailed distribution supporting 100x, 200x, 500x, 1000x+
   const raw = 0.97 / (1 - r);
-  const capped = Math.min(raw, 120);
+  const capped = Math.min(raw, 1250);
   return Math.max(1.01, Math.floor(capped * 100) / 100);
 };
 
 export const elapsedToMultiplier = (elapsedSec: number): number => {
   const t = Math.max(0, elapsedSec);
-  // Calibrated strictly to the real SPRIBE video timestamps:
-  // 0s=1.00x, 1s=1.08x, 2s=1.18x, 3s=1.28x, 4s=1.38x, 5s=1.49x,
-  // then smoothly accelerates with zero jumps or skips.
+  // Calibrated strictly to real SPRIBE video timestamps up to 6s, then accelerates
+  // smoothly through 20x, 100x, 200x, 500x, and 1000x+ without sluggish waits.
   if (t <= 6) {
     const m = 1.0 + 0.088 * t + 0.0022 * t * t;
     return Math.max(1.0, Math.floor(m * 100) / 100);
   }
   const baseAt6 = 1.0 + 0.088 * 6 + 0.0022 * 36; // ~1.607x
   const dt = t - 6;
-  const m = baseAt6 * Math.exp(0.115 * dt + 0.0024 * dt * dt);
+  const accel = dt > 12 ? 0.0075 * (dt - 12) * (dt - 12) : 0;
+  const m = baseAt6 * Math.exp(0.118 * dt + 0.0026 * dt * dt + accel);
   return Math.max(1.0, Math.floor(m * 100) / 100);
 };
 
@@ -544,70 +544,60 @@ export const generateInitialChat = (avatars: string[]): AviatorChatMsg[] => [
 // - aviator-bg.mp3 (uninterrupted continuous background music — NEVER pauses or ducks)
 // - aviator-takeoff.mp3 (pure isolated "টুং/টুম" takeoff chime layered over music)
 // - aviator-crash.mp3 (pure isolated "শ/ফুস" crash swoosh layered over music)
+// Uses dual-engine Web Audio API AudioBuffers (instant zero-latency overlap & gapless loop)
+// with HTMLAudioElement fallback so audio plays reliably on desktop, mobile, and standalone HTML.
 class AviatorAudio {
   private ctx: AudioContext | null = null;
+  private bgBuffer: AudioBuffer | null = null;
+  private takeoffBuffer: AudioBuffer | null = null;
+  private crashBuffer: AudioBuffer | null = null;
+  private bgSource: AudioBufferSourceNode | null = null;
+  private bgGain: GainNode | null = null;
+  private loadingBuffers = false;
+
   private bgAudio: HTMLAudioElement | null = null;
   private takeoffPool: HTMLAudioElement[] = [];
   private crashPool: HTMLAudioElement[] = [];
   private baseUrl = import.meta.env.BASE_URL || '/';
-  private unlocked = false;
   private musicEnabled = true;
+
+  private resolveSrc(rel: string): string {
+    const raw = `${this.baseUrl}${rel}`;
+    const resolver = (window as unknown as { __HG_RESOLVE_ASSET__?: (u: string) => string })
+      .__HG_RESOLVE_ASSET__;
+    return typeof resolver === 'function' ? resolver(raw) : raw;
+  }
 
   private ensureElements() {
     if (typeof window === 'undefined') return;
     if (!this.bgAudio) {
-      this.bgAudio = new Audio(`${this.baseUrl}assets/aviator/aviator-bg.mp3`);
+      this.bgAudio = new Audio(this.resolveSrc('assets/aviator/aviator-bg.mp3'));
       this.bgAudio.loop = true;
       this.bgAudio.preload = 'auto';
-      this.bgAudio.volume = 0.52;
-      // Keep looping smoothly even on browsers that miss loop tick
+      this.bgAudio.volume = 0.5;
       this.bgAudio.addEventListener('ended', () => {
-        if (this.musicEnabled && this.bgAudio) {
+        if (this.musicEnabled && !this.bgSource && this.bgAudio) {
           this.bgAudio.currentTime = 0;
           void this.bgAudio.play().catch(() => {});
         }
       });
     }
     if (this.takeoffPool.length === 0) {
-      for (let i = 0; i < 2; i++) {
-        const el = new Audio(`${this.baseUrl}assets/aviator/aviator-takeoff.mp3`);
+      for (let i = 0; i < 3; i++) {
+        const el = new Audio(this.resolveSrc('assets/aviator/aviator-takeoff.mp3'));
         el.preload = 'auto';
         el.volume = 0.95;
         this.takeoffPool.push(el);
       }
     }
     if (this.crashPool.length === 0) {
-      for (let i = 0; i < 2; i++) {
-        const el = new Audio(`${this.baseUrl}assets/aviator/aviator-crash.mp3`);
+      for (let i = 0; i < 3; i++) {
+        const el = new Audio(this.resolveSrc('assets/aviator/aviator-crash.mp3'));
         el.preload = 'auto';
         el.volume = 0.95;
         this.crashPool.push(el);
       }
     }
-  }
-
-  private playFromPool(pool: HTMLAudioElement[]) {
-    if (pool.length === 0) return;
-    // Prefer an idle audio slot so rapid consecutive triggers never clip or stop BG music
-    const target = pool.find((el) => el.paused || el.ended) || pool[0];
-    try {
-      target.currentTime = 0;
-      void target.play().catch(() => {});
-    } catch {
-      // ignore audio error safely
-    }
-  }
-
-  unlock() {
-    if (this.unlocked) {
-      // Gently resume BG if browser suspended it
-      if (this.musicEnabled && this.bgAudio && this.bgAudio.paused) {
-        void this.bgAudio.play().catch(() => {});
-      }
-      return;
-    }
-    this.unlocked = true;
-    this.ensureElements();
   }
 
   private ensureCtx(): AudioContext | null {
@@ -618,12 +608,148 @@ class AviatorAudio {
         (window as unknown as { webkitAudioContext?: typeof AudioContext })
           .webkitAudioContext;
       if (!AC) return null;
-      this.ctx = new AC();
+      try {
+        this.ctx = new AC();
+      } catch {
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private async decodeUrl(ctx: AudioContext, rel: string): Promise<AudioBuffer | null> {
+    try {
+      const url = this.resolveSrc(rel);
+      let arr: ArrayBuffer;
+      if (url.startsWith('data:')) {
+        const commaIdx = url.indexOf(',');
+        if (commaIdx < 0) return null;
+        const bin = atob(url.slice(commaIdx + 1));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        arr = bytes.buffer;
+      } else {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        arr = await res.arrayBuffer();
+      }
+      return await ctx.decodeAudioData(arr);
+    } catch {
+      return null;
+    }
+  }
+
+  private loadBuffers() {
+    if (this.loadingBuffers || (this.bgBuffer && this.takeoffBuffer && this.crashBuffer)) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    this.loadingBuffers = true;
+    void Promise.all([
+      this.bgBuffer ? Promise.resolve(this.bgBuffer) : this.decodeUrl(ctx, 'assets/aviator/aviator-bg.mp3'),
+      this.takeoffBuffer
+        ? Promise.resolve(this.takeoffBuffer)
+        : this.decodeUrl(ctx, 'assets/aviator/aviator-takeoff.mp3'),
+      this.crashBuffer
+        ? Promise.resolve(this.crashBuffer)
+        : this.decodeUrl(ctx, 'assets/aviator/aviator-crash.mp3'),
+    ]).then(([bg, takeoff, crash]) => {
+      this.bgBuffer = bg;
+      this.takeoffBuffer = takeoff;
+      this.crashBuffer = crash;
+      this.loadingBuffers = false;
+      // Seamlessly upgrade running HTMLAudio BG loop to gapless Web Audio loop once decoded
+      if (this.musicEnabled && this.bgBuffer && !this.bgSource) {
+        this.startBgLoop();
+      }
+    });
+  }
+
+  private startBgLoop() {
+    const ctx = this.ensureCtx();
+    if (ctx && this.bgBuffer) {
+      try {
+        // Stop fallback HTMLAudio so music never doubles up
+        this.bgAudio?.pause();
+        if (this.bgSource) {
+          this.bgSource.stop();
+          this.bgSource.disconnect();
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = this.bgBuffer;
+        src.loop = true;
+        const gain = ctx.createGain();
+        gain.gain.value = 0.48;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(0);
+        this.bgSource = src;
+        this.bgGain = gain;
+        return;
+      } catch {
+        this.bgSource = null;
+      }
+    }
+    // Immediate fallback via HTMLAudioElement while buffers finish decoding
+    this.ensureElements();
+    if (this.bgAudio && this.bgAudio.paused) {
+      this.bgAudio.volume = 0.5;
+      void this.bgAudio.play().catch(() => {});
+    }
+  }
+
+  private stopBgLoop() {
+    if (this.bgSource) {
+      try {
+        this.bgSource.stop();
+        this.bgSource.disconnect();
+      } catch {
+        // ignore
+      }
+      this.bgSource = null;
+      this.bgGain = null;
+    }
+    this.bgAudio?.pause();
+  }
+
+  private playBufferOneShot(buf: AudioBuffer | null, fallbackPool: HTMLAudioElement[], gainVal: number) {
+    const ctx = this.ensureCtx();
+    if (ctx && buf) {
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const gain = ctx.createGain();
+        gain.gain.value = gainVal;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(0);
+        return;
+      } catch {
+        // fall through to HTMLAudio pool
+      }
+    }
+    this.ensureElements();
+    const target = fallbackPool.find((el) => el.paused || el.ended) || fallbackPool[0];
+    if (target) {
+      try {
+        target.currentTime = 0;
+        target.volume = Math.min(1, gainVal);
+        void target.play().catch(() => {});
+      } catch {
+        // ignore audio error safely
+      }
+    }
+  }
+
+  unlock() {
+    this.ensureCtx();
+    this.ensureElements();
+    this.loadBuffers();
+    if (this.musicEnabled && !this.bgSource && this.bgAudio?.paused) {
+      this.startBgLoop();
+    }
   }
 
   playTone(freq: number, endFreq: number, dur = 0.14, vol = 0.05, type: OscillatorType = 'sine') {
@@ -651,11 +777,11 @@ class AviatorAudio {
   }
 
   playTakeoff() {
-    this.ensureElements();
+    this.loadBuffers();
     // Layer exact isolated "টুং/টুম" chime cleanly ON TOP of continuous BG music
-    this.playFromPool(this.takeoffPool);
-    if (this.musicEnabled && this.bgAudio && this.bgAudio.paused) {
-      void this.bgAudio.play().catch(() => {});
+    this.playBufferOneShot(this.takeoffBuffer, this.takeoffPool, 1.0);
+    if (this.musicEnabled && !this.bgSource && this.bgAudio?.paused) {
+      this.startBgLoop();
     }
   }
 
@@ -665,31 +791,34 @@ class AviatorAudio {
   }
 
   playCrash() {
-    this.ensureElements();
-    // Layer exact isolated "শ/ফুস" swoosh cleanly ON TOP of continuous BG music (NO ducking or pausing!)
-    this.playFromPool(this.crashPool);
-    if (this.musicEnabled && this.bgAudio && this.bgAudio.paused) {
-      void this.bgAudio.play().catch(() => {});
+    this.loadBuffers();
+    // Layer exact isolated "শ/ফুস" swoosh cleanly ON TOP of continuous BG music (NO ducking/stopping!)
+    this.playBufferOneShot(this.crashBuffer, this.crashPool, 1.0);
+    if (this.musicEnabled && !this.bgSource && this.bgAudio?.paused) {
+      this.startBgLoop();
     }
   }
 
   setMusic(enabled: boolean) {
     this.musicEnabled = enabled;
-    this.ensureElements();
-    if (!this.bgAudio) return;
     if (!enabled) {
-      this.bgAudio.pause();
+      this.stopBgLoop();
       return;
     }
-    this.bgAudio.volume = 0.52;
-    if (this.bgAudio.paused) {
-      void this.bgAudio.play().catch(() => {});
+    this.ensureCtx();
+    this.ensureElements();
+    this.loadBuffers();
+    if (!this.bgSource && (!this.bgAudio || this.bgAudio.paused)) {
+      this.startBgLoop();
+    } else if (this.bgGain) {
+      this.bgGain.gain.value = 0.48;
     }
   }
 
   stopAll() {
+    this.musicEnabled = false;
     try {
-      this.bgAudio?.pause();
+      this.stopBgLoop();
       this.takeoffPool.forEach((a) => a.pause());
       this.crashPool.forEach((a) => a.pause());
     } catch {

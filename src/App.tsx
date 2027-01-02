@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { WinGoView, type GameMode, type Lang } from './components/WinGoView';
 import { SignalAppOverlay, type SignalBoxAlert } from './components/SignalAppOverlay';
 import { AviatorView } from './components/AviatorView';
+import { aviatorAudio } from './components/aviatorData';
 import { DepositView, type DepositRecord, type PayMethodId } from './components/DepositView';
 import {
   WithdrawView,
@@ -154,7 +155,7 @@ const GIFTS_KEY = 'hgnice_gifts_v1';
 const GIFT_CODES_KEY = 'hgnice_gift_codes_v1';
 const LAST_LOGIN_KEY = 'hgnice_last_login_v1';
 const DEVICE_ID_KEY = 'hgnice_device_id_v1';
-const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_final_v35';
+const DOWNLOADED_APP_KEY = 'hgnice_app_downloaded_stable_v36';
 const FRESH_REG_KEY = 'neox_fresh_reg_v35';
 const TRANSACTIONS_KEY = 'hgnice_transactions_v2';
 const DAILY_DEPOSIT_LIMIT = 100000;
@@ -758,6 +759,8 @@ export function App() {
   // Shared persisted user preferences, wallet, gifts, and live win feed
   const [lang, setLang] = useState<Lang>(loadLang);
   const [balance, setBalance] = useState<number>(loadBalance);
+  const balanceRef = useRef<number>(balance);
+  const [depositInitialAmount, setDepositInitialAmount] = useState<string>('100');
   const [deposits, setDeposits] = useState<DepositRecord[]>(loadDeposits);
   const [withdrawMethods, setWithdrawMethods] =
     useState<SavedWithdrawMethod[]>(loadWithdrawMethods);
@@ -1128,7 +1131,8 @@ export function App() {
   };
 
   const updateBalance = (next: number) => {
-    const safe = Number(Math.max(0, next).toFixed(2));
+    const safe = Number(Math.max(0, Number.isFinite(next) ? next : balanceRef.current).toFixed(2));
+    balanceRef.current = safe;
     setBalance(safe);
     try {
       localStorage.setItem(BALANCE_KEY, String(safe));
@@ -2327,8 +2331,9 @@ export function App() {
     );
   };
 
-  const openDepositFrom = (from: Screen) => {
+  const openDepositFrom = (from: Screen, presetAmount?: string) => {
     setReturnScreen(from);
+    setDepositInitialAmount(presetAmount || (from === 'aviator' ? '500' : '100'));
     setScreen('deposit');
   };
 
@@ -2357,7 +2362,6 @@ export function App() {
     return created;
   };
 
-  const balanceRef = useRef<number>(balance);
   const langRef = useRef<Lang>(lang);
   useEffect(() => {
     balanceRef.current = balance;
@@ -2623,6 +2627,18 @@ export function App() {
                   setScreen('register');
                   return;
                 }
+                if (!hasVerifiedDepositForUid(deposits, activeProfile.uid) || balance <= 0) {
+                  const msg = isBn
+                    ? 'এভিয়েটর খেলতে ও সিগন্যাল আনলক করতে সর্বনিম্ন ৳৫০০ ডিপোজিট করুন।'
+                    : 'Deposit at least ৳500 to play Aviator & unlock signals.';
+                  showToast(msg);
+                  triggerSignalBoxAlert(msg);
+                  openDepositFrom('home', '500');
+                  return;
+                }
+                // Unlock & start Aviator continuous audio directly inside user click gesture!
+                aviatorAudio.unlock();
+                aviatorAudio.setMusic(true);
                 setScreen('aviator');
               }}
               onOpenAnnouncement={() => setAnnouncementOpen(true)}
@@ -2737,6 +2753,7 @@ export function App() {
             deposits={deposits}
             todayDeposited={todayDeposited}
             dailyLimit={DAILY_DEPOSIT_LIMIT}
+            initialAmount={depositInitialAmount}
             onCreateDeposit={handleCreateDeposit}
             onCompleteDeposit={handleCompleteDeposit}
             onBack={() => setScreen(returnScreen)}
@@ -3203,7 +3220,7 @@ export function App() {
             triggerSignalBoxAlert(notice);
             setScreen('register');
           }}
-          onGoDeposit={() => openDepositFrom(screen)}
+          onGoDeposit={(preset) => openDepositFrom(screen, preset || (screen === 'aviator' ? '500' : '100'))}
           onToast={showToast}
         />
         </div>

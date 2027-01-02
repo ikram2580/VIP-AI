@@ -7,6 +7,8 @@ interface AviatorMiniRadarProps {
   isBn: boolean;
   showTarget: boolean;
   autoActive: boolean;
+  locked?: boolean;
+  lockedHint?: string;
 }
 
 /**
@@ -19,6 +21,8 @@ export const AviatorMiniRadar: React.FC<AviatorMiniRadarProps> = ({
   isBn,
   showTarget,
   autoActive,
+  locked = false,
+  lockedHint,
 }) => {
   const { phase, multiplier, elapsedSec, forecast } = snap;
   const tx = phase === 'flying' ? 1 - Math.exp(-elapsedSec / 4.2) : 0;
@@ -152,8 +156,18 @@ export const AviatorMiniRadar: React.FC<AviatorMiniRadarProps> = ({
                   : 'NEXT ROUND...'
                 : `${multiplier.toFixed(2)}x`}
             </div>
-            <div className="mt-1.5 rounded-full bg-black/82 border border-[#f0b44c]/45 px-2.5 py-[2px] text-[8.5px] font-bold text-[#FFE19C]">
-              {isBn ? 'সিগন্যাল দেখতে ক্লিক করুন' : 'Tap Signal for Next'}
+            <div
+              className={`mt-1.5 rounded-full bg-black/82 border px-2.5 py-[2px] text-[8.5px] font-bold ${
+                locked
+                  ? 'border-[#E50539]/70 text-[#FF85A1]'
+                  : 'border-[#f0b44c]/45 text-[#FFE19C]'
+              }`}
+            >
+              {locked
+                ? lockedHint || (isBn ? '৳৫০০ ডিপোজিটে আনলক' : '৳500 to Unlock Signal')
+                : isBn
+                ? 'সিগন্যাল দেখতে ক্লিক করুন'
+                : 'Tap Signal for Next'}
             </div>
           </>
         ) : (

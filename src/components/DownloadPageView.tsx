@@ -18,6 +18,12 @@ interface DownloadPageViewProps {
 
 const VERSION_NOTES = [
   {
+    version: 'v3.9.0 (Stable)',
+    date: '2027-01-02',
+    en: 'Fixed large balance pill alignment, upgraded Cloudflare spinner, added 100x–1000x+ Aviator flights, realistic signal forecast, and ৳100 / ৳500 / ৳700 mutual-exclusion signal rules with balance auto-stop.',
+    bn: 'বড় ব্যালেন্স পিল ফিক্স, আসল ক্লাউডফ্লেয়ার স্পিনার, ১০০x–১০০০x+ অ্যাভিয়েটর মাল্টিপ্লায়ার, বাস্তবসম্মত সিগন্যাল এবং ৳১০০ / ৳৫০০ / ৳৭০০ সিগন্যাল লক ও ব্যালেন্স অটো-স্টপ যুক্ত হয়েছে।',
+  },
+  {
     version: 'v3.8.2',
     date: '2026-12-27',
     en: 'Added Win Go Energy Boost bonus pool, countdown beep audio, randomized withdrawal status engine, and instant cashier verification.',
@@ -28,12 +34,6 @@ const VERSION_NOTES = [
     date: '2026-12-18',
     en: 'Enhanced VIP1–VIP10 rewards, Self Service help center, and turnover waiver on lost deposits.',
     bn: 'VIP1–VIP10 বোনাস, সেলফ সার্ভিস হেল্প সেন্টার এবং লস ডিপোজিট টার্নওভার রিসেট যুক্ত হয়েছে।',
-  },
-  {
-    version: 'v3.5.4',
-    date: '2026-12-05',
-    en: 'Performance improvements for faster loading, smooth scrolling, and standalone HTML support.',
-    bn: 'দ্রুত লোডিং, স্মুথ স্ক্রলিং এবং সিঙ্গেল-ফাইল HTML সাপোর্ট উন্নত করা হয়েছে।',
   },
 ];
 

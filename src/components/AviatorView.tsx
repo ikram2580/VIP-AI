@@ -186,6 +186,16 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
   const lastHandledPhaseRef = useRef<string>(market.phase);
   const errTimerRef = useRef<number | null>(null);
 
+  const applyBalanceDelta = useCallback(
+    (delta: number) => {
+      const next = Number(Math.max(0, balanceRef.current + delta).toFixed(2));
+      balanceRef.current = next;
+      onBalanceChange(next);
+      return next;
+    },
+    [onBalanceChange]
+  );
+
   const showCanvasError = useCallback(
     (msg: string) => {
       setCanvasErrorToast(msg);
@@ -204,9 +214,12 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
     }
   }, []);
 
-  // Activate engine + subscribe on mount, stop audio cleanly on unmount
+  // Activate engine + subscribe + start continuous audio immediately on mount
   useEffect(() => {
     aviatorMarketEngine.setActive(true);
+    aviatorAudio.unlock();
+    aviatorAudio.setMusic(settingsRef.current.music);
+
     const unsub = aviatorMarketEngine.subscribe((snap) => {
       setMarket(snap);
     });
@@ -217,7 +230,7 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
           aviatorAudio.playTakeoff();
         }
       } else if (ev.type === 'crash') {
-        // Play exact cloned swoosh ("ফুস") crash sound!
+        // Play exact cloned swoosh ("ফুস") crash sound cleanly over continuous BG music!
         if (settingsRef.current.sound || settingsRef.current.music) {
           aviatorAudio.playCrash();
         }
@@ -238,17 +251,15 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
     };
   }, []);
 
-  // Sync music toggle & stop when splash visible or muted
+  // Sync music toggle cleanly
   useEffect(() => {
     try {
       localStorage.setItem(AVIATOR_SETTINGS_V2_KEY, JSON.stringify(settings));
     } catch {
       // ignore
     }
-    if (!showSplash) {
-      aviatorAudio.setMusic(settings.music);
-    }
-  }, [settings, showSplash]);
+    aviatorAudio.setMusic(settings.music);
+  }, [settings]);
 
   // Persist avatar
   useEffect(() => {
@@ -304,7 +315,7 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
         return copy;
       });
 
-      onBalanceChange(balanceRef.current + winAmt);
+      applyBalanceDelta(winAmt);
       onWinRecorded(winAmt);
       if (settingsRef.current.sound) aviatorAudio.playCashout();
 
@@ -328,7 +339,7 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
 
       aviatorMarketEngine.markMyLiveBetCashedOut(`me-panel-${idx}`, atMult, winAmt);
     },
-    [appendMyBet, onBalanceChange, onWinRecorded]
+    [appendMyBet, applyBalanceDelta, onWinRecorded]
   );
 
   // Sync queued/auto-bets, auto-cashout, and loss recording with market phase transitions
@@ -388,7 +399,8 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
 
       if (changed) setPanels(copy);
       if (balChanged) {
-        onBalanceChange(bal);
+        balanceRef.current = Number(Math.max(0, bal).toFixed(2));
+        onBalanceChange(balanceRef.current);
         autoToRecord.forEach((a) => onBetPlaced(a));
       }
     }
@@ -468,7 +480,7 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
           copy[idx].queued = false;
           return copy;
         });
-        onBalanceChange(balanceRef.current + refund);
+        applyBalanceDelta(refund);
         return;
       }
 
@@ -483,7 +495,7 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
           return copy;
         });
         aviatorMarketEngine.removeMyLiveBet(`me-panel-${idx}`);
-        onBalanceChange(balanceRef.current + refund);
+        applyBalanceDelta(refund);
         return;
       }
 
@@ -497,7 +509,7 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
         return;
       }
 
-      onBalanceChange(balanceRef.current - amt);
+      applyBalanceDelta(-amt);
       onBetPlaced(amt);
       if (settingsRef.current.sound) aviatorAudio.playBet();
 
@@ -536,8 +548,8 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
       }
     },
     [
+      applyBalanceDelta,
       cashOutPanel,
-      onBalanceChange,
       onBetPlaced,
       selectedAvatar,
       showCanvasError,
@@ -905,8 +917,8 @@ export const AviatorView: React.FC<AviatorViewProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-white font-bold text-[14.5px] tabular-nums mr-0.5">
+          <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+            <span className="text-white font-bold text-[13px] tabular-nums whitespace-nowrap shrink-0 mr-0.5">
               {formatMoney(balance)} BDT
             </span>
             <button

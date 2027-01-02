@@ -723,10 +723,6 @@
     top: 24%;
   }
 
-  .top-\[26\%\] {
-    top: 26%;
-  }
-
   .top-\[27\.3\%\] {
     top: 27.3%;
   }
@@ -2592,6 +2588,10 @@
     height: 52px;
   }
 
+  .h-\[54\%\] {
+    height: 54%;
+  }
+
   .h-\[54px\] {
     height: 54px;
   }
@@ -2744,12 +2744,20 @@
     height: 332px;
   }
 
+  .h-\[clamp\(4\.4px\,1\.25vw\,5\.4px\)\] {
+    height: clamp(4.4px, 1.25vw, 5.4px);
+  }
+
   .h-\[clamp\(4px\,1\.1vw\,4\.8px\)\] {
     height: clamp(4px, 1.1vw, 4.8px);
   }
 
   .h-\[clamp\(12px\,3\.6vw\,16px\)\] {
     height: clamp(12px, 3.6vw, 16px);
+  }
+
+  .h-\[clamp\(14px\,3\.8vw\,17px\)\] {
+    height: clamp(14px, 3.8vw, 17px);
   }
 
   .h-\[clamp\(14px\,4\.1vw\,16px\)\] {
@@ -3320,6 +3328,10 @@
     width: 52px;
   }
 
+  .w-\[54\%\] {
+    width: 54%;
+  }
+
   .w-\[54px\] {
     width: 54px;
   }
@@ -3572,12 +3584,20 @@
     width: 332px;
   }
 
+  .w-\[clamp\(4\.4px\,1\.25vw\,5\.4px\)\] {
+    width: clamp(4.4px, 1.25vw, 5.4px);
+  }
+
   .w-\[clamp\(4px\,1\.1vw\,4\.8px\)\] {
     width: clamp(4px, 1.1vw, 4.8px);
   }
 
   .w-\[clamp\(8px\,2\.4vw\,10px\)\] {
     width: clamp(8px, 2.4vw, 10px);
+  }
+
+  .w-\[clamp\(14px\,3\.8vw\,17px\)\] {
+    width: clamp(14px, 3.8vw, 17px);
   }
 
   .w-\[clamp\(14px\,4\.1vw\,16px\)\] {
@@ -4213,6 +4233,10 @@
     gap: 3px;
   }
 
+  .gap-\[4\.5px\] {
+    gap: 4.5px;
+  }
+
   .gap-\[4px\] {
     gap: 4px;
   }
@@ -4808,10 +4832,6 @@
     border-color: #2a2c32;
   }
 
-  .border-\[\#2A2C34\] {
-    border-color: #2a2c34;
-  }
-
   .border-\[\#2A253A\] {
     border-color: #2a253a;
   }
@@ -5036,6 +5056,10 @@
     border-color: oklab(77.2944% -.146957 .0443044 / .4);
   }
 
+  .border-\[\#34D399\]\/50 {
+    border-color: oklab(77.2944% -.146957 .0443044 / .5);
+  }
+
   .border-\[\#35C419\] {
     border-color: #35c419;
   }
@@ -5052,16 +5076,16 @@
     border-color: #52e028;
   }
 
+  .border-\[\#52E028\]\/70 {
+    border-color: oklab(79.8303% -.186471 .156081 / .7);
+  }
+
   .border-\[\#93C5FD\]\/40 {
     border-color: oklab(80.9069% -.0298384 -.0908225 / .4);
   }
 
   .border-\[\#225C20\] {
     border-color: #225c20;
-  }
-
-  .border-\[\#225E20\] {
-    border-color: #225e20;
   }
 
   .border-\[\#342E48\] {
@@ -5178,14 +5202,6 @@
 
   .border-\[\#262235\] {
     border-color: #262235;
-  }
-
-  .border-\[\#272930\] {
-    border-color: #272930;
-  }
-
-  .border-\[\#303239\] {
-    border-color: #303239;
   }
 
   .border-\[\#323236\] {
@@ -5312,6 +5328,10 @@
     border-color: oklab(58.3863% .217892 .0831974 / .55);
   }
 
+  .border-\[\#E50539\]\/65 {
+    border-color: oklab(58.3863% .217892 .0831974 / .65);
+  }
+
   .border-\[\#E50539\]\/70 {
     border-color: oklab(58.3863% .217892 .0831974 / .7);
   }
@@ -5374,6 +5394,14 @@
 
   .border-\[\#EFEFF6\]\/90 {
     border-color: oklab(95.4135% .00260732 -.00896198 / .9);
+  }
+
+  .border-\[\#F0B44C\]\/60 {
+    border-color: oklab(80.688% .0281385 .134355 / .6);
+  }
+
+  .border-\[\#F0B44C\]\/65 {
+    border-color: oklab(80.688% .0281385 .134355 / .65);
   }
 
   .border-\[\#F0F0F2\] {
@@ -5442,6 +5470,10 @@
 
   .border-\[\#F59E0B\] {
     border-color: #f59e0b;
+  }
+
+  .border-\[\#F59E0B\]\/65 {
+    border-color: oklab(76.8591% .0560995 .154808 / .65);
   }
 
   .border-\[\#F59E0B\]\/70 {
@@ -5520,6 +5552,10 @@
     border-color: oklab(83.6861% .0159629 .163645 / .4);
   }
 
+  .border-\[\#FBBF24\]\/60 {
+    border-color: oklab(83.6861% .0159629 .163645 / .6);
+  }
+
   .border-\[\#FCA8A6\] {
     border-color: #fca8a6;
   }
@@ -5546,6 +5582,10 @@
 
   .border-\[\#FFDADA\] {
     border-color: #ffdada;
+  }
+
+  .border-\[\#FFE899\]\/80 {
+    border-color: oklab(93.2294% -.00666007 .101162 / .8);
   }
 
   .border-\[\#FFF1B8\] {
@@ -5932,6 +5972,10 @@
     background-color: oklab(37.9059% -.0107554 -.137341 / .4);
   }
 
+  .bg-\[\#1EA446\] {
+    background-color: #1ea446;
+  }
+
   .bg-\[\#1F1F1F\] {
     background-color: #1f1f1f;
   }
@@ -6050,6 +6094,14 @@
 
   .bg-\[\#3A0918\] {
     background-color: #3a0918;
+  }
+
+  .bg-\[\#3A2408\] {
+    background-color: #3a2408;
+  }
+
+  .bg-\[\#3A2409\] {
+    background-color: #3a2409;
   }
 
   .bg-\[\#3E3E44\] {
@@ -6212,6 +6264,10 @@
     background-color: #174a12;
   }
 
+  .bg-\[\#180a04\] {
+    background-color: #180a04;
+  }
+
   .bg-\[\#272A32\] {
     background-color: #272a32;
   }
@@ -6268,10 +6324,6 @@
     background-color: #16171a;
   }
 
-  .bg-\[\#16171B\] {
-    background-color: #16171b;
-  }
-
   .bg-\[\#17171A\] {
     background-color: #17171a;
   }
@@ -6294,6 +6346,10 @@
 
   .bg-\[\#25262B\] {
     background-color: #25262b;
+  }
+
+  .bg-\[\#26262A\] {
+    background-color: #26262a;
   }
 
   .bg-\[\#26262B\] {
@@ -6368,6 +6424,10 @@
     background-color: #101114;
   }
 
+  .bg-\[\#103824\] {
+    background-color: #103824;
+  }
+
   .bg-\[\#111214\] {
     background-color: #111214;
   }
@@ -6378,10 +6438,6 @@
 
   .bg-\[\#120609\] {
     background-color: #120609;
-  }
-
-  .bg-\[\#121315\] {
-    background-color: #121315;
   }
 
   .bg-\[\#123813\] {
@@ -6434,10 +6490,6 @@
 
   .bg-\[\#212227\] {
     background-color: #212227;
-  }
-
-  .bg-\[\#232429\] {
-    background-color: #232429;
   }
 
   .bg-\[\#240610\]\/90 {
@@ -7188,16 +7240,6 @@
     }
   }
 
-  .bg-black\/80 {
-    background-color: #000c;
-  }
-
-  @supports (color: color-mix(in lab, red, red)) {
-    .bg-black\/80 {
-      background-color: color-mix(in oklab, var(--color-black) 80%, transparent);
-    }
-  }
-
   .bg-black\/82 {
     background-color: #000000d1;
   }
@@ -7371,6 +7413,16 @@
     background-image: linear-gradient(var(--tw-gradient-stops));
   }
 
+  .from-\[\#2A1A06\] {
+    --tw-gradient-from: #2a1a06;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#2A1B06\] {
+    --tw-gradient-from: #2a1b06;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
   .from-\[\#2A0612\] {
     --tw-gradient-from: #2a0612;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
@@ -7388,6 +7440,11 @@
 
   .from-\[\#18B660\] {
     --tw-gradient-from: #18b660;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .from-\[\#28A909\] {
+    --tw-gradient-from: #28a909;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
@@ -7585,6 +7642,18 @@
     --tw-gradient-stops: var(--tw-gradient-via-stops);
   }
 
+  .via-\[\#120B04\] {
+    --tw-gradient-via: #120b04;
+    --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-via-stops);
+  }
+
+  .via-\[\#140B04\] {
+    --tw-gradient-via: #140b04;
+    --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-via-stops);
+  }
+
   .via-\[\#18121a\] {
     --tw-gradient-via: #18121a;
     --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position);
@@ -7635,6 +7704,16 @@
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
+  .to-\[\#0A0503\] {
+    --tw-gradient-to: #0a0503;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#0A0603\] {
+    --tw-gradient-to: #0a0603;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
   .to-\[\#0C1209\]\/95 {
     --tw-gradient-to: oklab(17.2517% -.0145037 .0142921 / .95);
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
@@ -7642,6 +7721,11 @@
 
   .to-\[\#0b0305\] {
     --tw-gradient-to: #0b0305;
+    --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
+  }
+
+  .to-\[\#1D7D07\] {
+    --tw-gradient-to: #1d7d07;
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
 
@@ -7967,6 +8051,10 @@
 
   .px-10 {
     padding-inline: calc(var(--spacing) * 10);
+  }
+
+  .px-\[2\%\] {
+    padding-inline: 2%;
   }
 
   .px-\[2\.4\%\] {
@@ -8725,6 +8813,10 @@
     font-size: clamp(10.5px, 3vw, 13px);
   }
 
+  .text-\[clamp\(10px\,2\.7vw\,12\.5px\)\] {
+    font-size: clamp(10px, 2.7vw, 12.5px);
+  }
+
   .text-\[clamp\(10px\,2\.85vw\,12px\)\] {
     font-size: clamp(10px, 2.85vw, 12px);
   }
@@ -8739,10 +8831,6 @@
 
   .text-\[clamp\(11\.5px\,3\.3vw\,13px\)\] {
     font-size: clamp(11.5px, 3.3vw, 13px);
-  }
-
-  .text-\[clamp\(11\.5px\,3\.3vw\,14px\)\] {
-    font-size: clamp(11.5px, 3.3vw, 14px);
   }
 
   .text-\[clamp\(11px\,3\.1vw\,12\.5px\)\] {
@@ -8813,16 +8901,16 @@
     font-size: clamp(14px, 3.8vw, 16px);
   }
 
+  .text-\[clamp\(16px\,4\.8vw\,24px\)\] {
+    font-size: clamp(16px, 4.8vw, 24px);
+  }
+
   .text-\[clamp\(18px\,5\.1vw\,21px\)\] {
     font-size: clamp(18px, 5.1vw, 21px);
   }
 
   .text-\[clamp\(19px\,5\.2vw\,22px\)\] {
     font-size: clamp(19px, 5.2vw, 22px);
-  }
-
-  .text-\[clamp\(20px\,5\.8vw\,26px\)\] {
-    font-size: clamp(20px, 5.8vw, 26px);
   }
 
   .text-\[clamp\(21px\,6\.2vw\,25px\)\] {
@@ -9272,6 +9360,10 @@
 
   .text-\[\#7D7792\] {
     color: #7d7792;
+  }
+
+  .text-\[\#7DD3FC\] {
+    color: #7dd3fc;
   }
 
   .text-\[\#7E7E86\] {
@@ -10288,6 +10380,11 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .shadow-\[0_0_0_2px_rgba\(34\,167\,69\,0\.22\)\] {
+    --tw-shadow: 0 0 0 2px var(--tw-shadow-color, #22a74538);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
   .shadow-\[0_0_0_2px_rgba\(255\,255\,255\,0\.92\)\] {
     --tw-shadow: 0 0 0 2px var(--tw-shadow-color, #ffffffeb);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -10653,11 +10750,6 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
-  .shadow-\[0_4px_12px_rgba\(0\,0\,0\,0\.7\)\] {
-    --tw-shadow: 0 4px 12px var(--tw-shadow-color, #000000b3);
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-
   .shadow-\[0_4px_12px_rgba\(16\,185\,129\,0\.28\)\] {
     --tw-shadow: 0 4px 12px var(--tw-shadow-color, #10b98147);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -10810,6 +10902,11 @@
 
   .shadow-\[0_6px_18px_rgba\(22\,163\,74\,0\.34\)\] {
     --tw-shadow: 0 6px 18px var(--tw-shadow-color, #16a34a57);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[0_6px_18px_rgba\(40\,169\,9\,0\.4\)\] {
+    --tw-shadow: 0 6px 18px var(--tw-shadow-color, #28a90966);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -10993,11 +11090,6 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
-  .shadow-\[0_18px_50px_rgba\(0\,0\,0\,0\.8\)\] {
-    --tw-shadow: 0 18px 50px var(--tw-shadow-color, #000c);
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-
   .shadow-\[0_18px_50px_rgba\(0\,0\,0\,0\.65\)\] {
     --tw-shadow: 0 18px 50px var(--tw-shadow-color, #000000a6);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -11035,6 +11127,11 @@
 
   .shadow-\[inset_0_1px_0_rgba\(255\,225\,156\,0\.16\)\] {
     --tw-shadow: inset 0 1px 0 var(--tw-shadow-color, #ffe19c29);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[inset_0_1px_0_rgba\(255\,255\,255\,0\.04\)\] {
+    --tw-shadow: inset 0 1px 0 var(--tw-shadow-color, #ffffff0a);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -11115,10 +11212,6 @@
 
   .ring-\[\#6CB81B\] {
     --tw-ring-color: #6cb81b;
-  }
-
-  .ring-\[\#28A909\] {
-    --tw-ring-color: #28a909;
   }
 
   .ring-\[\#303136\] {
@@ -11671,21 +11764,6 @@
 
     .hover\:opacity-80:hover {
       opacity: .8;
-    }
-
-    .hover\:ring-2:hover {
-      --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
-      box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-    }
-
-    .hover\:ring-white\/30:hover {
-      --tw-ring-color: #ffffff4d;
-    }
-
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:ring-white\/30:hover {
-        --tw-ring-color: color-mix(in oklab, var(--color-white) 30%, transparent);
-      }
     }
 
     .hover\:ring-white\/35:hover {
@@ -27079,8 +27157,8 @@ function calculateSignalEntitlement(deposits, usageSource, todayKey = getTodayKe
 				remainingCredits: numRem,
 				createdAt: dep.createdAt
 			});
-		} else {
-			const bsTotal = 5;
+		} else if (dep.amount >= 100) {
+			const bsTotal = Math.floor(dep.amount / 100);
 			const bsUsed = Math.min(bsTotal, usedByKey.get(`${dep.id}::big_small`) || 0);
 			const bsRem = Math.max(0, bsTotal - bsUsed);
 			totalEarnedSignals += bsTotal;
@@ -29959,7 +30037,8 @@ var elapsedToMultiplier = (elapsedSec) => {
 	}
 	const baseAt6 = 1.6072;
 	const dt = t - 6;
-	const m = baseAt6 * Math.exp(.115 * dt + .0024 * dt * dt);
+	const accel = dt > 12 ? .0075 * (dt - 12) * (dt - 12) : 0;
+	const m = baseAt6 * Math.exp(.118 * dt + .0026 * dt * dt + accel);
 	return Math.max(1, Math.floor(m * 100) / 100);
 };
 var MASK_HEADS = [
@@ -30370,65 +30449,166 @@ var generateInitialChat = (avatars) => [
 var AviatorAudio = class {
 	constructor() {
 		this.ctx = null;
+		this.bgBuffer = null;
+		this.takeoffBuffer = null;
+		this.crashBuffer = null;
+		this.bgSource = null;
+		this.bgGain = null;
+		this.loadingBuffers = false;
 		this.bgAudio = null;
 		this.takeoffPool = [];
 		this.crashPool = [];
 		this.baseUrl = "./";
-		this.unlocked = false;
 		this.musicEnabled = true;
+	}
+	resolveSrc(rel) {
+		const raw = `${this.baseUrl}${rel}`;
+		const resolver = window.__HG_RESOLVE_ASSET__;
+		return typeof resolver === "function" ? resolver(raw) : raw;
 	}
 	ensureElements() {
 		if (typeof window === "undefined") return;
 		if (!this.bgAudio) {
-			this.bgAudio = new Audio(`${this.baseUrl}assets/aviator/aviator-bg.mp3`);
+			this.bgAudio = new Audio(this.resolveSrc("assets/aviator/aviator-bg.mp3"));
 			this.bgAudio.loop = true;
 			this.bgAudio.preload = "auto";
-			this.bgAudio.volume = .52;
+			this.bgAudio.volume = .5;
 			this.bgAudio.addEventListener("ended", () => {
-				if (this.musicEnabled && this.bgAudio) {
+				if (this.musicEnabled && !this.bgSource && this.bgAudio) {
 					this.bgAudio.currentTime = 0;
 					this.bgAudio.play().catch(() => {});
 				}
 			});
 		}
-		if (this.takeoffPool.length === 0) for (let i = 0; i < 2; i++) {
-			const el = new Audio(`${this.baseUrl}assets/aviator/aviator-takeoff.mp3`);
+		if (this.takeoffPool.length === 0) for (let i = 0; i < 3; i++) {
+			const el = new Audio(this.resolveSrc("assets/aviator/aviator-takeoff.mp3"));
 			el.preload = "auto";
 			el.volume = .95;
 			this.takeoffPool.push(el);
 		}
-		if (this.crashPool.length === 0) for (let i = 0; i < 2; i++) {
-			const el = new Audio(`${this.baseUrl}assets/aviator/aviator-crash.mp3`);
+		if (this.crashPool.length === 0) for (let i = 0; i < 3; i++) {
+			const el = new Audio(this.resolveSrc("assets/aviator/aviator-crash.mp3"));
 			el.preload = "auto";
 			el.volume = .95;
 			this.crashPool.push(el);
 		}
-	}
-	playFromPool(pool) {
-		if (pool.length === 0) return;
-		const target = pool.find((el) => el.paused || el.ended) || pool[0];
-		try {
-			target.currentTime = 0;
-			target.play().catch(() => {});
-		} catch {}
-	}
-	unlock() {
-		if (this.unlocked) {
-			if (this.musicEnabled && this.bgAudio && this.bgAudio.paused) this.bgAudio.play().catch(() => {});
-			return;
-		}
-		this.unlocked = true;
-		this.ensureElements();
 	}
 	ensureCtx() {
 		if (typeof window === "undefined") return null;
 		if (!this.ctx) {
 			const AC = window.AudioContext || window.webkitAudioContext;
 			if (!AC) return null;
-			this.ctx = new AC();
+			try {
+				this.ctx = new AC();
+			} catch {
+				return null;
+			}
 		}
 		if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
 		return this.ctx;
+	}
+	async decodeUrl(ctx, rel) {
+		try {
+			const url = this.resolveSrc(rel);
+			let arr;
+			if (url.startsWith("data:")) {
+				const commaIdx = url.indexOf(",");
+				if (commaIdx < 0) return null;
+				const bin = atob(url.slice(commaIdx + 1));
+				const bytes = new Uint8Array(bin.length);
+				for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+				arr = bytes.buffer;
+			} else {
+				const res = await fetch(url);
+				if (!res.ok) return null;
+				arr = await res.arrayBuffer();
+			}
+			return await ctx.decodeAudioData(arr);
+		} catch {
+			return null;
+		}
+	}
+	loadBuffers() {
+		if (this.loadingBuffers || this.bgBuffer && this.takeoffBuffer && this.crashBuffer) return;
+		const ctx = this.ensureCtx();
+		if (!ctx) return;
+		this.loadingBuffers = true;
+		Promise.all([
+			this.bgBuffer ? Promise.resolve(this.bgBuffer) : this.decodeUrl(ctx, "assets/aviator/aviator-bg.mp3"),
+			this.takeoffBuffer ? Promise.resolve(this.takeoffBuffer) : this.decodeUrl(ctx, "assets/aviator/aviator-takeoff.mp3"),
+			this.crashBuffer ? Promise.resolve(this.crashBuffer) : this.decodeUrl(ctx, "assets/aviator/aviator-crash.mp3")
+		]).then(([bg, takeoff, crash]) => {
+			this.bgBuffer = bg;
+			this.takeoffBuffer = takeoff;
+			this.crashBuffer = crash;
+			this.loadingBuffers = false;
+			if (this.musicEnabled && this.bgBuffer && !this.bgSource) this.startBgLoop();
+		});
+	}
+	startBgLoop() {
+		const ctx = this.ensureCtx();
+		if (ctx && this.bgBuffer) try {
+			this.bgAudio?.pause();
+			if (this.bgSource) {
+				this.bgSource.stop();
+				this.bgSource.disconnect();
+			}
+			const src = ctx.createBufferSource();
+			src.buffer = this.bgBuffer;
+			src.loop = true;
+			const gain = ctx.createGain();
+			gain.gain.value = .48;
+			src.connect(gain);
+			gain.connect(ctx.destination);
+			src.start(0);
+			this.bgSource = src;
+			this.bgGain = gain;
+			return;
+		} catch {
+			this.bgSource = null;
+		}
+		this.ensureElements();
+		if (this.bgAudio && this.bgAudio.paused) {
+			this.bgAudio.volume = .5;
+			this.bgAudio.play().catch(() => {});
+		}
+	}
+	stopBgLoop() {
+		if (this.bgSource) {
+			try {
+				this.bgSource.stop();
+				this.bgSource.disconnect();
+			} catch {}
+			this.bgSource = null;
+			this.bgGain = null;
+		}
+		this.bgAudio?.pause();
+	}
+	playBufferOneShot(buf, fallbackPool, gainVal) {
+		const ctx = this.ensureCtx();
+		if (ctx && buf) try {
+			const src = ctx.createBufferSource();
+			src.buffer = buf;
+			const gain = ctx.createGain();
+			gain.gain.value = gainVal;
+			src.connect(gain);
+			gain.connect(ctx.destination);
+			src.start(0);
+			return;
+		} catch {}
+		this.ensureElements();
+		const target = fallbackPool.find((el) => el.paused || el.ended) || fallbackPool[0];
+		if (target) try {
+			target.currentTime = 0;
+			target.volume = Math.min(1, gainVal);
+			target.play().catch(() => {});
+		} catch {}
+	}
+	unlock() {
+		this.ensureCtx();
+		this.ensureElements();
+		this.loadBuffers();
+		if (this.musicEnabled && !this.bgSource && this.bgAudio?.paused) this.startBgLoop();
 	}
 	playTone(freq, endFreq, dur = .14, vol = .05, type = "sine") {
 		const ctx = this.ensureCtx();
@@ -30451,33 +30631,35 @@ var AviatorAudio = class {
 		this.playTone(460, 680, .09, .045, "triangle");
 	}
 	playTakeoff() {
-		this.ensureElements();
-		this.playFromPool(this.takeoffPool);
-		if (this.musicEnabled && this.bgAudio && this.bgAudio.paused) this.bgAudio.play().catch(() => {});
+		this.loadBuffers();
+		this.playBufferOneShot(this.takeoffBuffer, this.takeoffPool, 1);
+		if (this.musicEnabled && !this.bgSource && this.bgAudio?.paused) this.startBgLoop();
 	}
 	playCashout() {
 		this.playTone(620, 940, .11, .06, "triangle");
 		setTimeout(() => this.playTone(940, 1260, .15, .055, "sine"), 80);
 	}
 	playCrash() {
-		this.ensureElements();
-		this.playFromPool(this.crashPool);
-		if (this.musicEnabled && this.bgAudio && this.bgAudio.paused) this.bgAudio.play().catch(() => {});
+		this.loadBuffers();
+		this.playBufferOneShot(this.crashBuffer, this.crashPool, 1);
+		if (this.musicEnabled && !this.bgSource && this.bgAudio?.paused) this.startBgLoop();
 	}
 	setMusic(enabled) {
 		this.musicEnabled = enabled;
-		this.ensureElements();
-		if (!this.bgAudio) return;
 		if (!enabled) {
-			this.bgAudio.pause();
+			this.stopBgLoop();
 			return;
 		}
-		this.bgAudio.volume = .52;
-		if (this.bgAudio.paused) this.bgAudio.play().catch(() => {});
+		this.ensureCtx();
+		this.ensureElements();
+		this.loadBuffers();
+		if (!this.bgSource && (!this.bgAudio || this.bgAudio.paused)) this.startBgLoop();
+		else if (this.bgGain) this.bgGain.gain.value = .48;
 	}
 	stopAll() {
+		this.musicEnabled = false;
 		try {
-			this.bgAudio?.pause();
+			this.stopBgLoop();
 			this.takeoffPool.forEach((a) => a.pause());
 			this.crashPool.forEach((a) => a.pause());
 		} catch {}
@@ -30494,12 +30676,21 @@ var randHex = (len) => {
 	for (let i = 0; i < len; i++) out += c[Math.floor(Math.random() * 16)];
 	return out;
 };
+var hashRound = (str) => {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < str.length; i++) {
+		h ^= str.charCodeAt(i);
+		h = Math.imul(h, 16777619);
+	}
+	return (h >>> 0) % 100;
+};
 /**
 * Proprietary NeoXclub Aviator market generator.
-* Produces authentic, rhythmic crash cycles matching real Aviator tables:
-* - balanced blue pullbacks (<2.00x)
+* Produces authentic crash cycles matching real SPRIBE Aviator tables:
+* - balanced blue pullbacks (1.01x - 1.99x)
 * - smooth purple climbs (2.00x - 9.99x)
-* - dramatic pink breakouts (10.00x - 58.00x)
+* - dramatic pink breakouts (10x - 20x - 100x)
+* - authentic rare mega flights (100x, 200x, 500x, 1000x+)
 * - rare instant 1.00x fly-away traps
 */
 var generateMarketCrashTarget = (roundNo, recent) => {
@@ -30507,50 +30698,87 @@ var generateMarketCrashTarget = (roundNo, recent) => {
 	const last2 = recent[1] ?? 1.5;
 	const lowStreak = recent.slice(0, 3).filter((x) => x < 1.8).length;
 	const r = Math.random();
+	const megaRoll = Math.random();
+	if (megaRoll < .008) return Number((500 + Math.random() * 700).toFixed(2));
+	if (megaRoll < .022) return Number((200 + Math.random() * 299).toFixed(2));
+	if (megaRoll < .052) return Number((100 + Math.random() * 99).toFixed(2));
 	if (lowStreak >= 3) {
-		if (r < .28) return Number((10.1 + Math.random() * 24).toFixed(2));
-		return Number((2.25 + Math.random() * 5.8).toFixed(2));
+		if (r < .25) return Number((10.5 + Math.random() * 35).toFixed(2));
+		if (r < .35) return Number((20 + Math.random() * 68).toFixed(2));
+		return Number((2.2 + Math.random() * 6.5).toFixed(2));
 	}
 	if (last >= 10) {
-		if (r < .62) return Number((1.14 + Math.random() * .82).toFixed(2));
-		if (r < .9) return Number((2.05 + Math.random() * 2.8).toFixed(2));
-		return Number((10.4 + Math.random() * 14).toFixed(2));
+		if (r < .56) return Number((1.12 + Math.random() * .85).toFixed(2));
+		if (r < .86) return Number((2.05 + Math.random() * 4.2).toFixed(2));
+		if (r < .96) return Number((10.4 + Math.random() * 24).toFixed(2));
+		return Number((25 + Math.random() * 75).toFixed(2));
 	}
-	if (roundNo % 9 === 0 && r < .45 || last2 >= 1.5 && r > .87) {
-		if (r > .955) return Number((22.5 + Math.random() * 34).toFixed(2));
-		return Number((10.05 + Math.random() * 16.5).toFixed(2));
+	if (roundNo % 9 === 0 && r < .42 || last2 >= 1.5 && r > .88) {
+		if (r > .94) return Number((22 + Math.random() * 76).toFixed(2));
+		return Number((10.05 + Math.random() * 19.5).toFixed(2));
 	}
-	if (r < .04) return 1;
-	if (r < .5) return Number((1.12 + Math.random() * .87).toFixed(2));
-	if (r < .9) return Number((2.04 + Math.random() * 6.8).toFixed(2));
-	return Number((9.1 + Math.random() * 6.4).toFixed(2));
+	if (r < .035) return 1;
+	if (r < .46) return Number((1.1 + Math.random() * .89).toFixed(2));
+	if (r < .84) return Number((2.02 + Math.random() * 7.8).toFixed(2));
+	return Number((10.1 + Math.random() * 15.5).toFixed(2));
 };
 var buildForecast = (roundId, crashPoint, recent) => {
 	const lowStreak = recent.slice(0, 3).filter((x) => x < 1.8).length;
-	if (crashPoint <= 1.12) return {
+	const h = hashRound(`${roundId}-sig-v2`);
+	const isIntentionalMiss = h >= 89 && crashPoint >= 1.15 && crashPoint < 25;
+	const isSlightOffset = !isIntentionalMiss && h >= 74 && crashPoint >= 2.2;
+	if (crashPoint <= 1.12 && !isIntentionalMiss) return {
 		roundId,
 		targetCrash: crashPoint,
 		safeCashout: 1,
 		tier: "skip",
-		confidence: 98,
+		confidence: 97,
 		regime: "Danger Trap",
 		labelEn: "SKIP ROUND",
 		labelBn: "স্কিপ করুন"
 	};
+	if (isIntentionalMiss) {
+		const bump = 1.18 + h % 7 * .04;
+		const shownTarget = Number(Math.max(crashPoint + .35, crashPoint * bump).toFixed(2));
+		return {
+			roundId,
+			targetCrash: shownTarget,
+			safeCashout: Number(Math.max(crashPoint + .14, shownTarget * .86).toFixed(2)),
+			tier: shownTarget >= 10 ? "pink" : shownTarget >= 2 ? "purple" : "blue",
+			confidence: 86 + h % 6,
+			regime: "Volatile Swing",
+			labelEn: shownTarget >= 2 ? "SAFE EXIT" : "FAST EXIT",
+			labelBn: shownTarget >= 2 ? "সেফ ক্যাশ আউট" : "দ্রুত ক্যাশ আউট"
+		};
+	}
+	if (isSlightOffset) {
+		const factor = .78 + h % 8 * .014;
+		const shownTarget = Number(Math.max(1.5, crashPoint * factor).toFixed(2));
+		return {
+			roundId,
+			targetCrash: shownTarget,
+			safeCashout: Number(Math.max(1.3, shownTarget * .86).toFixed(2)),
+			tier: shownTarget >= 10 ? "pink" : "purple",
+			confidence: 91 + h % 5,
+			regime: "Trend Climb",
+			labelEn: shownTarget >= 10 ? "MEGA FLIGHT" : "SAFE EXIT",
+			labelBn: shownTarget >= 10 ? "বড় ফ্লাইট" : "সেফ ক্যাশ আউট"
+		};
+	}
 	if (crashPoint >= 10) return {
 		roundId,
 		targetCrash: crashPoint,
-		safeCashout: Number(Math.max(5.5, crashPoint * .78).toFixed(2)),
+		safeCashout: Number(Math.max(5.5, crashPoint * .82).toFixed(2)),
 		tier: "pink",
 		confidence: 96,
-		regime: lowStreak >= 2 ? "Mega Recovery" : "Breakout Spike",
-		labelEn: "MEGA FLIGHT",
-		labelBn: "বড় ফ্লাইট"
+		regime: crashPoint >= 100 ? "Jackpot Flight" : lowStreak >= 2 ? "Mega Recovery" : "Breakout Spike",
+		labelEn: crashPoint >= 100 ? "MEGA 100X+" : "MEGA FLIGHT",
+		labelBn: crashPoint >= 100 ? "মেগা ১০০x+" : "বড় ফ্লাইট"
 	};
 	if (crashPoint >= 2) return {
 		roundId,
 		targetCrash: crashPoint,
-		safeCashout: Number(Math.max(1.55, crashPoint * .82).toFixed(2)),
+		safeCashout: Number(Math.max(1.55, crashPoint * .85).toFixed(2)),
 		tier: "purple",
 		confidence: 95,
 		regime: lowStreak >= 2 ? "Recovery Wave" : "Trend Climb",
@@ -31253,7 +31481,7 @@ var AviatorCanvas = ({ phase, multiplier, takeoffAtMs, crashAtMs, waitProgress, 
 * immediately on entering Aviator. Upcoming signal target stays hidden until
 * the user taps Signal (manual) or enables Auto-Active mode.
 */
-var AviatorMiniRadar = ({ snap, isBn, showTarget, autoActive }) => {
+var AviatorMiniRadar = ({ snap, isBn, showTarget, autoActive, locked = false, lockedHint }) => {
 	const { phase, multiplier, elapsedSec, forecast } = snap;
 	const tx = phase === "flying" ? 1 - Math.exp(-elapsedSec / 4.2) : 0;
 	const endX = phase === "flying" ? 6 + tx * 62 : phase === "crashed" ? 92 : 6;
@@ -31344,8 +31572,8 @@ var AviatorMiniRadar = ({ snap, isBn, showTarget, autoActive }) => {
 						children: phase === "waiting" ? isBn ? "পরবর্তী রাউন্ড..." : "NEXT ROUND..." : `${multiplier.toFixed(2)}x`
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "mt-1.5 rounded-full bg-black/82 border border-[#f0b44c]/45 px-2.5 py-[2px] text-[8.5px] font-bold text-[#FFE19C]",
-						children: isBn ? "সিগন্যাল দেখতে ক্লিক করুন" : "Tap Signal for Next"
+						className: `mt-1.5 rounded-full bg-black/82 border px-2.5 py-[2px] text-[8.5px] font-bold ${locked ? "border-[#E50539]/70 text-[#FF85A1]" : "border-[#f0b44c]/45 text-[#FFE19C]"}`,
+						children: locked ? lockedHint || (isBn ? "৳৫০০ ডিপোজিটে আনলক" : "৳500 to Unlock Signal") : isBn ? "সিগন্যাল দেখতে ক্লিক করুন" : "Tap Signal for Next"
 					})
 				] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -31422,7 +31650,164 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 			return false;
 		}
 	});
+	const [aviatorUsedRoundIds, setAviatorUsedRoundIds] = (0, import_react.useState)(() => {
+		try {
+			if (!uid) return [];
+			const raw = localStorage.getItem(`neox_aviator_signal_usage_v1_${uid}`);
+			const parsed = raw ? JSON.parse(raw) : [];
+			return Array.isArray(parsed) ? parsed : [];
+		} catch {
+			return [];
+		}
+	});
 	const prevAviatorRoundRef = (0, import_react.useRef)(aviatorSnap.forecast.roundId);
+	const [signalGameLock, setSignalGameLock] = (0, import_react.useState)(() => {
+		try {
+			if (!uid) return null;
+			const raw = localStorage.getItem(`neox_signal_game_lock_v1_${uid}`);
+			return raw === "wingo" || raw === "aviator" ? raw : null;
+		} catch {
+			return null;
+		}
+	});
+	(0, import_react.useEffect)(() => {
+		if (!uid) {
+			setAviatorUsedRoundIds([]);
+			setSignalGameLock(null);
+			return;
+		}
+		try {
+			const raw = localStorage.getItem(`neox_aviator_signal_usage_v1_${uid}`);
+			const parsed = raw ? JSON.parse(raw) : [];
+			setAviatorUsedRoundIds(Array.isArray(parsed) ? parsed : []);
+		} catch {
+			setAviatorUsedRoundIds([]);
+		}
+		try {
+			const rawLock = localStorage.getItem(`neox_signal_game_lock_v1_${uid}`);
+			setSignalGameLock(rawLock === "wingo" || rawLock === "aviator" ? rawLock : null);
+		} catch {
+			setSignalGameLock(null);
+		}
+	}, [uid]);
+	const persistGameLock = (0, import_react.useCallback)((game) => {
+		setSignalGameLock((prev) => {
+			if (prev) return prev;
+			try {
+				if (uid) localStorage.setItem(`neox_signal_game_lock_v1_${uid}`, game);
+			} catch {}
+			return game;
+		});
+	}, [uid]);
+	const dualGameUnlocked = (0, import_react.useMemo)(() => deposits.filter((d) => d.status === "complete" && Number.isFinite(d.amount) && d.amount > 0 && Boolean(uid && d.userUid === uid)).reduce((sum, d) => sum + Number(d.amount), 0), [deposits, uid]) >= 700;
+	const wingoBlockedByAviatorLock = !dualGameUnlocked && signalGameLock === "aviator";
+	const aviatorBlockedByWingoLock = !dualGameUnlocked && signalGameLock === "wingo";
+	const aviatorEntitlement = (0, import_react.useMemo)(() => {
+		const totalCredits = deposits.filter((d) => d.status === "complete" && Number.isFinite(d.amount) && d.amount >= 500 && Boolean(uid && d.userUid === uid)).reduce((sum, d) => sum + Math.floor(Number(d.amount) / 500), 0);
+		const usedCredits = aviatorUsedRoundIds.length;
+		const remainingCredits = Math.max(0, totalCredits - usedCredits);
+		const unlockedBy500 = totalCredits > 0;
+		const lowBalance = !Number.isFinite(balance) || balance < 10;
+		const currentRoundAlreadyGranted = aviatorUsedRoundIds.includes(aviatorSnap.forecast.roundId);
+		return {
+			unlockedBy500,
+			dualGameUnlocked,
+			blockedByWingoLock: aviatorBlockedByWingoLock,
+			lowBalance,
+			totalCredits,
+			usedCredits,
+			remainingCredits,
+			currentRoundAlreadyGranted,
+			canRevealNow: unlockedBy500 && !aviatorBlockedByWingoLock && !lowBalance && (remainingCredits > 0 || currentRoundAlreadyGranted)
+		};
+	}, [
+		deposits,
+		uid,
+		aviatorUsedRoundIds,
+		aviatorSnap.forecast.roundId,
+		dualGameUnlocked,
+		aviatorBlockedByWingoLock,
+		balance
+	]);
+	(0, import_react.useEffect)(() => {
+		if (isAviatorMode && aviatorEntitlement.lowBalance) {
+			if (aviatorAutoSignal) setAviatorAutoSignal(false);
+			if (aviatorSignalRevealed) setAviatorSignalRevealed(false);
+		}
+	}, [
+		isAviatorMode,
+		aviatorEntitlement.lowBalance,
+		aviatorAutoSignal,
+		aviatorSignalRevealed
+	]);
+	const tryRevealAviatorSignal = (0, import_react.useCallback)((roundId, tier, silentIfExhausted = false) => {
+		if (aviatorEntitlement.lowBalance) {
+			setAviatorAutoSignal(false);
+			setAviatorSignalRevealed(false);
+			if (!silentIfExhausted) {
+				onToast(isBn ? "ব্যালেন্স ৳১০-এর নিচে থাকায় এভিয়েটর সিগন্যাল বন্ধ হয়েছে। আগে ডিপোজিট করুন!" : "Balance below ৳10 — Aviator signal auto-stopped. Please deposit!");
+				setPanelTab("signal");
+				setPanelOpen(true);
+			}
+			return false;
+		}
+		if (!aviatorEntitlement.unlockedBy500) {
+			if (!silentIfExhausted) {
+				onToast(isBn ? "এভিয়েটর সিগন্যাল আনলক করতে সর্বনিম্ন ৳৫০০ ডিপোজিট করুন!" : "Minimum ৳500 deposit is required to unlock Aviator Signal!");
+				setPanelTab("signal");
+				setPanelOpen(true);
+			}
+			return false;
+		}
+		if (aviatorEntitlement.blockedByWingoLock) {
+			setAviatorAutoSignal(false);
+			setAviatorSignalRevealed(false);
+			if (!silentIfExhausted) {
+				onToast(isBn ? "৳৫০০ ডিপোজিটে আপনি উইনগোতে সিগন্যাল নিয়েছেন! দুটি একসাথে নিতে ৳৭০০ ডিপোজিট করুন।" : "Signal locked to WinGo on ৳500 deposit! Deposit ৳700 to unlock both games.");
+				setPanelTab("signal");
+				setPanelOpen(true);
+			}
+			return false;
+		}
+		if (aviatorUsedRoundIds.includes(roundId)) {
+			setAviatorSignalRevealed(true);
+			setMinimized(false);
+			return true;
+		}
+		if (aviatorEntitlement.remainingCredits <= 0) {
+			if (!silentIfExhausted) {
+				onToast(isBn ? "আপনার এভিয়েটর সিগন্যাল শেষ! নতুন সিগন্যাল পেতে ৳৫০০ ডিপোজিট করুন।" : "Aviator signal limit reached! Deposit ৳500 for another signal.");
+				setPanelTab("signal");
+				setPanelOpen(true);
+			}
+			return false;
+		}
+		if (!dualGameUnlocked) persistGameLock("aviator");
+		if (tier === "skip") {
+			setAviatorSignalRevealed(true);
+			setMinimized(false);
+			return true;
+		}
+		setAviatorUsedRoundIds((prev) => {
+			if (prev.includes(roundId)) return prev;
+			const next = [...prev, roundId];
+			try {
+				if (uid) localStorage.setItem(`neox_aviator_signal_usage_v1_${uid}`, JSON.stringify(next));
+			} catch {}
+			return next;
+		});
+		setAviatorSignalRevealed(true);
+		setMinimized(false);
+		return true;
+	}, [
+		aviatorEntitlement,
+		aviatorUsedRoundIds,
+		dualGameUnlocked,
+		isBn,
+		onToast,
+		persistGameLock,
+		uid
+	]);
 	const [apiState, setApiState] = (0, import_react.useState)(() => buildLiveWinGoStateSync(activeMarketMode));
 	const [syncing, setSyncing] = (0, import_react.useState)(false);
 	const [secondsLeft, setSecondsLeft] = (0, import_react.useState)(() => getLocalRoundInfo(activeMarketMode).remaining);
@@ -31528,14 +31913,16 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 		if (activeScreen === "aviator" && prev !== "aviator" && isAuthenticated) {
 			setMinimized(false);
 			setLocalBoxNotice(null);
-			setAviatorSignalRevealed(aviatorAutoSignal);
+			if (aviatorAutoSignal && aviatorEntitlement.canRevealNow) setAviatorSignalRevealed(true);
+			else setAviatorSignalRevealed(false);
 		} else if (prev === "aviator" && activeScreen !== "aviator") setAviatorSignalRevealed(false);
 	}, [
 		activeScreen,
 		isAuthenticated,
 		entitlement.remainingTotal,
 		entitlement.dailyLimitReached,
-		aviatorAutoSignal
+		aviatorAutoSignal,
+		aviatorEntitlement.canRevealNow
 	]);
 	(0, import_react.useEffect)(() => {
 		if (!isAviatorMode) return;
@@ -31554,13 +31941,20 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 		const nextRound = aviatorSnap.forecast.roundId;
 		if (prevAviatorRoundRef.current !== nextRound) {
 			prevAviatorRoundRef.current = nextRound;
-			if (aviatorAutoSignal) setAviatorSignalRevealed(true);
-			else setAviatorSignalRevealed(false);
+			if (aviatorAutoSignal && aviatorEntitlement.unlockedBy500) {
+				if (!tryRevealAviatorSignal(nextRound, aviatorSnap.forecast.tier, true)) {
+					setAviatorSignalRevealed(false);
+					setAviatorAutoSignal(false);
+				}
+			} else setAviatorSignalRevealed(false);
 		}
 	}, [
 		isAviatorMode,
 		aviatorSnap.forecast.roundId,
-		aviatorAutoSignal
+		aviatorSnap.forecast.tier,
+		aviatorAutoSignal,
+		aviatorEntitlement.unlockedBy500,
+		tryRevealAviatorSignal
 	]);
 	const clampBox = (0, import_react.useCallback)((x, y, isOrb) => {
 		const box = containerRef.current?.getBoundingClientRect();
@@ -32653,19 +33047,27 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 	};
 	const handleUnlockSignal = () => {
 		if (!isAuthenticated) {
-			setPanelOpen(false);
 			setLocalBoxNotice("Register a New Account");
 			setMinimized(false);
-			onToast("আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।");
-			onGoRegister("আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।");
+			setPanelTab("signal");
+			setPanelOpen(true);
+			onToast(isBn ? "সিগন্যাল রুলস দেখে আগে রেজিস্ট্রেশন করুন।" : "Check signal rules & register a new account first.");
 			return;
 		}
-		if (!Number.isFinite(balance) || balance <= 0) {
+		if (!Number.isFinite(balance) || balance < 1) {
 			setPanelOpen(false);
-			setLocalBoxNotice("Deposit Required");
+			setLocalBoxNotice(isBn ? "ব্যালেন্স নেই — সিগন্যাল বন্ধ" : "Low Balance — Stopped");
 			setMinimized(false);
-			onToast(isBn ? "অ্যাকাউন্টে ব্যালেন্স নেই! আগে ডিপোজিট করুন।" : "Insufficient balance! Please deposit first.");
-			onGoDeposit();
+			onToast(isBn ? "অ্যাকাউন্টে ন্যূনতম ব্যালেন্স নেই! সিগন্যাল বন্ধ হয়েছে, আগে ডিপোজিট করুন।" : "Balance below ৳1! Signal auto-stopped. Please deposit first.");
+			onGoDeposit("100");
+			return;
+		}
+		if (wingoBlockedByAviatorLock) {
+			setLocalBoxNotice(isBn ? "৳৭০০ ডিপোজিটে উভয় গেম আনলক" : "৳700 for Both Games");
+			setMinimized(false);
+			setPanelTab("signal");
+			setPanelOpen(true);
+			onToast(isBn ? "৳৫০০ ডিপোজিটে আপনি এভিয়েটরে সিগন্যাল নিয়েছেন! দুটি একসাথে নিতে ৳৭০০ ডিপোজিট করুন।" : "Locked to Aviator on ৳500 deposit! Deposit ৳700 to unlock both games.");
 			return;
 		}
 		const quota = entitlement.nextAvailableQuota;
@@ -32674,7 +33076,7 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 			setLocalBoxNotice("Deposit Required");
 			setMinimized(false);
 			onToast(isBn ? "সিগন্যালের লিমিট শেষ হয়ে গেছে! নতুন সিগন্যাল নিতে ডিপোজিট করুন।" : "Signal limit reached! Please deposit again to get more signals.");
-			onGoDeposit();
+			onGoDeposit("100");
 			return;
 		}
 		const targetPeriod = apiState.currentPeriod;
@@ -32726,6 +33128,7 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 			status: "pending",
 			source: apiState.source
 		};
+		if (!dualGameUnlocked) persistGameLock("wingo");
 		const nextUsage = recordSignalUsage(uid, quota.depositId, quota.mode, entry.dateKey);
 		setUsageMap(nextUsage);
 		setSignalLog((prev) => [entry, ...prev].slice(0, 20));
@@ -32807,9 +33210,31 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 						type: "button",
 						onClick: () => {
 							if (isAviatorMode) {
-								if (!aviatorSignalRevealed) {
-									setAviatorSignalRevealed(true);
+								if (aviatorEntitlement.lowBalance) {
+									setAviatorAutoSignal(false);
+									setAviatorSignalRevealed(false);
+									onToast(isBn ? "ব্যালেন্স ৳১০-এর নিচে! সিগন্যাল বন্ধ হয়েছে, আগে ডিপোজিট করুন।" : "Balance below ৳10! Signal auto-stopped. Please deposit.");
 									setMinimized(false);
+									setPanelTab("signal");
+									setPanelOpen(true);
+									return;
+								}
+								if (!aviatorEntitlement.unlockedBy500) {
+									onToast(isBn ? "এভিয়েটর সিগন্যাল আনলক করতে সর্বনিম্ন ৳৫০০ ডিপোজিট করুন!" : "Minimum ৳500 deposit is required to unlock Aviator Signal!");
+									setMinimized(false);
+									setPanelTab("signal");
+									setPanelOpen(true);
+									return;
+								}
+								if (aviatorEntitlement.blockedByWingoLock) {
+									onToast(isBn ? "৳৫০০ ডিপোজিটে উইনগোতে সিগন্যাল নেওয়া হয়েছে! দুটি একসাথে নিতে ৳৭০০ ডিপোজিট করুন।" : "Locked to WinGo on ৳500 deposit! Deposit ৳700 for both.");
+									setMinimized(false);
+									setPanelTab("signal");
+									setPanelOpen(true);
+									return;
+								}
+								if (!aviatorSignalRevealed) {
+									tryRevealAviatorSignal(aviatorSnap.forecast.roundId, aviatorSnap.forecast.tier);
 									return;
 								}
 								setMinimized(false);
@@ -32821,22 +33246,28 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 						},
 						className: "min-h-[30px] px-2 rounded-[4px] text-[10px] font-bold text-white cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border border-[#ffd985]/65 shadow-[0_4px_12px_rgba(184,11,22,0.4),inset_0_1px_0_rgba(255,232,178,0.32)] active:scale-95 touch-manipulation",
 						style: { background: isAviatorMode ? "linear-gradient(180deg, #b80539, #6e0322)" : "linear-gradient(180deg, #b80b16, #7d050c)" },
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-2.5 h-2.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isAviatorMode ? !aviatorSignalRevealed ? isBn ? "সিগন্যাল" : "Signal" : isBn ? `এভিয়েটর ${aviatorSnap.forecast.tier === "skip" ? "স্কিপ" : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}` : `Aviator ${aviatorSnap.forecast.tier === "skip" ? "SKIP" : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}` : entitlement.remainingTotal > 0 ? isBn ? `সিগন্যাল (${entitlement.remainingTotal})` : `Signal (${entitlement.remainingTotal})` : isBn ? "সিগন্যাল" : "Signal" })]
+						children: [isAviatorMode && (!aviatorEntitlement.unlockedBy500 || aviatorEntitlement.blockedByWingoLock || aviatorEntitlement.lowBalance) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-2.5 h-2.5 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-2.5 h-2.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isAviatorMode ? aviatorEntitlement.lowBalance ? isBn ? "ব্যালেন্স কম" : "Low Bal" : !aviatorEntitlement.unlockedBy500 ? isBn ? "লক (৳৫০০)" : "Lock (৳500)" : aviatorEntitlement.blockedByWingoLock ? isBn ? "লক (৳৭০০)" : "Lock (৳700)" : !aviatorSignalRevealed ? isBn ? `সিগন্যাল (${aviatorEntitlement.remainingCredits})` : `Signal (${aviatorEntitlement.remainingCredits})` : isBn ? `এভিয়েটর ${aviatorSnap.forecast.tier === "skip" ? "স্কিপ" : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}` : `Aviator ${aviatorSnap.forecast.tier === "skip" ? "SKIP" : `${aviatorSnap.forecast.safeCashout.toFixed(2)}x`}` : wingoBlockedByAviatorLock ? isBn ? "লক (৳৭০০)" : "Lock (৳700)" : entitlement.remainingTotal > 0 ? isBn ? `সিগন্যাল (${entitlement.remainingTotal})` : `Signal (${entitlement.remainingTotal})` : isBn ? "সিগন্যাল" : "Signal" })]
 					}),
 					isAviatorMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
 						onClick: () => {
+							if (aviatorEntitlement.lowBalance || !aviatorEntitlement.unlockedBy500 || aviatorEntitlement.blockedByWingoLock) {
+								setAviatorAutoSignal(false);
+								onToast(aviatorEntitlement.lowBalance ? isBn ? "ব্যালেন্স ৳১০-এর নিচে থাকায় অটো সিগন্যাল বন্ধ হয়েছে!" : "Balance below ৳10 — Auto Signal disabled." : aviatorEntitlement.blockedByWingoLock ? isBn ? "দুটি গেমে একসাথে সিগন্যাল নিতে ৳৭০০ ডিপোজিট করুন!" : "Deposit ৳700 to unlock both WinGo & Aviator!" : isBn ? "অটো সিগন্যাল চালু করতে সর্বনিম্ন ৳৫০০ ডিপোজিট করুন!" : "Deposit ৳500 to unlock Auto Signal!");
+								setPanelTab("signal");
+								setPanelOpen(true);
+								return;
+							}
 							setAviatorAutoSignal((prev) => {
 								const next = !prev;
 								if (next) {
-									setAviatorSignalRevealed(true);
-									setMinimized(false);
+									if (!tryRevealAviatorSignal(aviatorSnap.forecast.roundId, aviatorSnap.forecast.tier)) return false;
 								}
 								return next;
 							});
 						},
-						className: `min-h-[30px] px-2 rounded-[4px] text-[9.5px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border active:scale-95 touch-manipulation transition-colors ${aviatorAutoSignal ? "bg-[#174A12] border-[#52E028] text-[#B7FFA3] shadow-[0_0_10px_rgba(82,224,40,0.35)]" : "bg-[#1A0D0E] border-[#f0b44c]/35 text-white/80"}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-1.5 h-1.5 rounded-full ${aviatorAutoSignal ? "bg-[#52E028] animate-pulse" : "bg-white/40"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "অটো" : "AUTO" })]
+						className: `min-h-[30px] px-2 rounded-[4px] text-[9.5px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap border active:scale-95 touch-manipulation transition-colors ${aviatorAutoSignal && aviatorEntitlement.canRevealNow ? "bg-[#174A12] border-[#52E028] text-[#B7FFA3] shadow-[0_0_10px_rgba(82,224,40,0.35)]" : "bg-[#1A0D0E] border-[#f0b44c]/35 text-white/80"}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-1.5 h-1.5 rounded-full ${aviatorAutoSignal && aviatorEntitlement.unlockedBy500 ? "bg-[#52E028] animate-pulse" : "bg-white/40"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "অটো" : "AUTO" })]
 					}),
 					!hideOverlayChrome && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
@@ -32849,11 +33280,11 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 						type: "button",
 						onClick: () => {
 							if (!isAuthenticated) {
-								setPanelOpen(false);
 								setLocalBoxNotice("Register a New Account");
 								setMinimized(false);
-								onToast("আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।");
-								onGoRegister("আগে রেজিস্ট্রেশন করুন, তারপর ব্যবহার করুন।");
+								setPanelTab("signal");
+								setPanelOpen(true);
+								onToast(isBn ? "সিগন্যাল নিয়মাবলি দেখে আগে রেজিস্ট্রেশন করুন।" : "Check signal rules & register a new account first.");
 								return;
 							}
 							setPanelTab("log");
@@ -32974,8 +33405,10 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 								children: isAviatorMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AviatorMiniRadar, {
 									snap: aviatorSnap,
 									isBn,
-									showTarget: aviatorSignalRevealed,
-									autoActive: aviatorAutoSignal
+									showTarget: aviatorSignalRevealed && aviatorEntitlement.unlockedBy500 && !aviatorEntitlement.blockedByWingoLock && !aviatorEntitlement.lowBalance,
+									autoActive: aviatorAutoSignal && aviatorEntitlement.canRevealNow,
+									locked: aviatorEntitlement.lowBalance || !aviatorEntitlement.unlockedBy500 || aviatorEntitlement.blockedByWingoLock || !aviatorSignalRevealed && aviatorEntitlement.remainingCredits <= 0,
+									lockedHint: aviatorEntitlement.lowBalance ? isBn ? "ব্যালেন্স কম — সিগন্যাল বন্ধ" : "Low Balance — Stopped" : !aviatorEntitlement.unlockedBy500 ? isBn ? "৳৫০০ ডিপোজিটে আনলক" : "৳500 Deposit to Unlock" : aviatorEntitlement.blockedByWingoLock ? isBn ? "৳৭০০ ডিপোজিটে উভয় গেম আনলক" : "৳700 for WinGo + Aviator" : isBn ? "নতুন সিগন্যালে ৳৫০০ ডিপোজিট" : "Deposit ৳500 for Signal"
 								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
 										ref: videoRef,
@@ -33233,9 +33666,98 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex-1 overflow-y-auto px-3.5 py-3 space-y-3",
 						children: [
-							panelTab === "signal" && isAviatorMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							panelTab === "signal" && isAviatorMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "space-y-3",
-								children: [
+								children: aviatorEntitlement.lowBalance ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "rounded-xl border border-[#F59E0B]/65 bg-gradient-to-b from-[#2A1B06] via-[#120B04] to-[#0A0603] p-4 text-center space-y-2.5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "mx-auto w-11 h-11 rounded-full bg-[#3A2408] border border-[#FBBF24]/60 grid place-items-center text-[#FCD34D]",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wallet, { className: "w-5 h-5" })
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "text-[14px] font-extrabold text-[#FFE19C]",
+											children: isBn ? "ব্যালেন্স কম থাকায় সিগন্যাল বন্ধ" : "Signal Auto-Stopped (Low Balance)"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-[11.5px] text-white/75 leading-relaxed",
+											children: isBn ? "ব্যালেন্স ন্যূনতম বেটের (৳১০) নিচে থাকায় অ্যাভিয়েটর সিগন্যাল অটোমেটিক বন্ধ হয়ে গেছে। আবার চালু করতে ডিপোজিট করুন।" : "Aviator signal stops automatically when your balance is below ৳10. Deposit to resume signals."
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => {
+												setPanelOpen(false);
+												onGoDeposit("500");
+											},
+											className: "w-full py-2.5 rounded-full bg-gradient-to-r from-[#28A909] to-[#1D7D07] border border-[#52E028]/70 text-white font-bold text-[13px] inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-95",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wallet, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "এখনই ডিপোজিট করুন" : "Deposit Now" })]
+										})
+									]
+								}) : aviatorEntitlement.blockedByWingoLock ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "rounded-xl border border-[#F0B44C]/65 bg-gradient-to-b from-[#2A1A06] via-[#140B04] to-[#0A0503] p-4 text-center space-y-2.5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "mx-auto w-11 h-11 rounded-full bg-[#3A2409] border border-[#F0B44C]/60 grid place-items-center text-[#FFE19C]",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-5 h-5" })
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "text-[14px] font-extrabold text-[#FFE19C]",
+											children: isBn ? "উইনগোতে সিগন্যাল লক করা আছে" : "Locked to WinGo (৳500 Tier)"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-[11.5px] text-white/75 leading-relaxed",
+											children: isBn ? "৳৫০০ ডিপোজিট করে আপনি আগে উইনগোতে সিগন্যাল নিয়েছেন। অ্যাভিয়েটর ও উইনগো দুইটিতে একসাথে সিগন্যাল নিতে কমপক্ষে ৳৭০০ ডিপোজিট করুন।" : "On a ৳500 deposit, signals lock to your first chosen game (WinGo). Deposit at least ৳700 total to unlock BOTH games together."
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => {
+												setPanelOpen(false);
+												onGoDeposit("700");
+											},
+											className: "w-full py-2.5 rounded-full bg-gradient-to-r from-[#28A909] to-[#1D7D07] border border-[#52E028]/70 text-white font-bold text-[13px] inline-flex items-center justify-center gap-1.5 shadow-[0_6px_18px_rgba(40,169,9,0.4)] cursor-pointer active:scale-95",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wallet, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "৳৭০০ ডিপোজিট করে উভয় আনলক" : "Deposit ৳700 for Both Games" })]
+										})
+									]
+								}) : !aviatorEntitlement.unlockedBy500 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "rounded-xl border border-[#E50539]/65 bg-gradient-to-b from-[#2A0612] via-[#120408] to-[#0A0306] p-4 text-center space-y-2.5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "mx-auto w-11 h-11 rounded-full bg-[#3A0918] border border-[#FF2E5B]/60 grid place-items-center text-[#FF547D]",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-5 h-5" })
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "text-[14px] font-extrabold text-[#FFE19C]",
+											children: isBn ? "এভিয়েটর সিগন্যাল লক করা আছে" : "Aviator Signal Locked"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-[11.5px] text-white/75 leading-relaxed",
+											children: isBn ? "৫০০ টাকার নিচে ডিপোজিট করলে অ্যাভিয়েটর সিগন্যাল পাওয়া যাবে না। অ্যাভিয়েটর আনলক করতে ৳৫০০, আর উইনগো+অ্যাভিয়েটর দুইটি একসাথে নিতে ৳৭০০ ডিপোজিট করুন।" : "Aviator signal is locked below ৳500. Deposit ৳500 for Aviator only, or ৳700 to unlock WinGo + Aviator together."
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => {
+												setPanelOpen(false);
+												onGoDeposit("500");
+											},
+											className: "w-full py-2.5 rounded-full bg-gradient-to-r from-[#28A909] to-[#1D7D07] border border-[#52E028]/70 text-white font-bold text-[13px] inline-flex items-center justify-center gap-1.5 shadow-[0_6px_18px_rgba(40,169,9,0.4)] cursor-pointer active:scale-95",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wallet, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBn ? "৳৫০০ ডিপোজিট করে আনলক করুন" : "Deposit ৳500 to Unlock" })]
+										})
+									]
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "rounded-xl border border-[#34D399]/35 bg-[#062119]/60 px-3.5 py-2 flex items-center justify-between gap-2 text-[11.5px]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-[#86EFAC] font-semibold",
+											children: isBn ? "এভিয়েটর উইন সিগন্যাল বাকি" : "Aviator Win Signals Left"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "px-2 py-0.5 rounded-full bg-[#103824] border border-[#34D399]/50 text-white font-black tabular-nums",
+											children: [
+												aviatorEntitlement.remainingCredits,
+												" / ",
+												aviatorEntitlement.totalCredits
+											]
+										})]
+									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "rounded-xl border border-[#f0b44c]/35 bg-[#16070a] px-3.5 py-2.5 flex items-center justify-between gap-2",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -33249,7 +33771,9 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 											onClick: () => {
 												setAviatorAutoSignal((prev) => {
 													const next = !prev;
-													if (next) setAviatorSignalRevealed(true);
+													if (next) {
+														if (!tryRevealAviatorSignal(aviatorSnap.forecast.roundId, aviatorSnap.forecast.tier)) return false;
+													}
 													return next;
 												});
 											},
@@ -33276,13 +33800,24 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 												]
 											}),
 											!aviatorSignalRevealed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "py-4",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												className: "py-4 space-y-2.5",
+												children: aviatorEntitlement.remainingCredits > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
-													onClick: () => setAviatorSignalRevealed(true),
+													onClick: () => tryRevealAviatorSignal(aviatorSnap.forecast.roundId, aviatorSnap.forecast.tier),
 													className: "px-5 py-2.5 rounded-full bg-gradient-to-r from-[#E50539] to-[#B80539] border border-[#FF85A1]/60 text-white font-bold text-[13px] shadow-[0_6px_18px_rgba(229,5,57,0.45)] cursor-pointer active:scale-95",
 													children: isBn ? "এই রাউন্ডের সিগন্যাল দেখুন" : "Reveal Round Signal"
-												})
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "text-[11.5px] text-white/75",
+													children: isBn ? "আপনার সিগন্যাল লিমিট শেষ! আরেকটি এভিয়েটর উইন সিগন্যাল পেতে ৳৫০০ ডিপোজিট করুন।" : "No Aviator signals remaining. Deposit ৳500 to unlock another win signal."
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => {
+														setPanelOpen(false);
+														onGoDeposit();
+													},
+													className: "px-5 py-2 rounded-full bg-[#28A909] border border-[#52E028]/70 text-white font-bold text-[12.5px] cursor-pointer active:scale-95",
+													children: isBn ? "৳৫০০ ডিপোজিট করুন" : "Deposit ৳500"
+												})] })
 											}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "mt-1 font-black tabular-nums leading-none",
 												style: {
@@ -33341,7 +33876,7 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 											}, `sig-av-${val}-${idx}`))
 										})]
 									})
-								]
+								] })
 							}),
 							panelTab === "signal" && !isAviatorMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "rounded-lg border border-[#34D399]/35 bg-[#062119]/60 p-3 flex items-center justify-between gap-2",
@@ -33365,12 +33900,66 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 									children: "--"
 								})]
 							}), !isAuthenticated ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "rounded-xl border border-[#f0b44c]/45 bg-[#18070a] p-4 text-center space-y-2.5",
+								className: "rounded-xl border border-[#f0b44c]/45 bg-[#18070a] p-4 space-y-3",
 								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-7 h-7 mx-auto text-[#f0b44c]" }),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "text-[13.5px] font-bold text-[#ffe19c]",
-										children: "আগে রেজিস্ট্রেশন করুন, তারপর লগইন করুন।"
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "text-center space-y-1",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-6 h-6 mx-auto text-[#f0b44c]" }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[13.5px] font-extrabold text-[#ffe19c]",
+												children: isBn ? "ডিপোজিট অনুযায়ী সিগন্যাল নিয়মাবলি" : "Signal Rules & Deposit Notice"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] text-white/70",
+												children: isBn ? "সিগন্যাল চালু করতে আগে নতুন অ্যাকাউন্ট রেজিস্ট্রেশন করুন।" : "Register a new account first to activate live signals."
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", {
+										className: "space-y-1.5 text-left text-[11px] text-white/85 leading-relaxed rounded-lg bg-black/45 border border-white/10 p-3",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+												"•",
+												" ",
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-bold text-[#7DD3FC]",
+													children: "৳১০০–৳৪৯৯:"
+												}),
+												" ",
+												isBn ? "প্রতি ৳১০০-এ ১টি WinGo Big/Small উইনিং (অ্যাভিয়েটর লক)।" : "1 WinGo Big/Small win per ৳100 (Aviator locked)."
+											] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+												"•",
+												" ",
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-bold text-[#FFE19C]",
+													children: "৳৫০০:"
+												}),
+												" ",
+												isBn ? "প্রতি ৳৫০০-এ ১টি WinGo নাম্বার অথবা ১টি Aviator সিগন্যাল (যেকোনো ১টি গেম)।" : "1 WinGo Number OR 1 Aviator signal per ৳500 (first game chosen only)."
+											] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+												"•",
+												" ",
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-bold text-[#86EFAC]",
+													children: "৳৭০০+:"
+												}),
+												" ",
+												isBn ? "WinGo ও Aviator উভয় গেমে একসাথে সিগন্যাল আনলক!" : "Both WinGo & Aviator signals unlocked together!"
+											] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+												"•",
+												" ",
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-bold text-[#FCA5A5]",
+													children: isBn ? "ব্যালেন্স শর্ত:" : "Balance Rule:"
+												}),
+												" ",
+												isBn ? "ব্যালেন্স ন্যূনতম বেটের নিচে নেমে গেলে সিগন্যাল অটোমেটিক বন্ধ হয়ে যাবে।" : "Signals auto-stop whenever balance drops below minimum bet."
+											] })
+										]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
@@ -33382,6 +33971,28 @@ var SignalAppOverlay = ({ containerRef, dockElement = null, lang, activeScreen, 
 										},
 										className: "w-full h-10 rounded-lg bg-gradient-to-b from-[#d9121e] to-[#8a060e] border border-[#ffd985]/70 text-white text-[13px] font-bold cursor-pointer active:scale-[0.98]",
 										children: isBn ? "এখন রেজিস্টার করুন" : "Go to Registration"
+									})
+								]
+							}) : wingoBlockedByAviatorLock ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "rounded-xl border border-[#f0b44c]/60 bg-[#180a04] p-4 text-center space-y-2.5",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-7 h-7 mx-auto text-[#f0b44c]" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[13.5px] font-extrabold text-[#ffe19c]",
+										children: isBn ? "অ্যাভিয়েটরে সিগন্যাল লক করা আছে" : "Locked to Aviator (৳500 Tier)"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[11.5px] text-white/75 leading-relaxed",
+										children: isBn ? "৳৫০০ ডিপোজিট করে আপনি আগে অ্যাভিয়েটরে সিগন্যাল নিয়েছেন। উইনগো ও অ্যাভিয়েটর দুইটিতে একসাথে সিগন্যাল নিতে কমপক্ষে ৳৭০০ ডিপোজিট করুন।" : "On a ৳500 deposit, signals lock to your first game (Aviator). Deposit at least ৳700 total to unlock both games."
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => {
+											setPanelOpen(false);
+											onGoDeposit("700");
+										},
+										className: "w-full h-10 rounded-lg bg-gradient-to-r from-[#28A909] to-[#1D7D07] border border-[#52E028]/70 text-white text-[13px] font-bold cursor-pointer active:scale-[0.98]",
+										children: isBn ? "৳৭০০ ডিপোজিট করে উভয় আনলক" : "Deposit ৳700 for Both Games"
 									})
 								]
 							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
@@ -34957,6 +35568,12 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 	marketRef.current = market;
 	const lastHandledPhaseRef = (0, import_react.useRef)(market.phase);
 	const errTimerRef = (0, import_react.useRef)(null);
+	const applyBalanceDelta = (0, import_react.useCallback)((delta) => {
+		const next = Number(Math.max(0, balanceRef.current + delta).toFixed(2));
+		balanceRef.current = next;
+		onBalanceChange(next);
+		return next;
+	}, [onBalanceChange]);
 	const showCanvasError = (0, import_react.useCallback)((msg) => {
 		setCanvasErrorToast(msg);
 		if (errTimerRef.current) window.clearTimeout(errTimerRef.current);
@@ -34969,6 +35586,8 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 	}, []);
 	(0, import_react.useEffect)(() => {
 		aviatorMarketEngine.setActive(true);
+		aviatorAudio.unlock();
+		aviatorAudio.setMusic(settingsRef.current.music);
 		const unsub = aviatorMarketEngine.subscribe((snap) => {
 			setMarket(snap);
 		});
@@ -34995,8 +35614,8 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 		try {
 			localStorage.setItem(AVIATOR_SETTINGS_V2_KEY, JSON.stringify(settings));
 		} catch {}
-		if (!showSplash) aviatorAudio.setMusic(settings.music);
-	}, [settings, showSplash]);
+		aviatorAudio.setMusic(settings.music);
+	}, [settings]);
 	(0, import_react.useEffect)(() => {
 		try {
 			localStorage.setItem(AVIATOR_AVATAR_KEY, selectedAvatar);
@@ -35031,7 +35650,7 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 			copy[idx].activeAmount = null;
 			return copy;
 		});
-		onBalanceChange(balanceRef.current + winAmt);
+		applyBalanceDelta(winAmt);
 		onWinRecorded(winAmt);
 		if (settingsRef.current.sound) aviatorAudio.playCashout();
 		const now = /* @__PURE__ */ new Date();
@@ -35055,7 +35674,7 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 		aviatorMarketEngine.markMyLiveBetCashedOut(`me-panel-${idx}`, atMult, winAmt);
 	}, [
 		appendMyBet,
-		onBalanceChange,
+		applyBalanceDelta,
 		onWinRecorded
 	]);
 	(0, import_react.useEffect)(() => {
@@ -35110,7 +35729,8 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 			});
 			if (changed) setPanels(copy);
 			if (balChanged) {
-				onBalanceChange(bal);
+				balanceRef.current = Number(Math.max(0, bal).toFixed(2));
+				onBalanceChange(balanceRef.current);
 				autoToRecord.forEach((a) => onBetPlaced(a));
 			}
 		}
@@ -35176,7 +35796,7 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 				copy[idx].queued = false;
 				return copy;
 			});
-			onBalanceChange(balanceRef.current + refund);
+			applyBalanceDelta(refund);
 			return;
 		}
 		if (curPhase === "waiting" && p.activeAmount && !p.activeCashedOut) {
@@ -35187,7 +35807,7 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 				return copy;
 			});
 			aviatorMarketEngine.removeMyLiveBet(`me-panel-${idx}`);
-			onBalanceChange(balanceRef.current + refund);
+			applyBalanceDelta(refund);
 			return;
 		}
 		const amt = Math.min(AVIATOR_MAX_BET, Math.max(10, Number(p.amount.toFixed(2))));
@@ -35195,7 +35815,7 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 			showCanvasError("পর্যাপ্ত ব্যালেন্স নেই");
 			return;
 		}
-		onBalanceChange(balanceRef.current - amt);
+		applyBalanceDelta(-amt);
 		onBetPlaced(amt);
 		if (settingsRef.current.sound) aviatorAudio.playBet();
 		if (curPhase === "waiting") {
@@ -35224,8 +35844,8 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 			return copy;
 		});
 	}, [
+		applyBalanceDelta,
 		cashOutPanel,
-		onBalanceChange,
 		onBetPlaced,
 		selectedAvatar,
 		showCanvasError,
@@ -35567,10 +36187,10 @@ var AviatorView = ({ balance, userUid, onBalanceChange, onBetPlaced, onWinRecord
 								children: "Aviator"
 							})]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-2",
+							className: "flex items-center gap-1.5 min-w-0 shrink-0",
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "text-white font-bold text-[14.5px] tabular-nums mr-0.5",
+									className: "text-white font-bold text-[13px] tabular-nums whitespace-nowrap shrink-0 mr-0.5",
 									children: [formatMoney$2(balance), " BDT"]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -37348,7 +37968,7 @@ function shortOrderId(id) {
 	if (id.length <= 14) return id;
 	return `${id.slice(0, 6)}...${id.slice(-6)}`;
 }
-var DepositView = ({ lang, balance, withdrawableBalance, deposits, todayDeposited = 0, dailyLimit = 1e5, onCreateDeposit, onCompleteDeposit, onBack, onSupport, onOpenWithdraw, onToast }) => {
+var DepositView = ({ lang, balance, withdrawableBalance, deposits, todayDeposited = 0, dailyLimit = 1e5, initialAmount, onCreateDeposit, onCompleteDeposit, onBack, onSupport, onOpenWithdraw, onToast }) => {
 	const isBn = lang === "bn";
 	const rotateIdxRef = (0, import_react.useRef)((() => {
 		try {
@@ -37358,7 +37978,10 @@ var DepositView = ({ lang, balance, withdrawableBalance, deposits, todayDeposite
 		}
 	})());
 	const [method, setMethod] = (0, import_react.useState)("nagad");
-	const [amountInput, setAmountInput] = (0, import_react.useState)("100");
+	const [amountInput, setAmountInput] = (0, import_react.useState)(initialAmount || "100");
+	(0, import_react.useEffect)(() => {
+		if (initialAmount && Number(initialAmount) > 0) setAmountInput(initialAmount);
+	}, [initialAmount]);
 	const [refreshing, setRefreshing] = (0, import_react.useState)(false);
 	const [showHistoryPage, setShowHistoryPage] = (0, import_react.useState)(false);
 	const [histRange, setHistRange] = (0, import_react.useState)(1);
@@ -42759,28 +43382,21 @@ var VipView = ({ lang, vipLevel, exp, totalDeposited = 0, claimedLevelUps, claim
 var PERM_POPUP_IMG = `./assets/neox/neox-perm-popup.jpg`;
 var DOT_ANGLES = [
 	0,
-	36,
-	72,
-	108,
-	144,
+	45,
+	90,
+	135,
 	180,
-	216,
-	252,
-	288,
-	324
+	225,
+	270,
+	315
 ];
-var CloudflareTurnstileOverlay = ({ status, onStatusChange, topPercent, heightPercent, delayMs = 3600 }) => {
-	const [activeDot, setActiveDot] = (0, import_react.useState)(0);
+var CloudflareTurnstileOverlay = ({ status, onStatusChange, topPercent, heightPercent, delayMs = 3200 }) => {
 	(0, import_react.useEffect)(() => {
 		if (status !== "verifying") return;
-		const stepTimer = window.setInterval(() => {
-			setActiveDot((prev) => (prev + 1) % DOT_ANGLES.length);
-		}, 140);
 		const doneTimer = window.setTimeout(() => {
 			onStatusChange("verified");
 		}, delayMs);
 		return () => {
-			window.clearInterval(stepTimer);
 			window.clearTimeout(doneTimer);
 		};
 	}, [
@@ -42792,10 +43408,7 @@ var CloudflareTurnstileOverlay = ({ status, onStatusChange, topPercent, heightPe
 		type: "button",
 		"aria-label": status === "verified" ? "Verified" : "Verifying security check",
 		onClick: () => {
-			if (status === "verified") {
-				setActiveDot(0);
-				onStatusChange("verifying");
-			}
+			if (status === "verified") onStatusChange("verifying");
 		},
 		className: "absolute flex items-center gap-[clamp(10px,3vw,14px)] pl-[clamp(12px,3.6vw,18px)] bg-transparent cursor-pointer text-left",
 		style: {
@@ -42804,25 +43417,38 @@ var CloudflareTurnstileOverlay = ({ status, onStatusChange, topPercent, heightPe
 			width: "69%",
 			height: heightPercent
 		},
-		children: status === "verifying" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-			"aria-hidden": "true",
-			className: "relative w-[clamp(26px,7vw,31px)] h-[clamp(26px,7vw,31px)] shrink-0",
-			children: DOT_ANGLES.map((deg, idx) => {
-				const dist = (activeDot - idx + DOT_ANGLES.length) % DOT_ANGLES.length;
-				const opacity = Math.max(.38, 1 - dist * .068);
-				return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "absolute left-1/2 top-1/2 w-[clamp(4px,1.1vw,4.8px)] h-[clamp(4px,1.1vw,4.8px)] rounded-full bg-[#22A745] transition-opacity duration-150 ease-linear",
-					style: {
-						opacity,
-						transform: `translate(-50%, -50%) rotate(${deg}deg) translateY(calc(-1 * clamp(9.5px, 2.55vw, 11.5px)))`
-					}
-				}, deg);
+		children: status === "verifying" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("style", { children: `
+            @keyframes cfTurnstileDot {
+              0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+              50% { opacity: 0.25; transform: translate(-50%, -50%) scale(0.72); }
+            }
+          ` }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				"aria-hidden": "true",
+				className: "relative w-[clamp(26px,7vw,31px)] h-[clamp(26px,7vw,31px)] shrink-0",
+				children: DOT_ANGLES.map((deg, idx) => {
+					const rad = (deg - 90) * Math.PI / 180;
+					const radiusPct = 36;
+					const x = 50 + Math.cos(rad) * radiusPct;
+					const y = 50 + Math.sin(rad) * radiusPct;
+					const delay = (idx * .115).toFixed(3);
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "absolute w-[clamp(4.4px,1.25vw,5.4px)] h-[clamp(4.4px,1.25vw,5.4px)] rounded-full bg-[#1EA446]",
+						style: {
+							left: `${x.toFixed(2)}%`,
+							top: `${y.toFixed(2)}%`,
+							animation: `cfTurnstileDot 0.92s ease-in-out ${delay}s infinite`
+						}
+					}, deg);
+				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "text-white text-[clamp(13.5px,3.9vw,16.5px)] font-normal tracking-[0.005em]",
+				children: "Verifying..."
 			})
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-			className: "text-white text-[clamp(13.5px,3.9vw,16.5px)] font-normal tracking-[0.005em]",
-			children: "Verifying..."
-		})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-			className: "w-[clamp(26px,7.2vw,32px)] h-[clamp(26px,7.2vw,32px)] rounded-full bg-[#22A745] text-white flex items-center justify-center shrink-0",
+		] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "w-[clamp(26px,7.2vw,32px)] h-[clamp(26px,7.2vw,32px)] rounded-full bg-[#22A745] text-white flex items-center justify-center shrink-0 shadow-[0_0_0_2px_rgba(34,167,69,0.22)]",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
 				className: "w-[64%] h-[64%]",
 				strokeWidth: 3.3
@@ -43539,18 +44165,40 @@ var NeoXHomeView = ({ lang, nickname, avatarSrc, balance, unreadNotifications, b
 							},
 							children: nickname
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "absolute flex items-center text-[#F2B830] font-bold text-[clamp(11.5px,3.3vw,14px)] leading-none tabular-nums truncate pointer-events-none",
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "absolute flex items-center bg-[#26262A] rounded-full pointer-events-none px-[2%] gap-[4.5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
 							style: {
-								left: "29.9%",
-								top: "2.38%",
-								width: "13.6%",
-								height: "0.82%"
+								left: "16.5%",
+								top: "2.26%",
+								minWidth: "25.5%",
+								maxWidth: "33%",
+								height: "1.08%"
 							},
-							children: balance.toLocaleString("en-US", {
-								minimumFractionDigits: 2,
-								maximumFractionDigits: 2
-							})
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								"aria-hidden": "true",
+								className: "w-[clamp(14px,3.8vw,17px)] h-[clamp(14px,3.8vw,17px)] rounded-full shrink-0 flex items-center justify-center",
+								style: {
+									background: "radial-gradient(circle at 35% 30%, #FFE066 0%, #F5B422 55%, #C9820B 100%)",
+									boxShadow: "inset 0 -1px 2px rgba(120,65,0,0.45)"
+								},
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-[54%] h-[54%] rounded-full border border-[#FFE899]/80" })
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[#F2B830] font-bold leading-none tabular-nums whitespace-nowrap",
+								style: { fontSize: (() => {
+									const len = balance.toLocaleString("en-US", {
+										minimumFractionDigits: 2,
+										maximumFractionDigits: 2
+									}).length;
+									if (len >= 13) return "clamp(8px,2.1vw,10px)";
+									if (len >= 11) return "clamp(8.8px,2.35vw,11px)";
+									if (len >= 9) return "clamp(9.6px,2.6vw,12px)";
+									return "clamp(10.5px,2.95vw,13px)";
+								})() },
+								children: balance.toLocaleString("en-US", {
+									minimumFractionDigits: 2,
+									maximumFractionDigits: 2
+								})
+							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
@@ -43862,15 +44510,24 @@ var NeoXAccountView = ({ lang, nickname, uid, avatarSrc, vipLevel: _vipLevel, ba
 						}
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "absolute flex items-center gap-2.5",
+						className: "absolute flex items-center gap-2",
 						style: {
 							left: "7.4%",
 							top: "18.7%",
-							width: "49%",
+							width: "62%",
 							height: "3.7%"
 						},
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-[#8B65C8] font-bold text-[clamp(20px,5.8vw,26px)] leading-none tracking-[-0.01em] tabular-nums truncate",
+							className: "text-[#8B65C8] font-bold leading-none tracking-[-0.01em] tabular-nums whitespace-nowrap overflow-hidden text-ellipsis",
+							style: { fontSize: (() => {
+								const len = balance.toLocaleString("en-US", {
+									minimumFractionDigits: 2,
+									maximumFractionDigits: 2
+								}).length;
+								if (len >= 13) return "clamp(12px,3.4vw,17px)";
+								if (len >= 11) return "clamp(13.5px,4vw,20px)";
+								return "clamp(16px,4.8vw,24px)";
+							})() },
 							children: ["৳", balance.toLocaleString("en-US", {
 								minimumFractionDigits: 2,
 								maximumFractionDigits: 2
@@ -45466,6 +46123,12 @@ var ForgotPasswordView = ({ initialCountryCode, onSelectLang, onCheckPhoneExists
 var NEOX_APP_ICON = `./assets/neox/neox-app-icon.png`;
 var VERSION_NOTES = [
 	{
+		version: "v3.9.0 (Stable)",
+		date: "2027-01-02",
+		en: "Fixed large balance pill alignment, upgraded Cloudflare spinner, added 100x–1000x+ Aviator flights, realistic signal forecast, and ৳100 / ৳500 / ৳700 mutual-exclusion signal rules with balance auto-stop.",
+		bn: "বড় ব্যালেন্স পিল ফিক্স, আসল ক্লাউডফ্লেয়ার স্পিনার, ১০০x–১০০০x+ অ্যাভিয়েটর মাল্টিপ্লায়ার, বাস্তবসম্মত সিগন্যাল এবং ৳১০০ / ৳৫০০ / ৳৭০০ সিগন্যাল লক ও ব্যালেন্স অটো-স্টপ যুক্ত হয়েছে।"
+	},
+	{
 		version: "v3.8.2",
 		date: "2026-12-27",
 		en: "Added Win Go Energy Boost bonus pool, countdown beep audio, randomized withdrawal status engine, and instant cashier verification.",
@@ -45476,12 +46139,6 @@ var VERSION_NOTES = [
 		date: "2026-12-18",
 		en: "Enhanced VIP1–VIP10 rewards, Self Service help center, and turnover waiver on lost deposits.",
 		bn: "VIP1–VIP10 বোনাস, সেলফ সার্ভিস হেল্প সেন্টার এবং লস ডিপোজিট টার্নওভার রিসেট যুক্ত হয়েছে।"
-	},
-	{
-		version: "v3.5.4",
-		date: "2026-12-05",
-		en: "Performance improvements for faster loading, smooth scrolling, and standalone HTML support.",
-		bn: "দ্রুত লোডিং, স্মুথ স্ক্রলিং এবং সিঙ্গেল-ফাইল HTML সাপোর্ট উন্নত করা হয়েছে।"
 	}
 ];
 var BoltIcon = () => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
@@ -46828,7 +47485,7 @@ var GIFTS_KEY = "hgnice_gifts_v1";
 var GIFT_CODES_KEY = "hgnice_gift_codes_v1";
 var LAST_LOGIN_KEY = "hgnice_last_login_v1";
 var DEVICE_ID_KEY = "hgnice_device_id_v1";
-var DOWNLOADED_APP_KEY = "hgnice_app_downloaded_final_v35";
+var DOWNLOADED_APP_KEY = "hgnice_app_downloaded_stable_v36";
 var FRESH_REG_KEY = "neox_fresh_reg_v35";
 var TRANSACTIONS_KEY = "hgnice_transactions_v2";
 var DAILY_DEPOSIT_LIMIT = 1e5;
@@ -47267,6 +47924,8 @@ function App() {
 	};
 	const [lang, setLang] = (0, import_react.useState)(loadLang);
 	const [balance, setBalance] = (0, import_react.useState)(loadBalance);
+	const balanceRef = (0, import_react.useRef)(balance);
+	const [depositInitialAmount, setDepositInitialAmount] = (0, import_react.useState)("100");
 	const [deposits, setDeposits] = (0, import_react.useState)(loadDeposits);
 	const [withdrawMethods, setWithdrawMethods] = (0, import_react.useState)(loadWithdrawMethods);
 	const [withdrawals, setWithdrawals] = (0, import_react.useState)(loadWithdrawals);
@@ -47560,7 +48219,8 @@ function App() {
 		toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
 	};
 	const updateBalance = (next) => {
-		const safe = Number(Math.max(0, next).toFixed(2));
+		const safe = Number(Math.max(0, Number.isFinite(next) ? next : balanceRef.current).toFixed(2));
+		balanceRef.current = safe;
 		setBalance(safe);
 		try {
 			localStorage.setItem(BALANCE_KEY, String(safe));
@@ -48439,8 +49099,9 @@ function App() {
 		});
 		showToast(isBn ? `VIP${tier.level} মাসিক স্যালারি ৳${totalReward.toFixed(2)} যুক্ত হয়েছে!` : `Claimed VIP${tier.level} monthly reward ৳${totalReward.toFixed(2)}!`);
 	};
-	const openDepositFrom = (from) => {
+	const openDepositFrom = (from, presetAmount) => {
 		setReturnScreen(from);
+		setDepositInitialAmount(presetAmount || (from === "aviator" ? "500" : "100"));
 		setScreen("deposit");
 	};
 	const openWithdrawFrom = (from, view = "main") => {
@@ -48462,7 +49123,6 @@ function App() {
 		showToast(isBn ? "পেমেন্ট মেথড সংরক্ষিত হয়েছে" : "Payment method saved");
 		return created;
 	};
-	const balanceRef = (0, import_react.useRef)(balance);
 	const langRef = (0, import_react.useRef)(lang);
 	(0, import_react.useEffect)(() => {
 		balanceRef.current = balance;
@@ -48669,6 +49329,15 @@ function App() {
 									setScreen("register");
 									return;
 								}
+								if (!hasVerifiedDepositForUid(deposits, activeProfile.uid) || balance <= 0) {
+									const msg = isBn ? "এভিয়েটর খেলতে ও সিগন্যাল আনলক করতে সর্বনিম্ন ৳৫০০ ডিপোজিট করুন।" : "Deposit at least ৳500 to play Aviator & unlock signals.";
+									showToast(msg);
+									triggerSignalBoxAlert(msg);
+									openDepositFrom("home", "500");
+									return;
+								}
+								aviatorAudio.unlock();
+								aviatorAudio.setMusic(true);
 								setScreen("aviator");
 							},
 							onOpenAnnouncement: () => setAnnouncementOpen(true),
@@ -48766,6 +49435,7 @@ function App() {
 						deposits,
 						todayDeposited,
 						dailyLimit: DAILY_DEPOSIT_LIMIT,
+						initialAmount: depositInitialAmount,
 						onCreateDeposit: handleCreateDeposit,
 						onCompleteDeposit: handleCompleteDeposit,
 						onBack: () => setScreen(returnScreen),
@@ -49077,7 +49747,7 @@ function App() {
 							triggerSignalBoxAlert(notice);
 							setScreen("register");
 						},
-						onGoDeposit: () => openDepositFrom(screen),
+						onGoDeposit: (preset) => openDepositFrom(screen, preset || (screen === "aviator" ? "500" : "100")),
 						onToast: showToast
 					})
 				]

@@ -535,20 +535,47 @@ export const NeoXHomeView: React.FC<NeoXHomeViewProps> = ({
             {nickname}
           </div>
 
-          {/* Live balance placed seamlessly beside untouched gold coin inside #2B2B2B pill */}
+          {/* Live balance pill matching reference screenshot (gold coin + flexible text, never overflows) */}
           <div
-            className="absolute flex items-center text-[#F2B830] font-bold text-[clamp(11.5px,3.3vw,14px)] leading-none tabular-nums truncate pointer-events-none"
+            className="absolute flex items-center bg-[#26262A] rounded-full pointer-events-none px-[2%] gap-[4.5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
             style={{
-              left: '29.9%',
-              top: '2.38%',
-              width: '13.6%',
-              height: '0.82%',
+              left: '16.5%',
+              top: '2.26%',
+              minWidth: '25.5%',
+              maxWidth: '33%',
+              height: '1.08%',
             }}
           >
-            {balance.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            <span
+              aria-hidden="true"
+              className="w-[clamp(14px,3.8vw,17px)] h-[clamp(14px,3.8vw,17px)] rounded-full shrink-0 flex items-center justify-center"
+              style={{
+                background: 'radial-gradient(circle at 35% 30%, #FFE066 0%, #F5B422 55%, #C9820B 100%)',
+                boxShadow: 'inset 0 -1px 2px rgba(120,65,0,0.45)',
+              }}
+            >
+              <span className="w-[54%] h-[54%] rounded-full border border-[#FFE899]/80" />
+            </span>
+            <span
+              className="text-[#F2B830] font-bold leading-none tabular-nums whitespace-nowrap"
+              style={{
+                fontSize: (() => {
+                  const len = balance.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  }).length;
+                  if (len >= 13) return 'clamp(8px,2.1vw,10px)';
+                  if (len >= 11) return 'clamp(8.8px,2.35vw,11px)';
+                  if (len >= 9) return 'clamp(9.6px,2.6vw,12px)';
+                  return 'clamp(10.5px,2.95vw,13px)';
+                })(),
+              }}
+            >
+              {balance.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </span>
           </div>
 
           {/* Avatar / Name / Coin pill opens Profile */}
@@ -978,15 +1005,28 @@ export const NeoXAccountView: React.FC<NeoXAccountViewProps> = ({
 
         {/* Live Balance + Refresh Icon seamlessly inside cleaned #1F1F1F card */}
         <div
-          className="absolute flex items-center gap-2.5"
+          className="absolute flex items-center gap-2"
           style={{
             left: '7.4%',
             top: '18.7%',
-            width: '49%',
+            width: '62%',
             height: '3.7%',
           }}
         >
-          <span className="text-[#8B65C8] font-bold text-[clamp(20px,5.8vw,26px)] leading-none tracking-[-0.01em] tabular-nums truncate">
+          <span
+            className="text-[#8B65C8] font-bold leading-none tracking-[-0.01em] tabular-nums whitespace-nowrap overflow-hidden text-ellipsis"
+            style={{
+              fontSize: (() => {
+                const len = balance.toLocaleString('en-US', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }).length;
+                if (len >= 13) return 'clamp(12px,3.4vw,17px)';
+                if (len >= 11) return 'clamp(13.5px,4vw,20px)';
+                return 'clamp(16px,4.8vw,24px)';
+              })(),
+            }}
+          >
             ৳
             {balance.toLocaleString('en-US', {
               minimumFractionDigits: 2,

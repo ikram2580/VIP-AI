@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -41,6 +41,7 @@ interface DepositViewProps {
   deposits: DepositRecord[];
   todayDeposited?: number;
   dailyLimit?: number;
+  initialAmount?: string;
   onCreateDeposit: (
     method: PayMethodId,
     channel: string,
@@ -180,6 +181,7 @@ export const DepositView: React.FC<DepositViewProps> = ({
   deposits,
   todayDeposited = 0,
   dailyLimit = 100000,
+  initialAmount,
   onCreateDeposit,
   onCompleteDeposit,
   onBack,
@@ -199,7 +201,13 @@ export const DepositView: React.FC<DepositViewProps> = ({
   );
 
   const [method, setMethod] = useState<PayMethodId>('nagad');
-  const [amountInput, setAmountInput] = useState('100');
+  const [amountInput, setAmountInput] = useState(initialAmount || '100');
+
+  useEffect(() => {
+    if (initialAmount && Number(initialAmount) > 0) {
+      setAmountInput(initialAmount);
+    }
+  }, [initialAmount]);
   const [refreshing, setRefreshing] = useState(false);
   const [showHistoryPage, setShowHistoryPage] = useState(false);
   const [histRange, setHistRange] = useState<1 | 7 | 30>(1);

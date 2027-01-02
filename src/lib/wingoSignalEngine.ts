@@ -1251,9 +1251,9 @@ export function calculateSignalEntitlement(
         remainingCredits: numRem,
         createdAt: dep.createdAt,
       });
-    } else {
-      // Below ৳500 deposits unlock BIG/SMALL signals ONLY (5 signals, no numbers)
-      const bsTotal = 5;
+    } else if (dep.amount >= 100) {
+      // Below ৳500 deposits unlock BIG/SMALL signals ONLY (1 per ৳100 deposited)
+      const bsTotal = Math.floor(dep.amount / 100);
       const bsUsed = Math.min(bsTotal, usedByKey.get(`${dep.id}::big_small`) || 0);
       const bsRem = Math.max(0, bsTotal - bsUsed);
       totalEarnedSignals += bsTotal;
